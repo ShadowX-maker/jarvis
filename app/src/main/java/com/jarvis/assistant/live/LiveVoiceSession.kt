@@ -206,7 +206,9 @@ class LiveVoiceSession(
 
                 override fun onClosed(code: Int, reason: String) {
                     if (!active.get()) return
-                    if (!setupCompleted && googleSearchEnabled && !triedSearchFallback && code != 1000) {
+                    val lowerReason = reason.lowercase()
+                    val isQuotaOrSearchError = code == 1011 || lowerReason.contains("quota") || lowerReason.contains("search")
+                    if (googleSearchEnabled && !triedSearchFallback && code != 1000 && (!setupCompleted || isQuotaOrSearchError)) {
                         googleSearchEnabled = false
                         triedSearchFallback = true
                         scope.launch {
@@ -216,8 +218,7 @@ class LiveVoiceSession(
                         return
                     }
                     if (code != 1000 && code != 1001) {
-                        val note = if (reason.isNotBlank()) "ws $code ${reason.take(20)}" else "ws $code"
-                        onError(note.lowercase())
+                        onError(formatCloseError(code, reason))
                     }
                     stopInternal(notify = true)
                 }
@@ -246,6 +247,20 @@ class LiveVoiceSession(
                 }
             }
         )
+    }
+
+    private fun formatCloseError(code: Int, reason: String): String {
+        val lower = reason.lowercase()
+        return when {
+            lower.contains("quota") || lower.contains("billing") || lower.contains("resource has been exhausted") ->
+                "api quota exceeded · check ai studio"
+            lower.contains("api key") || lower.contains("unauthorized") || code == 1008 ->
+                "invalid api key or model access"
+            reason.isNotBlank() ->
+                "ws $code ${reason.take(48).lowercase().trim()}"
+            else ->
+                "ws $code"
+        }
     }
 
     private fun handleToolCalls(calls: List<GeminiLiveClient.FunctionCallItem>) {
