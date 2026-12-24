@@ -1,0 +1,12 @@
+# Keep Gson / OkHttp / Vosk / JNA / AndroidX Security intact for future R8 release builds.
+-keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod
+-keepclassmembers class com.google.gson.** { *; }
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.** { public *; }
+-keep class org.vosk.** { *; }
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.annotations.**
+-keepclassmembers class com.jarvis.assistant.data.JarvisMemoryStore$NoteEntry { *; }
+-keepclassmembers class com.jarvis.assistant.data.JarvisReminderStore$ReminderEntry { *; }
+-keepclassmembers class com.jarvis.assistant.data.TranscriptBuffer$TranscriptEntry { *; }

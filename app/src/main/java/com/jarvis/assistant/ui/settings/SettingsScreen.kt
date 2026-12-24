@@ -49,6 +49,7 @@ fun SettingsScreen(
     historySummary: String,
     wakeWordEnabled: Boolean,
     soundFxEnabled: Boolean,
+    silenceTimeoutSec: Int,
     isDarkTheme: Boolean,
     onBack: () -> Unit,
     onOpenApiKey: () -> Unit,
@@ -56,8 +57,10 @@ fun SettingsScreen(
     onOpenUserName: () -> Unit,
     onCycleLanguage: () -> Unit,
     onCyclePersona: () -> Unit,
+    onCycleSilenceTimeout: () -> Unit,
     onOpenMemory: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenPrivacy: () -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleSoundFx: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
@@ -179,7 +182,15 @@ fun SettingsScreen(
         }
         HairlineDivider()
 
-        // Row 9 - sound fx
+        // Row 9 - silence timeout
+        SettingsActionRow(
+            label = "silence timeout",
+            value = "${silenceTimeoutSec}s",
+            onClick = onCycleSilenceTimeout
+        )
+        HairlineDivider()
+
+        // Row 10 - sound fx
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -203,7 +214,7 @@ fun SettingsScreen(
         }
         HairlineDivider()
 
-        // Row 7 - theme
+        // Row 11 - theme
         SettingsActionRow(
             label = "theme",
             value = if (isDarkTheme) "black" else "white",
@@ -211,7 +222,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 8 - phone control
+        // Row 12 - phone control
         SettingsActionRow(
             label = "phone control",
             value = if (accessibilityOn) "on" else "off",
@@ -219,7 +230,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 9 - notifications access
+        // Row 13 - notifications access
         SettingsActionRow(
             label = "notifications",
             value = if (notificationsOn) "on" else "off",
@@ -229,6 +240,14 @@ fun SettingsScreen(
                 }
                 runCatching { context.startActivity(intent) }
             }
+        )
+        HairlineDivider()
+
+        // Row 14 - privacy shield
+        SettingsActionRow(
+            label = "privacy",
+            value = "shield",
+            onClick = onOpenPrivacy
         )
         HairlineDivider()
     }

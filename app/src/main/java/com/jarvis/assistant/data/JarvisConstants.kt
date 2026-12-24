@@ -39,4 +39,7 @@ object JarvisConstants {
         "study buddy",
         "friendly"
     )
+
+    const val DEFAULT_SILENCE_TIMEOUT_SEC = 10
+    val SILENCE_TIMEOUT_OPTIONS_SEC: List<Int> = listOf(10, 20, 30, 60)
 }

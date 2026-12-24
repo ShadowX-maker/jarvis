@@ -58,6 +58,9 @@ class JarvisPreferences(context: Context) {
     private val _soundFxEnabledFlow = MutableStateFlow(isSoundFxEnabled())
     val soundFxEnabledFlow: StateFlow<Boolean> = _soundFxEnabledFlow.asStateFlow()
 
+    private val _silenceTimeoutSecFlow = MutableStateFlow(getSilenceTimeoutSec())
+    val silenceTimeoutSecFlow: StateFlow<Int> = _silenceTimeoutSecFlow.asStateFlow()
+
     fun getApiKey(): String? = securePrefs.getString(KEY_API_KEY, null)?.trim()?.ifBlank { null }
 
     fun setApiKey(rawKey: String) {
@@ -153,6 +156,25 @@ class JarvisPreferences(context: Context) {
         _soundFxEnabledFlow.value = enabled
     }
 
+    fun getSilenceTimeoutSec(): Int {
+        val saved = prefs.getInt(KEY_SILENCE_TIMEOUT, JarvisConstants.DEFAULT_SILENCE_TIMEOUT_SEC)
+        return if (saved in JarvisConstants.SILENCE_TIMEOUT_OPTIONS_SEC) {
+            saved
+        } else {
+            JarvisConstants.DEFAULT_SILENCE_TIMEOUT_SEC
+        }
+    }
+
+    fun setSilenceTimeoutSec(seconds: Int) {
+        val target = if (seconds in JarvisConstants.SILENCE_TIMEOUT_OPTIONS_SEC) {
+            seconds
+        } else {
+            JarvisConstants.DEFAULT_SILENCE_TIMEOUT_SEC
+        }
+        prefs.edit().putInt(KEY_SILENCE_TIMEOUT, target).apply()
+        _silenceTimeoutSecFlow.value = target
+    }
+
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
 
     fun markBatteryPromptShown() {
@@ -184,6 +206,7 @@ class JarvisPreferences(context: Context) {
         private const val KEY_LANGUAGE = "language"
         private const val KEY_PERSONA = "persona"
         private const val KEY_SOUND_FX = "sound_fx_enabled"
+        private const val KEY_SILENCE_TIMEOUT = "silence_timeout_sec"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
     }
 }

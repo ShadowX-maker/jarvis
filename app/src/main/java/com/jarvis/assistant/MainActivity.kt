@@ -51,6 +51,7 @@ import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
 import com.jarvis.assistant.ui.settings.ActivityView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
 import com.jarvis.assistant.ui.settings.MemoryView
+import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.SettingsScreen
 import com.jarvis.assistant.ui.settings.UserNameEntryView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
         USER_NAME,
         MEMORY,
         HISTORY,
+        PRIVACY,
         ACCESSIBILITY_EXPLAINER
     }
 
@@ -103,6 +105,7 @@ class MainActivity : ComponentActivity() {
             val transcriptEntries by controller.transcriptEntries.collectAsState()
             val wakeWordEnabled by controller.prefs.wakeWordEnabledFlow.collectAsState()
             val soundFxEnabled by controller.prefs.soundFxEnabledFlow.collectAsState()
+            val silenceTimeoutSec by controller.prefs.silenceTimeoutSecFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
             var route by remember { mutableStateOf(Route.HOME) }
@@ -111,7 +114,7 @@ class MainActivity : ComponentActivity() {
             BackHandler(enabled = route != Route.HOME) {
                 route = when (route) {
                     Route.HISTORY -> historyReturnRoute
-                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.MEMORY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.MEMORY, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                     Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
                 }
@@ -153,6 +156,7 @@ class MainActivity : ComponentActivity() {
                                 historySummary = "${transcriptEntries.size} turns",
                                 wakeWordEnabled = wakeWordEnabled,
                                 soundFxEnabled = soundFxEnabled,
+                                silenceTimeoutSec = silenceTimeoutSec,
                                 isDarkTheme = isDark,
                                 onBack = { route = Route.HOME },
                                 onOpenApiKey = { route = Route.API_KEY },
@@ -170,11 +174,18 @@ class MainActivity : ComponentActivity() {
                                     val next = personas[(idx + 1) % personas.size]
                                     controller.prefs.setPersona(next)
                                 },
+                                onCycleSilenceTimeout = {
+                                    val options = JarvisConstants.SILENCE_TIMEOUT_OPTIONS_SEC
+                                    val idx = options.indexOf(silenceTimeoutSec)
+                                    val next = options[(idx + 1) % options.size]
+                                    controller.prefs.setSilenceTimeoutSec(next)
+                                },
                                 onOpenMemory = { route = Route.MEMORY },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.SETTINGS
                                     route = Route.HISTORY
                                 },
+                                onOpenPrivacy = { route = Route.PRIVACY },
                                 onToggleWakeWord = { enabled ->
                                     controller.prefs.setWakeWordEnabled(enabled)
                                     controller.syncWakeWordServiceState()
@@ -242,6 +253,11 @@ class MainActivity : ComponentActivity() {
                                     onBack = { route = historyReturnRoute }
                                 )
                             }
+
+                            Route.PRIVACY -> PrivacyShieldView(
+                                hasApiKey = hasApiKey,
+                                onBack = { route = Route.SETTINGS }
+                            )
 
                             Route.ACCESSIBILITY_EXPLAINER -> AccessibilityExplainerView(
                                 onBack = { route = Route.SETTINGS }

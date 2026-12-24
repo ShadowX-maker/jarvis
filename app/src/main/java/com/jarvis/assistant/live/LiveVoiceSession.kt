@@ -328,8 +328,9 @@ class LiveVoiceSession(
             while (isActive && active.get()) {
                 delay(500L)
                 val idleMs = SystemClock.elapsedRealtime() - lastActivityMs
+                val timeoutMs = prefs.getSilenceTimeoutSec() * 1_000L
                 val busy = pcmPlayer.isPlaying() || toolRunning.get()
-                if (!busy && idleMs >= SILENCE_TIMEOUT_MS) {
+                if (!busy && idleMs >= timeoutMs) {
                     stopInternal(notify = true)
                     break
                 }
