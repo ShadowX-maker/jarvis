@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 32 screen, vision, and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 33 screen, vision, and direct phone-control tools.
  */
 object ToolDeclarations {
 
@@ -358,6 +358,14 @@ object ToolDeclarations {
                     "Open YouTube search results directly for a song, video, creator, or tutorial without manual screen tapping.",
                     props = mapOf("query" to prop("string", "Search query for YouTube")),
                     required = listOf("query")
+                )
+            )
+
+            add(
+                decl(
+                    "get_weather",
+                    "Get live current weather via Open-Meteo (temperature, feels-like, humidity, wind, condition). Pass city if the user names one; otherwise uses coarse device location.",
+                    props = mapOf("city" to prop("string", "Optional city name, e.g. Ahmedabad or Mumbai"))
                 )
             )
 

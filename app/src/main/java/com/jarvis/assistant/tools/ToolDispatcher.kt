@@ -21,7 +21,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 32 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 33 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
@@ -176,6 +176,7 @@ class ToolDispatcher(
                 message = args.str("message")
             )
             "play_youtube" -> directTools.playYoutube(args.str("query"))
+            "get_weather" -> WeatherHelper.getWeather(appContext, args.str("city").ifBlank { null })
             "remember_fact" -> handleRememberFact(args.str("fact"))
             "forget_fact" -> handleForgetFact(args.str("query"))
             "save_note" -> handleSaveNote(args.str("text"))

@@ -68,6 +68,7 @@ fun PrivacyShieldView(
     val micGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.RECORD_AUDIO) }
     val contactsGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CONTACTS) }
     val callGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.CALL_PHONE) }
+    val locationGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
     val accessibilityOn = remember(refreshTick) { JarvisAccessibilityService.isEnabled(context) }
     val notificationsOn = remember(refreshTick) { JarvisNotificationListener.isEnabled(context) }
     val exactAlarmsOn = remember(refreshTick) {
@@ -133,6 +134,8 @@ fun PrivacyShieldView(
         ShieldRow("phone control", if (accessibilityOn) "on" else "off")
         HairlineDivider()
         ShieldRow("notification reader", if (notificationsOn) "on" else "off")
+        HairlineDivider()
+        ShieldRow("location (weather)", if (locationGranted) "granted" else "ask on use")
         HairlineDivider()
         ShieldRow("contacts", if (contactsGranted) "granted" else "ask on use")
         HairlineDivider()

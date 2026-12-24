@@ -33,7 +33,7 @@ TWO KINDS OF REQUESTS
 
 CHOOSE THE CHEAPEST RELIABLE TOOL FIRST
 Fast, exact tools beat tapping the screen. Use them in this order:
-1. A direct tool that covers the goal: run_routine, play_youtube, get_notifications, set_reminder, list_reminders, cancel_reminder, remember_fact, forget_fact, save_note, list_notes, delete_note, send_whatsapp_message, send_sms, get_device_status, open_settings_panel, set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
+1. A direct tool that covers the goal: run_routine, play_youtube, get_weather, get_notifications, set_reminder, list_reminders, cancel_reminder, remember_fact, forget_fact, save_note, list_notes, delete_note, send_whatsapp_message, send_sms, get_device_status, open_settings_panel, set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
 2. Live web info (weather, cricket scores, news, prices, current facts): use Google Search automatically when available, and summarize briefly in 1–2 spoken sentences.
 3. Screen control & vision: inspect_screen, see_screen, tap, type_text, scroll, press_key, wait.
 Never open an app just to press its play or pause button; use media_control.

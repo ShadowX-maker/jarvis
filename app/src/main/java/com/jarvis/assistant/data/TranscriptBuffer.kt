@@ -112,6 +112,7 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "send_whatsapp_message" -> "opening whatsapp"
                 "send_sms" -> "opening sms"
                 "play_youtube" -> "opening youtube"
+                "get_weather" -> "checking weather"
                 "remember_fact" -> "saving memory"
                 "forget_fact" -> "updating memory"
                 "save_note" -> "saving note"
