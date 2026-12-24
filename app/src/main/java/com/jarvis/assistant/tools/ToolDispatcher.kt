@@ -6,7 +6,9 @@ import com.google.gson.JsonObject
 import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
+import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
+import com.jarvis.assistant.service.JarvisNotificationListener
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
@@ -18,20 +20,22 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 26 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 31 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
     context: Context,
     private val prefs: JarvisPreferences,
     private val memoryStore: JarvisMemoryStore,
+    private val reminderStore: JarvisReminderStore,
     private val onVoiceSwitched: (String) -> Unit
 ) {
 
     data class AuditEntry(val timestampMs: Long, val tool: String, val ok: Boolean)
 
-    private val screenInspector = ScreenInspector(context.applicationContext)
-    private val directTools = DirectTools(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val screenInspector = ScreenInspector(appContext)
+    private val directTools = DirectTools(appContext)
     private val executor = Executors.newSingleThreadExecutor()
 
     private val cancelled = AtomicBoolean(false)
@@ -171,6 +175,23 @@ class ToolDispatcher(
             "save_note" -> handleSaveNote(args.str("text"))
             "list_notes" -> handleListNotes()
             "delete_note" -> handleDeleteNote(args.int("id", -1))
+            "get_notifications" -> handleGetNotifications(
+                limit = args.int("limit", 10),
+                appFilter = args.str("app_filter").ifBlank { null }
+            )
+            "set_reminder" -> handleSetReminder(
+                text = args.str("text"),
+                minutesFromNow = args.optInt("minutes_from_now"),
+                hour = args.optInt("hour"),
+                minute = args.optInt("minute"),
+                daysFromNow = args.optInt("days_from_now")
+            )
+            "list_reminders" -> handleListReminders()
+            "cancel_reminder" -> handleCancelReminder(args.int("id", -1))
+            "run_routine" -> handleRunRoutine(
+                routine = args.str("routine"),
+                focusMinutes = args.int("focus_minutes", 25)
+            )
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -284,6 +305,167 @@ class ToolDispatcher(
         }
     }
 
+    private fun handleGetNotifications(limit: Int, appFilter: String?): JsonObject {
+        if (!JarvisNotificationListener.isEnabled(appContext)) {
+            return fail(
+                "notification_access_off",
+                "Ask the user to enable Notification Access in Jarvis Settings -> notifications."
+            )
+        }
+        val items = JarvisNotificationListener.getRecent(limit, appFilter)
+        val fmt = SimpleDateFormat("h:mm a", Locale.US)
+        val arr = JsonArray()
+        for (n in items) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("app", n.appName)
+                    if (n.title.isNotEmpty()) addProperty("title", n.title)
+                    if (n.text.isNotEmpty()) addProperty("text", n.text)
+                    addProperty("time", fmt.format(Date(n.postedAtMs)))
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", items.size)
+            add("notifications", arr)
+            if (items.isEmpty()) {
+                addProperty("message", "No recent non-sensitive notifications.")
+            }
+        }
+    }
+
+    private fun handleSetReminder(
+        text: String,
+        minutesFromNow: Int?,
+        hour: Int?,
+        minute: Int?,
+        daysFromNow: Int?
+    ): JsonObject {
+        val triggerMs = JarvisReminderStore.resolveTriggerTimeMs(
+            minutesFromNow = minutesFromNow,
+            hour = hour,
+            minute = minute,
+            daysFromNow = daysFromNow
+        ) ?: return fail(
+            "invalid_time",
+            "Provide minutes_from_now (positive) OR hour (0..23) with optional minute and days_from_now."
+        )
+
+        val result = reminderStore.scheduleReminder(text, triggerMs)
+        return result.fold(
+            onSuccess = { (entry, exactUsed) ->
+                val fmt = SimpleDateFormat("EEE, MMM d, h:mm a", Locale.US)
+                val formatted = fmt.format(Date(entry.triggerAtMs))
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("id", entry.id)
+                    addProperty("when", formatted)
+                    addProperty("exact", exactUsed)
+                    addProperty("message", "Reminder #${entry.id} set for $formatted.")
+                }
+            },
+            onFailure = { err ->
+                fail("reminder_error", err.message ?: "Could not schedule reminder.")
+            }
+        )
+    }
+
+    private fun handleListReminders(): JsonObject {
+        val items = reminderStore.listUpcoming()
+        val fmt = SimpleDateFormat("EEE, MMM d, h:mm a", Locale.US)
+        val arr = JsonArray()
+        for (r in items.take(25)) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("id", r.id)
+                    addProperty("text", r.text)
+                    addProperty("when", fmt.format(Date(r.triggerAtMs)))
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", items.size)
+            add("reminders", arr)
+        }
+    }
+
+    private fun handleCancelReminder(id: Int): JsonObject {
+        if (id <= 0) return fail("invalid_arg", "Provide a valid numeric reminder id.")
+        val ok = reminderStore.cancelReminder(id)
+        return if (ok) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Cancelled reminder #$id.")
+            }
+        } else {
+            fail("reminder_not_found", "No active reminder found with id #$id.")
+        }
+    }
+
+    private fun handleRunRoutine(routine: String, focusMinutes: Int): JsonObject {
+        val key = routine.trim().lowercase(Locale.US)
+        return when (key) {
+            "morning_briefing" -> {
+                val status = directTools.getDeviceStatus()
+                val notifObj = if (JarvisNotificationListener.isEnabled(appContext)) {
+                    handleGetNotifications(5, null)
+                } else {
+                    JsonObject().apply {
+                        addProperty("ok", false)
+                        addProperty("note", "notification_access_off")
+                    }
+                }
+                val reminders = handleListReminders()
+                val notesCount = memoryStore.getNotes().size
+                val factsCount = memoryStore.getFacts().size
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("routine", "morning_briefing")
+                    add("device_status", status)
+                    add("notifications", notifObj)
+                    add("reminders", reminders)
+                    addProperty("notes_count", notesCount)
+                    addProperty("facts_count", factsCount)
+                    addProperty(
+                        "hint",
+                        "Deliver a short friendly briefing covering battery, storage, reminders, and filtered notifications. Mention weather if helpful via Google Search."
+                    )
+                }
+            }
+            "study_mode" -> {
+                val mins = focusMinutes.coerceIn(1, 180)
+                val vol = directTools.setVolume(percent = 10, direction = null)
+                val timer = directTools.setTimer(seconds = mins * 60, label = "Focus session")
+                val reminders = reminderStore.listUpcoming().size
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("routine", "study_mode")
+                    addProperty("focus_minutes", mins)
+                    add("volume", vol)
+                    add("timer", timer)
+                    addProperty("upcoming_reminders", reminders)
+                    addProperty("message", "Study mode on: volume set to 10% and $mins minute focus timer started.")
+                }
+            }
+            "night_mode" -> {
+                val flash = directTools.setFlashlight(on = false)
+                val vol = directTools.setVolume(percent = 0, direction = null)
+                val status = directTools.getDeviceStatus()
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("routine", "night_mode")
+                    add("flashlight", flash)
+                    add("volume", vol)
+                    add("device_status", status)
+                    addProperty("message", "Night mode on: flashlight off, media muted. Ask if the user wants a morning alarm.")
+                }
+            }
+            else -> fail("invalid_routine", "Routine must be morning_briefing, study_mode, or night_mode.")
+        }
+    }
+
     private fun handleSetVoice(rawName: String): JsonObject {
         val matched = JarvisConstants.ALL_VOICES.firstOrNull {
             it.equals(rawName.trim(), ignoreCase = true)
@@ -336,6 +518,11 @@ class ToolDispatcher(
     private fun JsonObject.int(key: String, default: Int = 0): Int {
         val el = get(key) ?: return default
         return if (el.isJsonNull) default else runCatching { el.asInt }.getOrDefault(default)
+    }
+
+    private fun JsonObject.optInt(key: String): Int? {
+        val el = get(key) ?: return null
+        return if (el.isJsonNull) null else runCatching { el.asInt }.getOrNull()
     }
 
     private fun JsonObject.long(key: String, default: Long = 0L): Long {

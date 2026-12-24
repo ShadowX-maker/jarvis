@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 26 screen, vision, and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 31 screen, vision, and direct phone-control tools.
  */
 object ToolDeclarations {
 
@@ -291,6 +291,64 @@ object ToolDeclarations {
                     "Delete a saved quick note by its numeric ID.",
                     props = mapOf("id" to prop("integer", "Numeric note ID from list_notes")),
                     required = listOf("id")
+                )
+            )
+
+            add(
+                decl(
+                    "get_notifications",
+                    "Read recent non-sensitive notifications (automatically excludes banking/UPI/password apps and OTP codes). Requires Notification Access enabled in Settings.",
+                    props = mapOf(
+                        "limit" to prop("integer", "Maximum notifications to return (1..25, default 10)"),
+                        "app_filter" to prop("string", "Optional app name or package filter, e.g. WhatsApp")
+                    )
+                )
+            )
+
+            add(
+                decl(
+                    "set_reminder",
+                    "Schedule a local Jarvis reminder notification with Done and Snooze 10m buttons. Provide either minutes_from_now OR hour (0..23) + minute (0..59) + optional days_from_now.",
+                    props = mapOf(
+                        "text" to prop("string", "Reminder message to show"),
+                        "minutes_from_now" to prop("integer", "Relative minutes from now (e.g. 30)"),
+                        "hour" to prop("integer", "Local hour 0..23"),
+                        "minute" to prop("integer", "Local minute 0..59"),
+                        "days_from_now" to prop("integer", "Optional day offset (0=today, 1=tomorrow)")
+                    ),
+                    required = listOf("text")
+                )
+            )
+
+            add(
+                decl(
+                    "list_reminders",
+                    "List upcoming scheduled reminders with their IDs, text, and trigger time."
+                )
+            )
+
+            add(
+                decl(
+                    "cancel_reminder",
+                    "Cancel a scheduled reminder by its numeric ID.",
+                    props = mapOf("id" to prop("integer", "Numeric reminder ID from list_reminders")),
+                    required = listOf("id")
+                )
+            )
+
+            add(
+                decl(
+                    "run_routine",
+                    "Run a coordinated one-command routine: morning_briefing (device status + filtered notifications + reminders + notes), study_mode (quiet volume + focus timer + pending reminders), or night_mode (flashlight off + mute media + battery check).",
+                    props = mapOf(
+                        "routine" to prop(
+                            "string",
+                            "Routine name",
+                            listOf("morning_briefing", "study_mode", "night_mode")
+                        ),
+                        "focus_minutes" to prop("integer", "Optional focus timer minutes for study_mode (default 25)")
+                    ),
+                    required = listOf("routine")
                 )
             )
 

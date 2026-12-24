@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
+import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.live.LiveVoiceSession
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -30,6 +31,7 @@ class JarvisController private constructor(context: Context) {
     private val appContext = context.applicationContext
     val prefs = JarvisPreferences(appContext)
     val memoryStore = JarvisMemoryStore(appContext)
+    val reminderStore = JarvisReminderStore(appContext)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val micExecutor = Executors.newSingleThreadExecutor()
@@ -39,6 +41,7 @@ class JarvisController private constructor(context: Context) {
         context = appContext,
         prefs = prefs,
         memoryStore = memoryStore,
+        reminderStore = reminderStore,
         onVoiceSwitched = {
             activeSession?.requestVoiceReconnect()
         }

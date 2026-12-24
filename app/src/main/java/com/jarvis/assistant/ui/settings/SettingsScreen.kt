@@ -25,10 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.provider.Settings
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jarvis.assistant.service.JarvisAccessibilityService
+import com.jarvis.assistant.service.JarvisNotificationListener
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
@@ -61,11 +64,15 @@ fun SettingsScreen(
     var accessibilityOn by remember {
         mutableStateOf(JarvisAccessibilityService.isEnabled(context))
     }
+    var notificationsOn by remember {
+        mutableStateOf(JarvisNotificationListener.isEnabled(context))
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 accessibilityOn = JarvisAccessibilityService.isEnabled(context)
+                notificationsOn = JarvisNotificationListener.isEnabled(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -163,6 +170,19 @@ fun SettingsScreen(
             label = "phone control",
             value = if (accessibilityOn) "on" else "off",
             onClick = onOpenPhoneControlExplainer
+        )
+        HairlineDivider()
+
+        // Row 9 - notifications access
+        SettingsActionRow(
+            label = "notifications",
+            value = if (notificationsOn) "on" else "off",
+            onClick = {
+                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                runCatching { context.startActivity(intent) }
+            }
         )
         HairlineDivider()
     }
