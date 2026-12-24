@@ -10,8 +10,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,8 +32,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -43,7 +48,7 @@ import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Monochrome Privacy Shield view summarizing active code-enforced guards and Android permissions.
+ * Modern card-based Privacy Shield view summarizing code-enforced guards and Android permissions.
  */
 @Composable
 fun PrivacyShieldView(
@@ -86,106 +91,97 @@ fun PrivacyShieldView(
             .background(palette.background)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        SettingsTopBar(title = "privacy", backLabel = "back", onBack = onBack)
-
-        Spacer(modifier = Modifier.height(12.dp))
+        SettingsTopBar(title = "Privacy Shield", backLabel = "back", onBack = onBack)
 
         Text(
-            text = "active protections enforced inside the app code.",
-            style = JarvisTypography.bodyLight,
+            text = "Active protections enforced directly inside the app code.",
+            style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
             color = palette.secondary
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        Text(
-            text = "protections",
-            style = JarvisTypography.statusMono,
-            color = palette.secondary
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        HairlineDivider()
+        JarvisSectionHeader("Protections")
+        JarvisCard {
+            ShieldRow("API key encryption", if (hasApiKey) "AES-256" else "Not set", positive = hasApiKey)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Banking / UPI block", "Active", positive = true)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Card number (Luhn) filter", "Active", positive = true)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("OTP notification scrub", "Active", positive = true)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Transcript & notif storage", "Memory only", positive = true)
+        }
 
-        ShieldRow("api key encryption", if (hasApiKey) "aes-256" else "not set")
-        HairlineDivider()
-        ShieldRow("banking / upi block", "active")
-        HairlineDivider()
-        ShieldRow("card number (luhn) filter", "active")
-        HairlineDivider()
-        ShieldRow("otp notification scrub", "active")
-        HairlineDivider()
-        ShieldRow("transcript & notif storage", "memory only")
-        HairlineDivider()
+        Spacer(modifier = Modifier.height(20.dp))
 
-        Spacer(modifier = Modifier.height(28.dp))
+        JarvisSectionHeader("Permissions")
+        JarvisCard {
+            ShieldRow("Microphone", if (micGranted) "Granted" else "Denied", positive = micGranted)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Phone control", if (accessibilityOn) "On" else "Off", positive = accessibilityOn)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Notification reader", if (notificationsOn) "On" else "Off", positive = notificationsOn)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Location (weather)", if (locationGranted) "Granted" else "Ask on use", positive = locationGranted)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Contacts", if (contactsGranted) "Granted" else "Ask on use", positive = contactsGranted)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Phone calls", if (callGranted) "Granted" else "Ask on use", positive = callGranted)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Exact reminders", if (exactAlarmsOn) "Exact" else "Fallback", positive = exactAlarmsOn)
+        }
 
-        Text(
-            text = "permissions",
-            style = JarvisTypography.statusMono,
-            color = palette.secondary
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        HairlineDivider()
+        Spacer(modifier = Modifier.height(20.dp))
 
-        ShieldRow("microphone", if (micGranted) "granted" else "denied")
-        HairlineDivider()
-        ShieldRow("phone control", if (accessibilityOn) "on" else "off")
-        HairlineDivider()
-        ShieldRow("notification reader", if (notificationsOn) "on" else "off")
-        HairlineDivider()
-        ShieldRow("location (weather)", if (locationGranted) "granted" else "ask on use")
-        HairlineDivider()
-        ShieldRow("contacts", if (contactsGranted) "granted" else "ask on use")
-        HairlineDivider()
-        ShieldRow("phone calls", if (callGranted) "granted" else "ask on use")
-        HairlineDivider()
-        ShieldRow("exact reminders", if (exactAlarmsOn) "exact" else "fallback")
-        HairlineDivider()
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "open app settings",
-            style = JarvisTypography.statusMono,
-            color = palette.primary,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.accentBlue)
+                .clickable {
                     val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                         data = Uri.parse("package:${context.packageName}")
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                     runCatching { context.startActivity(intent) }
                 }
-                .padding(vertical = 8.dp)
-        )
+                .padding(vertical = 14.dp)
+        ) {
+            Text(
+                text = "Open App Settings",
+                style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = Color.White
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
 
 @Composable
-private fun ShieldRow(label: String, value: String) {
+private fun ShieldRow(label: String, value: String, positive: Boolean) {
     val palette = LocalJarvisPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
-            style = JarvisTypography.bodyLight,
+            style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
             color = palette.primary,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            style = JarvisTypography.statusMono,
-            color = palette.secondary
+            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = if (positive) palette.success else palette.secondary
         )
     }
 }

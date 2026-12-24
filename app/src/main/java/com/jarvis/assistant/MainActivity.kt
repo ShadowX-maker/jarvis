@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -41,7 +42,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.data.JarvisConstants
@@ -50,6 +53,7 @@ import com.jarvis.assistant.ui.home.HomeScreen
 import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
 import com.jarvis.assistant.ui.settings.ActivityView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
+import com.jarvis.assistant.ui.settings.JarvisNavTab
 import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.ProactiveView
@@ -96,6 +100,9 @@ class MainActivity : ComponentActivity() {
             val isDark by controller.prefs.isDarkThemeFlow.collectAsState()
             val orbState by controller.orbState.collectAsState()
             val audioLevel by controller.audioLevel.collectAsState()
+            val sessionActive by controller.sessionActive.collectAsState()
+            val micMuted by controller.micMuted.collectAsState()
+            val speakerEnabled by controller.speakerEnabled.collectAsState()
             val hasApiKey by controller.prefs.hasApiKeyFlow.collectAsState()
             val maskedKey by controller.prefs.maskedApiKeyFlow.collectAsState()
             val selectedVoice by controller.prefs.voiceFlow.collectAsState()
@@ -118,16 +125,26 @@ class MainActivity : ComponentActivity() {
             val transientError by controller.transientError.collectAsState()
 
             val proactiveOnCount = listOf(proactiveLowBattery, proactiveMorning, proactiveUrgentBurst).count { it }
-            val proactiveSummary = if (proactiveOnCount == 0) "off" else "$proactiveOnCount on"
+            val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
             var route by remember { mutableStateOf(Route.HOME) }
             var historyReturnRoute by remember { mutableStateOf(Route.HOME) }
 
+            val navigateTab: (JarvisNavTab) -> Unit = { tab ->
+                route = when (tab) {
+                    JarvisNavTab.HOME -> Route.HOME
+                    JarvisNavTab.SKILLS -> Route.SKILLS
+                    JarvisNavTab.MEMORY -> Route.MEMORY
+                    JarvisNavTab.PROACTIVE -> Route.PROACTIVE
+                    JarvisNavTab.SETTINGS -> Route.SETTINGS
+                }
+            }
+
             BackHandler(enabled = route != Route.HOME) {
                 route = when (route) {
                     Route.HISTORY -> historyReturnRoute
-                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
-                    Route.SETTINGS -> Route.HOME
+                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                    Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
                 }
             }
@@ -146,16 +163,23 @@ class MainActivity : ComponentActivity() {
                             Route.HOME -> HomeScreen(
                                 orbState = orbState,
                                 audioLevel = audioLevel,
+                                sessionActive = sessionActive,
+                                micMuted = micMuted,
+                                speakerEnabled = speakerEnabled,
                                 hasApiKey = hasApiKey,
                                 transientError = transientError,
                                 liveCaption = liveCaption,
                                 activeToolLabel = activeToolLabel,
                                 onOrbTap = { controller.toggleManualSession() },
+                                onToggleMute = { controller.toggleMicMute() },
+                                onToggleSpeaker = { controller.toggleSpeaker() },
+                                onQuickRoutine = { key -> controller.runQuickRoutine(key) },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.HOME
                                     route = Route.HISTORY
                                 },
-                                onOpenSettings = { route = Route.SETTINGS }
+                                onOpenSettings = { route = Route.SETTINGS },
+                                onSelectNavTab = navigateTab
                             )
 
                             Route.SETTINGS -> SettingsScreen(
@@ -164,9 +188,9 @@ class MainActivity : ComponentActivity() {
                                 userName = userName,
                                 selectedLanguage = selectedLanguage,
                                 selectedPersona = selectedPersona,
-                                memorySummary = "${rememberedFacts.size} facts · ${savedNotes.size} notes",
-                                skillsSummary = "${savedSkills.size} saved",
-                                historySummary = "${transcriptEntries.size} turns",
+                                memorySummary = "Facts ${rememberedFacts.size} · Notes ${savedNotes.size}",
+                                skillsSummary = "Saved ${savedSkills.size}",
+                                historySummary = "Turns ${transcriptEntries.size}",
                                 proactiveSummary = proactiveSummary,
                                 wakeWordEnabled = wakeWordEnabled,
                                 soundFxEnabled = soundFxEnabled,
@@ -214,7 +238,8 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onOpenPhoneControlExplainer = {
                                     route = Route.ACCESSIBILITY_EXPLAINER
-                                }
+                                },
+                                onSelectNavTab = navigateTab
                             )
 
                             Route.API_KEY -> ApiKeyEntryView(
@@ -251,14 +276,20 @@ class MainActivity : ComponentActivity() {
                                 onForgetFact = { fact -> controller.memoryStore.forgetFact(fact) },
                                 onDeleteNote = { id -> controller.memoryStore.deleteNote(id) },
                                 onClearAll = { controller.memoryStore.clearAll() },
-                                onBack = { route = Route.SETTINGS }
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
                             )
 
                             Route.SKILLS -> SkillsView(
                                 skills = savedSkills,
                                 onDeleteSkill = { name -> controller.skillStore.deleteSkill(name) },
                                 onClearAll = { controller.skillStore.clearAll() },
-                                onBack = { route = Route.SETTINGS }
+                                onOpenActivityTab = {
+                                    historyReturnRoute = Route.SKILLS
+                                    route = Route.HISTORY
+                                },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
                             )
 
                             Route.HISTORY -> {
@@ -273,7 +304,9 @@ class MainActivity : ComponentActivity() {
                                         controller.clearHistory()
                                         refreshKey++
                                     },
-                                    onBack = { route = historyReturnRoute }
+                                    onOpenSkillsTab = { route = Route.SKILLS },
+                                    onBack = { route = historyReturnRoute },
+                                    onSelectNavTab = navigateTab
                                 )
                             }
 
@@ -286,7 +319,8 @@ class MainActivity : ComponentActivity() {
                                 onToggleMorning = { controller.prefs.setProactiveMorningEnabled(it) },
                                 onToggleUrgentBurst = { controller.prefs.setProactiveUrgentBurstEnabled(it) },
                                 onToggleQuietHours = { controller.prefs.setProactiveQuietHoursEnabled(it) },
-                                onBack = { route = Route.SETTINGS }
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
                             )
 
                             Route.PRIVACY -> PrivacyShieldView(
@@ -368,12 +402,11 @@ private fun BatteryExemptionOverlay(
     onDismiss: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
-    val onePx = with(LocalDensity.current) { 1.toDp() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background.copy(alpha = 0.88f))
+            .background(Color.Black.copy(alpha = 0.65f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -385,50 +418,54 @@ private fun BatteryExemptionOverlay(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(palette.background)
-                .border(onePx, palette.divider)
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.surfaceVariant)
+                .border(1.dp, palette.divider, RoundedCornerShape(20.dp))
                 .padding(22.dp)
         ) {
             Text(
-                text = "background wake word",
-                style = JarvisTypography.statusMono,
+                text = "Background Wake Word",
+                style = JarvisTypography.titleLight,
                 color = palette.primary
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Allow unrestricted battery use so Jarvis can keep listening for \"hey jarvis\" when the screen is off.",
+                text = "Allow unrestricted battery use so Jarvis can keep listening for \"Hey Jarvis\" when the screen is off.",
                 style = JarvisTypography.bodyLight,
                 color = palette.secondary
             )
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
             ) {
-                Text(
-                    text = "later",
-                    style = JarvisTypography.statusMono,
-                    color = palette.secondary,
+                Box(
                     modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onDismiss
-                        )
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-                Text(
-                    text = "allow",
-                    style = JarvisTypography.statusMono,
-                    color = palette.primary,
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.background)
+                        .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = "Later",
+                        style = JarvisTypography.labelLarge,
+                        color = palette.secondary
+                    )
+                }
+                Box(
                     modifier = Modifier
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onAllow
-                        )
-                        .padding(start = 12.dp, top = 6.dp, bottom = 6.dp)
-                )
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.accentBlue)
+                        .clickable(onClick = onAllow)
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = "Allow",
+                        style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
+                    )
+                }
             }
         }
     }

@@ -21,50 +21,135 @@ import androidx.core.view.WindowCompat
 @Immutable
 data class JarvisPalette(
     val background: Color,
-    val primary: Color,
-    val secondary: Color,
-    val divider: Color,
+    val surfaceVariant: Color,
+    val primary: Color,          // High-contrast primary text (onSurface)
+    val secondary: Color,        // Supporting text (onSurfaceVariant)
+    val divider: Color,          // Subtle outline / hairline
+    val accent: Color,           // Signature violet/indigo accent
+    val accentBlue: Color,       // Active controls / mic pill / selected nav
+    val accentContainer: Color,  // Subtle tinted container fill
+    val cyan: Color,             // Listening / active tool highlight
+    val teal: Color,             // Secondary positive highlight
+    val error: Color,
+    val stopBg: Color,           // Crimson stop button surface
+    val stopFg: Color,           // Crimson stop icon/text
+    val success: Color,
+    val warning: Color,
+    val orbStandby: Color,
+    val orbListening: Color,
+    val orbThinking: Color,
+    val orbSpeakingStart: Color,
+    val orbSpeakingEnd: Color,
     val isDark: Boolean
 )
 
 val DarkJarvisPalette = JarvisPalette(
-    background = Color(0xFF000000),
-    primary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF808080),
-    divider = Color(0xFF262626),
+    background = Color(0xFF0E1117),
+    surfaceVariant = Color(0xFF161B22),
+    primary = Color(0xFFE6E1FF),
+    secondary = Color(0xFFA8B3C7),
+    divider = Color(0xFF2A3442),
+    accent = Color(0xFF7C5CFF),
+    accentBlue = Color(0xFF3B6BFF),
+    accentContainer = Color(0xFF1E173A),
+    cyan = Color(0xFF00E5FF),
+    teal = Color(0xFF7EF29A),
+    error = Color(0xFFFF6B6B),
+    stopBg = Color(0xFF471B20),
+    stopFg = Color(0xFFFF6B6B),
+    success = Color(0xFF3DDC97),
+    warning = Color(0xFFFFC857),
+    orbStandby = Color(0xFF5B9CFF),
+    orbListening = Color(0xFF00E5FF),
+    orbThinking = Color(0xFF7C5CFF),
+    orbSpeakingStart = Color(0xFFB26BFF),
+    orbSpeakingEnd = Color(0xFF00E5FF),
     isDark = true
 )
 
 val LightJarvisPalette = JarvisPalette(
     background = Color(0xFFFFFFFF),
-    primary = Color(0xFF000000),
-    secondary = Color(0xFF808080),
-    divider = Color(0xFFD9D9D9),
+    surfaceVariant = Color(0xFFF2F4F7),
+    primary = Color(0xFF111318),
+    secondary = Color(0xFF5F6B7A),
+    divider = Color(0xFFD5DDE8),
+    accent = Color(0xFF5B45E6),
+    accentBlue = Color(0xFF2F5BFF),
+    accentContainer = Color(0xFFEDE7FF),
+    cyan = Color(0xFF0066FF),
+    teal = Color(0xFF088F78),
+    error = Color(0xFFE53935),
+    stopBg = Color(0xFFFDECEC),
+    stopFg = Color(0xFFDC2626),
+    success = Color(0xFF059669),
+    warning = Color(0xFFD97706),
+    orbStandby = Color(0xFF3B82F6),
+    orbListening = Color(0xFF0066FF),
+    orbThinking = Color(0xFF5B45E6),
+    orbSpeakingStart = Color(0xFF7C3AED),
+    orbSpeakingEnd = Color(0xFF0EA5E9),
     isDark = false
 )
 
 val LocalJarvisPalette = staticCompositionLocalOf { DarkJarvisPalette }
 
 object JarvisTypography {
-    val bodyLight = TextStyle(
+    val displayTitle = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
-        fontSize = 16.sp,
-        lineHeight = 22.sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.4).sp
+    )
+
+    val titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp
     )
 
     val titleLight = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Light,
-        fontSize = 20.sp,
-        lineHeight = 26.sp
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp
+    )
+
+    val bodyLight = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 21.sp
+    )
+
+    val bodySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    )
+
+    val labelLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    )
+
+    val labelMedium = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
     )
 
     val statusMono = TextStyle(
         fontFamily = FontFamily.Monospace,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        letterSpacing = 2.4.sp
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.6.sp
     )
 }
 
@@ -91,25 +176,35 @@ fun JarvisTheme(
 
     val materialColors = if (isDark) {
         darkColorScheme(
-            primary = palette.primary,
-            onPrimary = palette.background,
+            primary = palette.accent,
+            onPrimary = Color.White,
+            primaryContainer = palette.accentContainer,
             background = palette.background,
             onBackground = palette.primary,
             surface = palette.background,
             onSurface = palette.primary,
-            secondary = palette.secondary,
-            outline = palette.divider
+            surfaceVariant = palette.surfaceVariant,
+            onSurfaceVariant = palette.secondary,
+            secondary = palette.cyan,
+            tertiary = palette.teal,
+            outline = palette.divider,
+            error = palette.error
         )
     } else {
         lightColorScheme(
-            primary = palette.primary,
-            onPrimary = palette.background,
+            primary = palette.accent,
+            onPrimary = Color.White,
+            primaryContainer = palette.accentContainer,
             background = palette.background,
             onBackground = palette.primary,
             surface = palette.background,
             onSurface = palette.primary,
-            secondary = palette.secondary,
-            outline = palette.divider
+            surfaceVariant = palette.surfaceVariant,
+            onSurfaceVariant = palette.secondary,
+            secondary = palette.cyan,
+            tertiary = palette.teal,
+            outline = palette.divider,
+            error = palette.error
         )
     }
 

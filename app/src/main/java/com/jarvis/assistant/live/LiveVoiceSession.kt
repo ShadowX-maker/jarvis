@@ -65,6 +65,9 @@ class LiveVoiceSession(
     private val active = AtomicBoolean(false)
     private val toolRunning = AtomicBoolean(false)
     private val pendingVoiceReconnect = AtomicBoolean(false)
+    private val micMuted = AtomicBoolean(false)
+    @Volatile
+    private var speakerEnabled = true
 
     @Volatile
     private var currentState: OrbState = OrbState.LISTENING
@@ -82,8 +85,10 @@ class LiveVoiceSession(
     private var client: GeminiLiveClient? = null
     private var silenceWatchJob: Job? = null
 
-    fun start() {
+    fun start(initialMicMuted: Boolean = false, initialSpeakerEnabled: Boolean = true) {
         if (!active.compareAndSet(false, true)) return
+        micMuted.set(initialMicMuted)
+        speakerEnabled = initialSpeakerEnabled
         val apiKey = prefs.getApiKey()
         if (apiKey.isNullOrBlank()) {
             onError("add your api key in settings")
@@ -93,6 +98,9 @@ class LiveVoiceSession(
 
         toolDispatcher.resetTaskState()
         audioRouter.acquire()
+        if (!initialSpeakerEnabled) {
+            audioRouter.setSpeakerEnabled(false)
+        }
         ChimePlayer.playConnectChime()
         pcmPlayer.start()
         updateState(OrbState.LISTENING)
@@ -100,16 +108,17 @@ class LiveVoiceSession(
 
         val micStarted = micRecorder.start(
             onChunk = { pcm ->
-                if (active.get() && setupCompleted) {
+                if (active.get() && setupCompleted && !micMuted.get()) {
                     client?.sendAudioChunk(pcm)
                 }
             },
             onLevel = { level ->
-                if (level > SPEECH_ACTIVITY_THRESHOLD) {
+                val effectiveLevel = if (micMuted.get()) 0f else level
+                if (effectiveLevel > SPEECH_ACTIVITY_THRESHOLD) {
                     markActivity()
                 }
                 if (currentState == OrbState.LISTENING) {
-                    onAudioLevel(level)
+                    onAudioLevel(effectiveLevel)
                 }
             },
             onError = { err ->
@@ -125,6 +134,20 @@ class LiveVoiceSession(
 
         connectSocket(apiKey)
         startSilenceWatchdog()
+    }
+
+    fun setMicMuted(muted: Boolean) {
+        micMuted.set(muted)
+        if (muted && currentState == OrbState.LISTENING) {
+            onAudioLevel(0f)
+        }
+    }
+
+    fun setSpeakerEnabled(enabled: Boolean) {
+        speakerEnabled = enabled
+        if (active.get()) {
+            audioRouter.setSpeakerEnabled(enabled)
+        }
     }
 
     fun stop() {

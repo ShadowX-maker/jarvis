@@ -78,6 +78,15 @@ class JarvisController private constructor(context: Context) {
     private val _transcriptEntries = MutableStateFlow<List<TranscriptBuffer.TranscriptEntry>>(emptyList())
     val transcriptEntries: StateFlow<List<TranscriptBuffer.TranscriptEntry>> = _transcriptEntries.asStateFlow()
 
+    private val _sessionActive = MutableStateFlow(false)
+    val sessionActive: StateFlow<Boolean> = _sessionActive.asStateFlow()
+
+    private val _micMuted = MutableStateFlow(false)
+    val micMuted: StateFlow<Boolean> = _micMuted.asStateFlow()
+
+    private val _speakerEnabled = MutableStateFlow(true)
+    val speakerEnabled: StateFlow<Boolean> = _speakerEnabled.asStateFlow()
+
     @Volatile
     private var activeSession: LiveVoiceSession? = null
     private var errorClearJob: Job? = null
@@ -138,6 +147,50 @@ class JarvisController private constructor(context: Context) {
         }
     }
 
+    fun toggleMicMute() {
+        val next = !_micMuted.value
+        _micMuted.value = next
+        activeSession?.setMicMuted(next)
+    }
+
+    fun toggleSpeaker() {
+        val next = !_speakerEnabled.value
+        _speakerEnabled.value = next
+        activeSession?.setSpeakerEnabled(next)
+    }
+
+    fun runQuickRoutine(routineKey: String) {
+        scope.launch(Dispatchers.IO) {
+            val args = com.google.gson.JsonObject().apply {
+                addProperty("routine", routineKey)
+            }
+            val result = toolDispatcher.dispatch("run_routine", args)
+            val ok = result.get("ok")?.asBoolean ?: false
+            if (!ok) {
+                showTransientError(result.get("hint")?.asString ?: "routine failed")
+                return@launch
+            }
+            ChimePlayer.playDoneChime()
+            val summary = when (routineKey) {
+                "morning_briefing" -> {
+                    val batt = runCatching {
+                        result.getAsJsonObject("device_status")?.get("battery_percent")?.asString?.toIntOrNull()
+                    }.getOrNull()
+                    val rem = runCatching {
+                        result.getAsJsonObject("reminders")?.get("count")?.asInt
+                    }.getOrNull() ?: 0
+                    val notif = runCatching {
+                        result.getAsJsonObject("notifications")?.get("count")?.asInt
+                    }.getOrNull() ?: 0
+                    val battText = if (batt != null && batt >= 0) "$batt% battery · " else ""
+                    "Morning: ${battText}$rem reminders · $notif alerts"
+                }
+                else -> result.get("message")?.asString ?: "Routine completed."
+            }
+            _liveCaption.value = summary
+        }
+    }
+
     fun setSoundFxEnabled(enabled: Boolean) {
         prefs.setSoundFxEnabled(enabled)
         ChimePlayer.enabled = enabled
@@ -154,6 +207,7 @@ class JarvisController private constructor(context: Context) {
         micExecutor.execute {
             activeSession?.stop()
             activeSession = null
+            _sessionActive.value = false
             wakeWordEngine.stopSync()
             _orbState.value = OrbState.STANDBY
             _audioLevel.value = 0f
@@ -210,7 +264,11 @@ class JarvisController private constructor(context: Context) {
             onSessionFinished = { handleSessionFinished() }
         )
         activeSession = session
-        session.start()
+        _sessionActive.value = true
+        session.start(
+            initialMicMuted = _micMuted.value,
+            initialSpeakerEnabled = _speakerEnabled.value
+        )
     }
 
     fun getAuditSnapshot(): List<ToolDispatcher.AuditEntry> = toolDispatcher.getAuditSnapshot()
@@ -225,6 +283,7 @@ class JarvisController private constructor(context: Context) {
     private fun handleSessionFinished() {
         micExecutor.execute {
             activeSession = null
+            _sessionActive.value = false
             _orbState.value = OrbState.STANDBY
             _audioLevel.value = 0f
             _phoneTaskRunning.value = false

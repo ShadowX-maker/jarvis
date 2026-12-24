@@ -59,6 +59,24 @@ class AudioSessionRouter(context: Context) {
         }
     }
 
+    fun setSpeakerEnabled(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (!enabled) {
+                runCatching { audioManager.clearCommunicationDevice() }
+            } else {
+                val speaker = audioManager.availableCommunicationDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                }
+                if (speaker != null) {
+                    runCatching { audioManager.setCommunicationDevice(speaker) }
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { audioManager.isSpeakerphoneOn = enabled }
+        }
+    }
+
     fun release() {
         if (!acquired) return
         acquired = false

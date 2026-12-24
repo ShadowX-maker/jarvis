@@ -3,7 +3,6 @@ package com.jarvis.assistant.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,15 +21,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Monochrome user name editor so Jarvis can address the user by name in live voice sessions.
+ * Modern user name editor so Jarvis can address the user naturally in live voice sessions.
  */
 @Composable
 fun UserNameEntryView(
@@ -38,7 +42,6 @@ fun UserNameEntryView(
     onCancel: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
-    val onePx = with(LocalDensity.current) { 1.toDp() }
     var draft by remember { mutableStateOf(initialName) }
 
     Column(
@@ -46,29 +49,31 @@ fun UserNameEntryView(
             .fillMaxSize()
             .background(palette.background)
             .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        SettingsTopBar(title = "name", backLabel = "cancel", onBack = onCancel)
+        SettingsTopBar(title = "Name", backLabel = "cancel", onBack = onCancel)
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "jarvis will use this name naturally during voice sessions.",
-            style = JarvisTypography.bodyLight,
+            text = "Jarvis will use this name naturally during voice sessions.",
+            style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
             color = palette.secondary
         )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(onePx, palette.divider)
-                .padding(horizontal = 14.dp, vertical = 16.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.surfaceVariant)
+                .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             if (draft.isEmpty()) {
                 Text(
-                    text = "enter your name",
+                    text = "Enter your name",
                     style = JarvisTypography.bodyLight,
                     color = palette.secondary
                 )
@@ -78,57 +83,67 @@ fun UserNameEntryView(
                 onValueChange = { if (it.length <= 40) draft = it },
                 singleLine = true,
                 textStyle = JarvisTypography.bodyLight.copy(color = palette.primary),
-                cursorBrush = SolidColor(palette.primary),
+                cursorBrush = SolidColor(palette.accentBlue),
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        Text(
-            text = "clear",
-            style = JarvisTypography.statusMono,
-            color = palette.secondary,
+        Box(
             modifier = Modifier
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { draft = "" }
-                .padding(vertical = 6.dp)
-        )
+                .clip(RoundedCornerShape(999.dp))
+                .background(palette.surfaceVariant)
+                .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                .clickable { draft = "" }
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = "Clear",
+                style = JarvisTypography.labelMedium,
+                color = palette.secondary
+            )
+        }
 
         Spacer(modifier = Modifier.weight(1f))
 
-        HairlineDivider()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "cancel",
-                style = JarvisTypography.statusMono,
-                color = palette.secondary,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onCancel
-                    )
-                    .padding(vertical = 6.dp)
-            )
-            Text(
-                text = "save",
-                style = JarvisTypography.statusMono,
-                color = palette.primary,
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                    .clickable(onClick = onCancel)
+                    .padding(vertical = 14.dp)
+            ) {
+                Text(
+                    text = "Cancel",
+                    style = JarvisTypography.labelLarge,
+                    color = palette.secondary
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { onSave(draft) }
-                    .padding(vertical = 6.dp)
-            )
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.accentBlue)
+                    .clickable { onSave(draft) }
+                    .padding(vertical = 14.dp)
+            ) {
+                Text(
+                    text = "Save",
+                    style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = Color.White
+                )
+            }
         }
     }
 }

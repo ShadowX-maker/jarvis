@@ -1,5 +1,7 @@
 package com.jarvis.assistant.ui.settings
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,9 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,20 +28,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import android.content.Intent
-import android.provider.Settings
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
+import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Full-screen left-aligned monochrome settings separated by 1 px hairlines.
+ * Grouped modern card-based Settings screen matching the Jarvis v2.1 design system.
  */
 @Composable
 fun SettingsScreen(
@@ -68,7 +74,8 @@ fun SettingsScreen(
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleSoundFx: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
-    onOpenPhoneControlExplainer: () -> Unit
+    onOpenPhoneControlExplainer: () -> Unit,
+    onSelectNavTab: (JarvisNavTab) -> Unit
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
@@ -96,188 +103,183 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp)
+            .statusBarsPadding()
     ) {
-        SettingsTopBar(title = "settings", backLabel = "done", onBack = onBack)
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        HairlineDivider()
-
-        // Row 1 - api key
-        SettingsActionRow(
-            label = "api key",
-            value = maskedApiKey,
-            onClick = onOpenApiKey
-        )
-        HairlineDivider()
-
-        // Row 2 - voice
-        SettingsActionRow(
-            label = "voice",
-            value = selectedVoice.lowercase(),
-            onClick = onOpenVoicePicker
-        )
-        HairlineDivider()
-
-        // Row 3 - user name
-        SettingsActionRow(
-            label = "name",
-            value = userName.ifBlank { "not set" },
-            onClick = onOpenUserName
-        )
-        HairlineDivider()
-
-        // Row 4 - language
-        SettingsActionRow(
-            label = "language",
-            value = selectedLanguage.lowercase(),
-            onClick = onCycleLanguage
-        )
-        HairlineDivider()
-
-        // Row 5 - persona
-        SettingsActionRow(
-            label = "persona",
-            value = selectedPersona.lowercase(),
-            onClick = onCyclePersona
-        )
-        HairlineDivider()
-
-        // Row 6 - memory
-        SettingsActionRow(
-            label = "memory",
-            value = memorySummary,
-            onClick = onOpenMemory
-        )
-        HairlineDivider()
-
-        // Row 7 - skills
-        SettingsActionRow(
-            label = "skills",
-            value = skillsSummary,
-            onClick = onOpenSkills
-        )
-        HairlineDivider()
-
-        // Row 8 - history
-        SettingsActionRow(
-            label = "history",
-            value = historySummary,
-            onClick = onOpenHistory
-        )
-        HairlineDivider()
-
-        // Row 9 - wake word
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onToggleWakeWord(!wakeWordEnabled) }
-                .padding(vertical = 22.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
         ) {
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "wake word",
-                style = JarvisTypography.bodyLight,
+                text = "Settings",
+                style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = palette.primary
             )
-            MonochromeSwitch(
-                checked = wakeWordEnabled,
-                onCheckedChange = onToggleWakeWord
-            )
-        }
-        HairlineDivider()
+            Spacer(modifier = Modifier.height(18.dp))
 
-        // Row 10 - silence timeout
-        SettingsActionRow(
-            label = "silence timeout",
-            value = "${silenceTimeoutSec}s",
-            onClick = onCycleSilenceTimeout
-        )
-        HairlineDivider()
-
-        // Row 11 - sound fx
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { onToggleSoundFx(!soundFxEnabled) }
-                .padding(vertical = 22.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "sound fx",
-                style = JarvisTypography.bodyLight,
-                color = palette.primary
-            )
-            MonochromeSwitch(
-                checked = soundFxEnabled,
-                onCheckedChange = onToggleSoundFx
-            )
-        }
-        HairlineDivider()
-
-        // Row 12 - theme
-        SettingsActionRow(
-            label = "theme",
-            value = if (isDarkTheme) "black" else "white",
-            onClick = { onToggleTheme(!isDarkTheme) }
-        )
-        HairlineDivider()
-
-        // Row 13 - phone control
-        SettingsActionRow(
-            label = "phone control",
-            value = if (accessibilityOn) "on" else "off",
-            onClick = onOpenPhoneControlExplainer
-        )
-        HairlineDivider()
-
-        // Row 14 - notifications access
-        SettingsActionRow(
-            label = "notifications",
-            value = if (notificationsOn) "on" else "off",
-            onClick = {
-                val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching { context.startActivity(intent) }
+            // 1. Profile & Personalization
+            JarvisSectionHeader("Profile & Personalization")
+            JarvisCard {
+                JarvisListRow(
+                    icon = JarvisIcons.Key,
+                    label = "API Key",
+                    value = maskedApiKey,
+                    onClick = onOpenApiKey
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.SoundWave,
+                    label = "Voice",
+                    value = selectedVoice,
+                    onClick = onOpenVoicePicker
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Person,
+                    label = "Name",
+                    value = userName.ifBlank { "Not set" },
+                    onClick = onOpenUserName
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Globe,
+                    label = "Language",
+                    value = selectedLanguage.replaceFirstChar { it.uppercase() },
+                    onClick = onCycleLanguage
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Proactive,
+                    label = "Persona",
+                    value = selectedPersona.replaceFirstChar { it.uppercase() },
+                    onClick = onCyclePersona
+                )
             }
-        )
-        HairlineDivider()
 
-        // Row 15 - proactive triggers
-        SettingsActionRow(
-            label = "proactive",
-            value = proactiveSummary,
-            onClick = onOpenProactive
-        )
-        HairlineDivider()
+            Spacer(modifier = Modifier.height(18.dp))
 
-        // Row 16 - privacy shield
-        SettingsActionRow(
-            label = "privacy",
-            value = "shield",
-            onClick = onOpenPrivacy
+            // 2. Your Data (Local Only)
+            JarvisSectionHeader("Your Data (Local Only)")
+            JarvisCard {
+                JarvisListRow(
+                    icon = JarvisIcons.Memory,
+                    label = "Memory",
+                    value = memorySummary,
+                    onClick = onOpenMemory
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Skills,
+                    label = "Skills",
+                    value = skillsSummary,
+                    onClick = onOpenSkills
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.History,
+                    label = "History",
+                    value = historySummary,
+                    onClick = onOpenHistory
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 3. Preferences
+            JarvisSectionHeader("Preferences")
+            JarvisCard {
+                SettingsToggleRow(
+                    icon = JarvisIcons.Mic,
+                    label = "Wake Word",
+                    checked = wakeWordEnabled,
+                    onCheckedChange = onToggleWakeWord
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.History,
+                    label = "Silence Timeout",
+                    value = "${silenceTimeoutSec} seconds",
+                    onClick = onCycleSilenceTimeout
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                SettingsToggleRow(
+                    icon = JarvisIcons.Speaker,
+                    label = "Sound Effects",
+                    checked = soundFxEnabled,
+                    onCheckedChange = onToggleSoundFx
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = if (isDarkTheme) JarvisIcons.Moon else JarvisIcons.Sun,
+                    label = "Theme",
+                    value = if (isDarkTheme) "Black" else "White",
+                    onClick = { onToggleTheme(!isDarkTheme) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 4. Permissions & Safety
+            JarvisSectionHeader("Permissions & Safety")
+            JarvisCard {
+                JarvisListRow(
+                    icon = JarvisIcons.PhoneControl,
+                    label = "Phone Control (Accessibility)",
+                    value = if (accessibilityOn) "On" else "Off",
+                    valueColor = if (accessibilityOn) palette.success else palette.secondary,
+                    onClick = onOpenPhoneControlExplainer
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Bell,
+                    label = "Notifications (Access)",
+                    value = if (notificationsOn) "On" else "Off",
+                    valueColor = if (notificationsOn) palette.success else palette.secondary,
+                    onClick = {
+                        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        runCatching { context.startActivity(intent) }
+                    }
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Proactive,
+                    label = "Proactive",
+                    value = proactiveSummary,
+                    valueColor = if (proactiveSummary.startsWith("off", ignoreCase = true)) {
+                        palette.secondary
+                    } else {
+                        palette.success
+                    },
+                    onClick = onOpenProactive
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Shield,
+                    label = "Privacy Shield",
+                    onClick = onOpenPrivacy
+                )
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+        }
+
+        JarvisBottomNav(
+            selectedTab = JarvisNavTab.SETTINGS,
+            onSelectTab = onSelectNavTab
         )
-        HairlineDivider()
     }
 }
 
 @Composable
-private fun SettingsActionRow(
+private fun SettingsToggleRow(
+    icon: ImageVector,
     label: String,
-    value: String,
-    onClick: () -> Unit
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
 ) {
     val palette = LocalJarvisPalette.current
     Row(
@@ -285,22 +287,29 @@ private fun SettingsActionRow(
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(vertical = 22.dp),
+                indication = null
+            ) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label,
-            style = JarvisTypography.bodyLight,
-            color = palette.primary
-        )
-        Text(
-            text = value,
-            style = JarvisTypography.statusMono,
-            color = palette.secondary
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.secondary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = label,
+                style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                color = palette.primary
+            )
+        }
+        MonochromeSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
         )
     }
 }

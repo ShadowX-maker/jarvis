@@ -2,6 +2,7 @@ package com.jarvis.assistant.ui.home
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,7 +15,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -26,205 +32,591 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.ui.orb.JarvisOrb
 import com.jarvis.assistant.ui.orb.OrbState
+import com.jarvis.assistant.ui.settings.JarvisBottomNav
+import com.jarvis.assistant.ui.settings.JarvisInlineEqualizer
+import com.jarvis.assistant.ui.settings.JarvisNavTab
+import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Minimalist monochrome Home screen: centered orb, single status line, subtle live caption,
- * top-left "history", top-right "settings", and hidden debug row on status long-press.
+ * Modern Jarvis v2.1 Home Screen: privacy pill, glowing 3D Fibonacci Orb, active tool chip,
+ * live transcript card, quick-action pills, Mute / Mic-or-Stop / Speaker voice controls,
+ * hidden debug drawer on status long-press, and persistent 5-tab bottom navigation bar.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     orbState: OrbState,
     audioLevel: Float,
+    sessionActive: Boolean,
+    micMuted: Boolean,
+    speakerEnabled: Boolean,
     hasApiKey: Boolean,
     transientError: String?,
     liveCaption: String,
     activeToolLabel: String?,
     onOrbTap: () -> Unit,
+    onToggleMute: () -> Unit,
+    onToggleSpeaker: () -> Unit,
+    onQuickRoutine: (String) -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onSelectNavTab: (JarvisNavTab) -> Unit
 ) {
     val palette = LocalJarvisPalette.current
     val haptics = LocalHapticFeedback.current
 
     var debugVisible by remember { mutableStateOf(false) }
     var debugState by remember { mutableStateOf<OrbState?>(null) }
-    var debugAudio by remember { mutableFloatStateOf(0.4f) }
+    var debugAudio by remember { mutableFloatStateOf(0.45f) }
     var pulseEnabled by remember { mutableStateOf(true) }
 
     val effectiveState = debugState ?: orbState
     val effectiveAudio = if (debugState != null) debugAudio else audioLevel
+    val isLive = sessionActive || debugState != null
 
     val statusText = when {
         !transientError.isNullOrBlank() -> transientError
-        debugState != null -> effectiveState.statusLabel()
+        debugState != null -> "${effectiveState.statusLabel()}..."
         !hasApiKey -> "add your api key in settings"
-        !activeToolLabel.isNullOrBlank() -> "$activeToolLabel..."
-        else -> effectiveState.statusLabel()
+        effectiveState == OrbState.STANDBY -> "standby"
+        else -> "${effectiveState.statusLabel()}..."
+    }
+    val statusColor = when {
+        !transientError.isNullOrBlank() -> palette.error
+        !hasApiKey -> palette.warning
+        effectiveState == OrbState.SPEAKING -> palette.cyan
+        effectiveState == OrbState.LISTENING -> palette.orbListening
+        effectiveState == OrbState.THINKING -> palette.accent
+        else -> palette.secondary
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
-            .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp)
+            .statusBarsPadding()
     ) {
-        Text(
-            text = "history",
-            style = JarvisTypography.statusMono,
-            color = palette.secondary,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onOpenHistory
-                )
-                .padding(4.dp)
-        )
-
-        Text(
-            text = "settings",
-            style = JarvisTypography.statusMono,
-            color = palette.secondary,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onOpenSettings
-                )
-                .padding(4.dp)
-        )
-
+        // Main content area above the bottom navigation bar.
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.align(Alignment.Center)
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
         ) {
-            JarvisOrb(
-                state = effectiveState,
-                audioLevel = effectiveAudio,
-                pulseEnabled = pulseEnabled,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onOrbTap()
-                }
-            )
+            Spacer(modifier = Modifier.height(8.dp))
 
-            Spacer(modifier = Modifier.height(28.dp))
-
-            Text(
-                text = statusText,
-                style = JarvisTypography.statusMono,
-                color = if (!transientError.isNullOrBlank() || !hasApiKey) {
-                    palette.primary
-                } else {
-                    palette.secondary
-                },
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                        onLongClick = {
-                            debugVisible = !debugVisible
-                            if (!debugVisible) {
-                                debugState = null
-                            }
-                        }
-                    )
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-            )
-
-            if (liveCaption.isNotBlank() && transientError.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
+            // Subtle in-memory privacy indicator pill.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = JarvisIcons.Lock,
+                    contentDescription = null,
+                    tint = palette.success,
+                    modifier = Modifier.size(12.dp)
+                )
                 Text(
-                    text = liveCaption,
-                    style = JarvisTypography.bodyLight,
-                    color = palette.secondary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                    text = "All data stays in-memory only",
+                    style = JarvisTypography.bodySmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = palette.success
                 )
             }
-        }
 
-        if (debugVisible) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Top bar: History | Jarvis + Status | Settings
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OrbState.entries.forEach { stateOption ->
-                        val selected = effectiveState == stateOption
-                        Text(
-                            text = stateOption.statusLabel(),
-                            style = JarvisTypography.statusMono,
-                            color = if (selected) palette.primary else palette.secondary,
-                            modifier = Modifier
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    debugState = if (debugState == stateOption) null else stateOption
+                TopIconAction(
+                    icon = JarvisIcons.History,
+                    label = "History",
+                    onClick = onOpenHistory
+                )
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .combinedClickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                            onLongClick = {
+                                debugVisible = !debugVisible
+                                if (!debugVisible) {
+                                    debugState = null
                                 }
-                                .padding(vertical = 4.dp)
+                            }
+                        )
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Text(
+                        text = "Jarvis",
+                        style = JarvisTypography.titleLarge.copy(
+                            fontSize = 26.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.primary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = statusText,
+                        style = JarvisTypography.labelLarge.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = statusColor,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                TopIconAction(
+                    icon = JarvisIcons.Settings,
+                    label = "Settings",
+                    onClick = onOpenSettings
+                )
+            }
+
+            // Centered Orb hero section.
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                JarvisOrb(
+                    state = effectiveState,
+                    audioLevel = effectiveAudio,
+                    pulseEnabled = pulseEnabled,
+                    size = 216.dp,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOrbTap()
+                    }
+                )
+            }
+
+            // Active tool pill when Jarvis is executing a tool.
+            if (!activeToolLabel.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.accentBlue.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Icon(
+                        imageVector = JarvisIcons.Tool,
+                        contentDescription = null,
+                        tint = palette.cyan,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "tool: $activeToolLabel...",
+                        style = JarvisTypography.statusMono.copy(fontSize = 12.sp),
+                        color = palette.cyan
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // Rounded live transcript / idle prompt card.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.surfaceVariant)
+                    .border(
+                        1.dp,
+                        if (isLive && liveCaption.isNotBlank()) palette.accentBlue.copy(alpha = 0.45f) else palette.divider,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                if (liveCaption.isNotBlank() && transientError.isNullOrBlank()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(color = palette.cyan, fontWeight = FontWeight.SemiBold)) {
+                                    append("Jarvis: ")
+                                }
+                                withStyle(SpanStyle(color = palette.primary)) {
+                                    append(liveCaption)
+                                }
+                            },
+                            style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            JarvisInlineEqualizer(
+                                active = effectiveState == OrbState.SPEAKING || effectiveState == OrbState.LISTENING,
+                                color = palette.cyan
+                            )
+                        }
+                    }
+                } else {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "Tap mic or say \"Hey Jarvis\"",
+                            style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
+                            color = palette.secondary,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.75f)
+                                .height(1.dp)
+                                .background(palette.divider)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 4 Quick-Action Pill Chips
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickActionChip(
+                    icon = JarvisIcons.Sun,
+                    iconTint = palette.warning,
+                    label = "Morning",
+                    onClick = { onQuickRoutine("morning_briefing") },
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionChip(
+                    icon = JarvisIcons.Book,
+                    iconTint = palette.cyan,
+                    label = "Study",
+                    onClick = { onQuickRoutine("study_mode") },
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionChip(
+                    icon = JarvisIcons.Moon,
+                    iconTint = palette.accent,
+                    label = "Night",
+                    onClick = { onQuickRoutine("night_mode") },
+                    modifier = Modifier.weight(1f)
+                )
+                QuickActionChip(
+                    icon = JarvisIcons.Skills,
+                    iconTint = palette.warning,
+                    label = "Skills",
+                    onClick = { onSelectNavTab(JarvisNavTab.SKILLS) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Voice Controls: Mute | Mic/Stop | Speaker
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RoundVoiceButton(
+                    icon = if (micMuted) JarvisIcons.MicOff else JarvisIcons.Mic,
+                    label = if (micMuted) "Unmute" else "Mute",
+                    highlighted = micMuted,
+                    activeColor = palette.error,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleMute()
+                    }
+                )
+
+                // Center primary action pill: Blue Mic when standby, Crimson Stop when live.
+                if (sessionActive) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .width(124.dp)
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(palette.stopBg)
+                            .border(1.dp, palette.stopFg.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onOrbTap()
+                            }
+                    ) {
+                        Icon(
+                            imageVector = JarvisIcons.StopSquare,
+                            contentDescription = "Stop",
+                            tint = palette.stopFg,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Stop",
+                            style = JarvisTypography.labelLarge.copy(
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            color = palette.stopFg
+                        )
+                    }
+                } else {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .width(104.dp)
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(palette.accentBlue)
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onOrbTap()
+                            }
+                    ) {
+                        Icon(
+                            imageVector = JarvisIcons.Mic,
+                            contentDescription = "Start voice",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                RoundVoiceButton(
+                    icon = if (speakerEnabled) JarvisIcons.Speaker else JarvisIcons.SpeakerOff,
+                    label = "Speaker",
+                    highlighted = !speakerEnabled,
+                    activeColor = palette.warning,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleSpeaker()
+                    }
+                )
+            }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+            Spacer(modifier = Modifier.height(6.dp))
+
+            if (debugVisible) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Slider(
-                        value = debugAudio,
-                        onValueChange = { debugAudio = it },
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.primary,
-                            activeTrackColor = palette.primary,
-                            inactiveTrackColor = palette.divider
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = if (pulseEnabled) "pulse:on" else "pulse:off",
-                        style = JarvisTypography.statusMono,
-                        color = palette.primary,
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                pulseEnabled = !pulseEnabled
-                            }
-                            .padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OrbState.entries.forEach { stateOption ->
+                            val selected = effectiveState == stateOption
+                            Text(
+                                text = stateOption.statusLabel(),
+                                style = JarvisTypography.statusMono,
+                                color = if (selected) palette.cyan else palette.secondary,
+                                modifier = Modifier
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        debugState = if (debugState == stateOption) null else stateOption
+                                    }
+                                    .padding(vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Slider(
+                            value = debugAudio,
+                            onValueChange = { debugAudio = it },
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.cyan,
+                                activeTrackColor = palette.accentBlue,
+                                inactiveTrackColor = palette.divider
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (pulseEnabled) "pulse:on" else "pulse:off",
+                            style = JarvisTypography.statusMono,
+                            color = palette.primary,
+                            modifier = Modifier
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { pulseEnabled = !pulseEnabled }
+                                .padding(start = 10.dp)
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.height(6.dp))
+            } else {
+                Text(
+                    text = "Long press status for debug drawer",
+                    style = JarvisTypography.bodySmall.copy(fontSize = 10.sp),
+                    color = palette.secondary.copy(alpha = 0.65f)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
             }
         }
+
+        // Persistent 5-tab Bottom Navigation Bar on Home (per user choice).
+        JarvisBottomNav(
+            selectedTab = JarvisNavTab.HOME,
+            onSelectTab = onSelectNavTab
+        )
+    }
+}
+
+@Composable
+private fun TopIconAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    val palette = LocalJarvisPalette.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = palette.secondary,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = JarvisTypography.bodySmall.copy(fontSize = 10.sp),
+            color = palette.secondary
+        )
+    }
+}
+
+@Composable
+private fun QuickActionChip(
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalJarvisPalette.current
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(38.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(palette.surfaceVariant)
+            .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = JarvisTypography.labelMedium.copy(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            color = palette.primary,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun RoundVoiceButton(
+    icon: ImageVector,
+    label: String,
+    highlighted: Boolean,
+    activeColor: Color,
+    onClick: () -> Unit
+) {
+    val palette = LocalJarvisPalette.current
+    val fg = if (highlighted) activeColor else palette.secondary
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(if (highlighted) activeColor.copy(alpha = 0.14f) else palette.surfaceVariant)
+                .border(1.dp, if (highlighted) activeColor.copy(alpha = 0.5f) else palette.divider, CircleShape)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = fg,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = label,
+            style = JarvisTypography.bodySmall.copy(fontSize = 10.sp),
+            color = fg
+        )
     }
 }
