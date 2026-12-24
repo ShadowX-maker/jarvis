@@ -64,7 +64,7 @@ object JarvisProactiveEngine {
             context = context,
             notifId = 5101,
             title = "Battery $label",
-            body = "Tap Jarvis to enable battery saver or switch to night mode."
+            body = "Tap Friday to enable battery saver or switch to night mode."
         )
     }
 
@@ -85,7 +85,7 @@ object JarvisProactiveEngine {
             context = context,
             notifId = 5102,
             title = greeting,
-            body = "Tap to open Jarvis for your morning briefing."
+            body = "Tap to open Friday for your morning briefing."
         )
     }
 
@@ -112,7 +112,7 @@ object JarvisProactiveEngine {
             context = context,
             notifId = 5200 + (packageName.hashCode() and 0xFF),
             title = "Busy on $appName",
-            body = "$BURST_THRESHOLD+ recent notifications. Tap to ask Jarvis for a quick summary."
+            body = "$BURST_THRESHOLD+ recent notifications. Tap to ask Friday for a quick summary."
         )
     }
 
@@ -146,7 +146,7 @@ object JarvisProactiveEngine {
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Jarvis Proactive Suggestions",
+                "Friday Proactive Suggestions",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Optional low-battery, morning briefing, and busy-chat suggestions"

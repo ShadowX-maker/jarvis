@@ -175,7 +175,7 @@ fun HomeScreen(
                         .padding(horizontal = 12.dp)
                 ) {
                     Text(
-                        text = "Jarvis",
+                        text = "Friday",
                         style = JarvisTypography.titleLarge.copy(
                             fontSize = 26.sp,
                             fontWeight = FontWeight.Bold
@@ -222,7 +222,7 @@ fun HomeScreen(
                 )
             }
 
-            // Active tool pill when Jarvis is executing a tool.
+            // Active tool pill when Friday is executing a tool.
             if (!activeToolLabel.isNullOrBlank()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -266,7 +266,7 @@ fun HomeScreen(
                         Text(
                             text = buildAnnotatedString {
                                 withStyle(SpanStyle(color = palette.cyan, fontWeight = FontWeight.SemiBold)) {
-                                    append("Jarvis: ")
+                                    append("Friday: ")
                                 }
                                 withStyle(SpanStyle(color = palette.primary)) {
                                     append(liveCaption)
@@ -295,7 +295,7 @@ fun HomeScreen(
                             .padding(vertical = 4.dp)
                     ) {
                         Text(
-                            text = "Tap mic or say \"Hey Jarvis\"",
+                            text = "Tap mic or say \"Hey Friday\"",
                             style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
                             color = palette.secondary,
                             textAlign = TextAlign.Center

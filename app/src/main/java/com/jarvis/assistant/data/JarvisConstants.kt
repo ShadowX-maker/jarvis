@@ -4,7 +4,7 @@ package com.jarvis.assistant.data
  * Core app-wide constants for wake phrases, Gemini Live model/endpoint, and voices.
  */
 object JarvisConstants {
-    val WAKE_PHRASES: List<String> = listOf("hey jarvis", "ok jarvis", "jarvis")
+    val WAKE_PHRASES: List<String> = listOf("hey friday", "ok friday", "friday")
 
     // Upgraded from legacy gemini-3.1-flash-live-preview to GA Gemini Live 1.
     const val GEMINI_MODEL = "models/gemini-live-1"

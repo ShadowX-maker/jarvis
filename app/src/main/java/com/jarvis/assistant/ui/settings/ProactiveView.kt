@@ -68,7 +68,7 @@ fun ProactiveView(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Opt-in suggestions only. Jarvis never auto-sends messages or places calls.",
+                text = "Opt-in suggestions only. Friday never auto-sends messages or places calls.",
                 style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
                 color = palette.secondary
             )

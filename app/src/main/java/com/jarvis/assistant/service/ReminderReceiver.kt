@@ -62,7 +62,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_launcher_foreground)
-                    .setContentTitle("Jarvis Reminder")
+                    .setContentTitle("Friday Reminder")
                     .setContentText(text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                     .setContentIntent(openApp)
@@ -93,10 +93,10 @@ class ReminderReceiver : BroadcastReceiver() {
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Jarvis Reminders",
+                "Friday Reminders",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Scheduled voice reminders created via Jarvis"
+                description = "Scheduled voice reminders created via Friday"
             }
             nm.createNotificationChannel(channel)
         }

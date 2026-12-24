@@ -323,7 +323,7 @@ class ToolDispatcher(
         if (!JarvisNotificationListener.isEnabled(appContext)) {
             return fail(
                 "notification_access_off",
-                "Ask the user to enable Notification Access in Jarvis Settings -> notifications."
+                "Ask the user to enable Notification Access in Friday Settings -> notifications."
             )
         }
         val items = JarvisNotificationListener.getRecent(limit, appFilter)

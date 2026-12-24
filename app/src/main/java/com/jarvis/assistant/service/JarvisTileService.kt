@@ -64,7 +64,7 @@ class JarvisTileService : TileService() {
     private fun updateTile(active: Boolean, subtitle: String) {
         val tile = qsTile ?: return
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = "Jarvis"
+        tile.label = "Friday"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = subtitle
         }

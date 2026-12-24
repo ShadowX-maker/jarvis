@@ -78,7 +78,7 @@ fun SkillsView(
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
             Text(
-                text = "Teach Jarvis custom macros by voice — e.g. \"When I say college mode, mute volume and set a 60 min timer.\"",
+                text = "Teach Friday custom macros by voice — e.g. \"When I say college mode, mute volume and set a 60 min timer.\"",
                 style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
                 color = palette.secondary
             )

@@ -56,7 +56,7 @@ fun UserNameEntryView(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Jarvis will use this name naturally during voice sessions.",
+            text = "Friday will use this name naturally during voice sessions.",
             style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
             color = palette.secondary
         )

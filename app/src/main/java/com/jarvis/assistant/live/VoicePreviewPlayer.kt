@@ -58,11 +58,11 @@ class VoicePreviewPlayer(
         client.connect(
             apiKey = apiKey,
             voiceName = voiceName,
-            systemInstruction = "You are Jarvis. Speak concisely and naturally.",
+            systemInstruction = "You are Friday, a sharp, calm female AI assistant. Speak concisely and naturally.",
             includeTools = false,
             listener = object : GeminiLiveClient.Listener {
                 override fun onSetupComplete() {
-                    client.sendClientUserText("Say only: Hi, this is my new voice.")
+                    client.sendClientUserText("Say only: Hi, this is Friday. Ready whenever you are.")
                 }
 
                 override fun onAudioChunk(pcmBytes: ByteArray) {

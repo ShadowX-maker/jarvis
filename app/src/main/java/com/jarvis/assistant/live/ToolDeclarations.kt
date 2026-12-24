@@ -178,7 +178,7 @@ object ToolDeclarations {
             add(
                 decl(
                     "set_voice",
-                    "Switch Jarvis's voice to one of the 8 built-in voices.",
+                    "Switch Friday's voice to one of the 8 built-in voices.",
                     props = mapOf(
                         "name" to prop(
                             "string",
@@ -308,7 +308,7 @@ object ToolDeclarations {
             add(
                 decl(
                     "set_reminder",
-                    "Schedule a local Jarvis reminder notification with Done and Snooze 10m buttons. Provide either minutes_from_now OR hour (0..23) + minute (0..59) + optional days_from_now.",
+                    "Schedule a local Friday reminder notification with Done and Snooze 10m buttons. Provide either minutes_from_now OR hour (0..23) + minute (0..59) + optional days_from_now.",
                     props = mapOf(
                         "text" to prop("string", "Reminder message to show"),
                         "minutes_from_now" to prop("integer", "Relative minutes from now (e.g. 30)"),

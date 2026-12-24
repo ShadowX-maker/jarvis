@@ -168,7 +168,7 @@ fun ActivityView(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (isUser) "You" else "Jarvis",
+                                        text = if (isUser) "You" else "Friday",
                                         style = JarvisTypography.labelLarge.copy(
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
@@ -230,7 +230,7 @@ fun ActivityView(
                     }
                 }
             } else if (filter == ActivityFilter.TOOLS && auditLog.isEmpty()) {
-                EmptyActivityCard("No tool actions yet.", "Actions Jarvis executes will appear here (without sensitive input).")
+                EmptyActivityCard("No tool actions yet.", "Actions Friday executes will appear here (without sensitive input).")
             } else if (filter == ActivityFilter.ALL && transcript.isEmpty() && auditLog.isEmpty()) {
                 EmptyActivityCard("No activity yet.", "Transcripts and tool logs stay in-memory only and clear when the app closes.")
             }
