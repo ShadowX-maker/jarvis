@@ -7,6 +7,7 @@ import com.jarvis.assistant.audio.AudioSessionRouter
 import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.audio.MicRecorder
 import com.jarvis.assistant.audio.PcmPlayer
+import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -26,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class LiveVoiceSession(
     private val context: Context,
     private val prefs: JarvisPreferences,
+    private val memoryStore: JarvisMemoryStore,
     private val toolDispatcher: ToolDispatcher,
     private val onStateChanged: (OrbState) -> Unit,
     private val onAudioLevel: (Float) -> Unit,
@@ -132,7 +134,9 @@ class LiveVoiceSession(
 
         val prompt = PromptBuilder.build(
             userName = prefs.getUserName(),
-            language = prefs.getLanguage()
+            language = prefs.getLanguage(),
+            rememberedFacts = memoryStore.getFacts(),
+            noteCount = memoryStore.getNotes().size
         )
 
         newClient.connect(

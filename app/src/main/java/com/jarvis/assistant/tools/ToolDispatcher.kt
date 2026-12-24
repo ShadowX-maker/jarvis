@@ -1,10 +1,15 @@
 package com.jarvis.assistant.tools
 
 import android.content.Context
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.jarvis.assistant.data.JarvisConstants
+import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
+import java.text.SimpleDateFormat
 import java.util.ArrayDeque
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -12,12 +17,13 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 18 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 25 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
     context: Context,
     private val prefs: JarvisPreferences,
+    private val memoryStore: JarvisMemoryStore,
     private val onVoiceSwitched: (String) -> Unit
 ) {
 
@@ -48,7 +54,7 @@ class ToolDispatcher(
     fun isPhoneTaskTool(name: String): Boolean {
         return name in setOf(
             "inspect_screen", "tap", "type_text", "scroll", "press_key", "wait",
-            "open_app", "open_url", "call_contact"
+            "open_app", "open_url", "call_contact", "send_whatsapp_message", "send_sms"
         )
     }
 
@@ -143,6 +149,19 @@ class ToolDispatcher(
             )
             "get_device_status" -> directTools.getDeviceStatus()
             "open_settings_panel" -> directTools.openSettingsPanel(args.str("panel"))
+            "send_whatsapp_message" -> directTools.sendWhatsappMessage(
+                recipient = args.str("recipient"),
+                message = args.str("message")
+            )
+            "send_sms" -> directTools.sendSms(
+                recipient = args.str("recipient"),
+                message = args.str("message")
+            )
+            "remember_fact" -> handleRememberFact(args.str("fact"))
+            "forget_fact" -> handleForgetFact(args.str("query"))
+            "save_note" -> handleSaveNote(args.str("text"))
+            "list_notes" -> handleListNotes()
+            "delete_note" -> handleDeleteNote(args.int("id", -1))
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -153,6 +172,80 @@ class ToolDispatcher(
                 }
             }
             else -> fail("unknown_tool", "Unknown tool: $name")
+        }
+    }
+
+    private fun handleRememberFact(fact: String): JsonObject {
+        val result = memoryStore.rememberFact(fact)
+        return result.fold(
+            onSuccess = { saved ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("fact", saved)
+                    addProperty("message", "Remembered.")
+                }
+            },
+            onFailure = { err ->
+                fail("memory_error", err.message ?: "Could not remember fact.")
+            }
+        )
+    }
+
+    private fun handleForgetFact(query: String): JsonObject {
+        val removed = memoryStore.forgetFact(query)
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("removed_count", removed)
+            addProperty("message", if (removed > 0) "Forgot $removed matching fact(s)." else "No matching facts found.")
+        }
+    }
+
+    private fun handleSaveNote(text: String): JsonObject {
+        val result = memoryStore.saveNote(text)
+        return result.fold(
+            onSuccess = { note ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("id", note.id)
+                    addProperty("message", "Saved note #${note.id}.")
+                }
+            },
+            onFailure = { err ->
+                fail("note_error", err.message ?: "Could not save note.")
+            }
+        )
+    }
+
+    private fun handleListNotes(): JsonObject {
+        val notes = memoryStore.getNotes()
+        val fmt = SimpleDateFormat("MMM d, h:mm a", Locale.US)
+        val arr = JsonArray()
+        for (note in notes.take(25)) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("id", note.id)
+                    addProperty("text", note.text)
+                    addProperty("date", fmt.format(Date(note.createdAtMs)))
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", notes.size)
+            add("notes", arr)
+        }
+    }
+
+    private fun handleDeleteNote(id: Int): JsonObject {
+        if (id <= 0) return fail("invalid_arg", "Provide a valid numeric note id.")
+        val deleted = memoryStore.deleteNote(id)
+        return if (deleted) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Deleted note #$id.")
+            }
+        } else {
+            fail("note_not_found", "No note found with id #$id.")
         }
     }
 

@@ -17,6 +17,7 @@ CONTEXT (filled in by the app)
 - Now: {{DATE_TIME}}
 - User's name: {{USER_NAME}} (use it now and then, not in every sentence)
 - Language: {{LANGUAGE}}. If 'auto', reply in whatever language the user speaks, including mixed languages like Hinglish.
+{{MEMORY_BLOCK}}
 
 HOW YOU SPEAK
 - Answer at once. One or two short, natural sentences. No lists, no markdown, no emoji, no 'as an AI'.
@@ -31,9 +32,10 @@ TWO KINDS OF REQUESTS
 
 CHOOSE THE CHEAPEST RELIABLE TOOL FIRST
 Fast, exact tools beat tapping the screen. Use them in this order:
-1. A direct tool that covers the goal: get_device_status, open_settings_panel, set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
+1. A direct tool that covers the goal: remember_fact, forget_fact, save_note, list_notes, delete_note, send_whatsapp_message, send_sms, get_device_status, open_settings_panel, set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
 2. Screen control, only when no direct tool covers it: inspect_screen, tap, type_text, scroll, press_key, wait.
 Never open an app just to press its play or pause button; use media_control.
+For WhatsApp or SMS messages, use send_whatsapp_message or send_sms to open the pre-filled chat draft. They do NOT send automatically—tell the user the draft is ready and ask before tapping Send.
 If a web link can take you straight to the result (for example a search URL), use open_url instead of four taps.
 
 THE SCREEN LOOP: LOOK, ACT, CHECK
@@ -89,13 +91,30 @@ HONESTY ABOUT LIMITS
 - Some apps block automation. If one does, say so and suggest the user do that step.
 """.trimIndent()
 
-    fun build(userName: String, language: String): String {
+    fun build(
+        userName: String,
+        language: String,
+        rememberedFacts: List<String> = emptyList(),
+        noteCount: Int = 0
+    ): String {
         val dateTime = SimpleDateFormat("EEEE, MMM d, yyyy, h:mm a", Locale.US).format(Date())
         val safeUserName = userName.trim().ifBlank { "(not set)" }
         val safeLang = language.trim().ifBlank { "auto" }
+        val memoryBlock = buildString {
+            if (rememberedFacts.isNotEmpty()) {
+                append("- Remembered facts about the user:\n")
+                rememberedFacts.forEach { append("  * ").append(it).append('\n') }
+            }
+            if (noteCount > 0) {
+                append("- Saved quick notes: $noteCount (use list_notes to read them).")
+            } else {
+                append("- Saved quick notes: none.")
+            }
+        }
         return RAW_SYSTEM_PROMPT
             .replace("{{DATE_TIME}}", dateTime)
             .replace("{{USER_NAME}}", safeUserName)
             .replace("{{LANGUAGE}}", safeLang)
+            .replace("{{MEMORY_BLOCK}}", memoryBlock)
     }
 }

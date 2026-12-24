@@ -49,6 +49,7 @@ import com.jarvis.assistant.service.JarvisController
 import com.jarvis.assistant.ui.home.HomeScreen
 import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
+import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.SettingsScreen
 import com.jarvis.assistant.ui.settings.UserNameEntryView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
         API_KEY,
         VOICE_PICKER,
         USER_NAME,
+        MEMORY,
         ACCESSIBILITY_EXPLAINER
     }
 
@@ -91,6 +93,8 @@ class MainActivity : ComponentActivity() {
             val selectedVoice by controller.prefs.voiceFlow.collectAsState()
             val userName by controller.prefs.userNameFlow.collectAsState()
             val selectedLanguage by controller.prefs.languageFlow.collectAsState()
+            val rememberedFacts by controller.memoryStore.factsFlow.collectAsState()
+            val savedNotes by controller.memoryStore.notesFlow.collectAsState()
             val wakeWordEnabled by controller.prefs.wakeWordEnabledFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
@@ -98,7 +102,7 @@ class MainActivity : ComponentActivity() {
 
             BackHandler(enabled = route != Route.HOME) {
                 route = when (route) {
-                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.MEMORY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                     Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
                 }
@@ -129,6 +133,7 @@ class MainActivity : ComponentActivity() {
                                 selectedVoice = selectedVoice,
                                 userName = userName,
                                 selectedLanguage = selectedLanguage,
+                                memorySummary = "${rememberedFacts.size} facts · ${savedNotes.size} notes",
                                 wakeWordEnabled = wakeWordEnabled,
                                 isDarkTheme = isDark,
                                 onBack = { route = Route.HOME },
@@ -141,6 +146,7 @@ class MainActivity : ComponentActivity() {
                                     val next = langs[(idx + 1) % langs.size]
                                     controller.prefs.setLanguage(next)
                                 },
+                                onOpenMemory = { route = Route.MEMORY },
                                 onToggleWakeWord = { enabled ->
                                     controller.prefs.setWakeWordEnabled(enabled)
                                     controller.syncWakeWordServiceState()
@@ -179,6 +185,15 @@ class MainActivity : ComponentActivity() {
                                     route = Route.SETTINGS
                                 },
                                 onCancel = { route = Route.SETTINGS }
+                            )
+
+                            Route.MEMORY -> MemoryView(
+                                facts = rememberedFacts,
+                                notes = savedNotes,
+                                onForgetFact = { fact -> controller.memoryStore.forgetFact(fact) },
+                                onDeleteNote = { id -> controller.memoryStore.deleteNote(id) },
+                                onClearAll = { controller.memoryStore.clearAll() },
+                                onBack = { route = Route.SETTINGS }
                             )
 
                             Route.ACCESSIBILITY_EXPLAINER -> AccessibilityExplainerView(

@@ -41,6 +41,7 @@ fun SettingsScreen(
     selectedVoice: String,
     userName: String,
     selectedLanguage: String,
+    memorySummary: String,
     wakeWordEnabled: Boolean,
     isDarkTheme: Boolean,
     onBack: () -> Unit,
@@ -48,6 +49,7 @@ fun SettingsScreen(
     onOpenVoicePicker: () -> Unit,
     onOpenUserName: () -> Unit,
     onCycleLanguage: () -> Unit,
+    onOpenMemory: () -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
     onOpenPhoneControlExplainer: () -> Unit
@@ -116,7 +118,15 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 5 - wake word
+        // Row 5 - memory
+        SettingsActionRow(
+            label = "memory",
+            value = memorySummary,
+            onClick = onOpenMemory
+        )
+        HairlineDivider()
+
+        // Row 6 - wake word
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -140,7 +150,7 @@ fun SettingsScreen(
         }
         HairlineDivider()
 
-        // Row 6 - theme
+        // Row 7 - theme
         SettingsActionRow(
             label = "theme",
             value = if (isDarkTheme) "black" else "white",
@@ -148,7 +158,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 7 - phone control
+        // Row 8 - phone control
         SettingsActionRow(
             label = "phone control",
             value = if (accessibilityOn) "on" else "off",

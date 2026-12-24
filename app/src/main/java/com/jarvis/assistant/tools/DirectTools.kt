@@ -351,6 +351,107 @@ class DirectTools(private val context: Context) {
         }
     }
 
+    fun sendWhatsappMessage(recipient: String, message: String): JsonObject {
+        val target = recipient.trim()
+        val body = message.trim()
+        if (target.isEmpty() || body.isEmpty()) {
+            return fail("invalid_arg", "Both recipient and message are required.")
+        }
+        if (BlockedApps.isSensitiveTextInput(false, "", body)) {
+            return fail("sensitive_content", "Refusing to draft payment card numbers in messages.")
+        }
+
+        val resolved = resolvePhoneForMessage(target)
+            ?: return fail("contact_not_found", "Could not find a phone number for '$target'.")
+
+        val waDigits = normalizeWhatsappDigits(resolved)
+        val encodedText = Uri.encode(body)
+        val url = "https://wa.me/$waDigits?text=$encodedText"
+        val waIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setPackage("com.whatsapp")
+        }
+        return runCatching {
+            context.startActivity(waIntent)
+            ok(
+                "Opened WhatsApp draft for $target. Ask the user to confirm before tapping Send.",
+                mapOf("recipient" to target, "status" to "draft_opened")
+            )
+        }.getOrElse {
+            val fallback = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(fallback)
+                ok(
+                    "Opened WhatsApp draft for $target. Ask the user to confirm before tapping Send.",
+                    mapOf("recipient" to target, "status" to "draft_opened")
+                )
+            }.getOrElse { err ->
+                fail("whatsapp_failed", err.message ?: "Could not open WhatsApp draft.")
+            }
+        }
+    }
+
+    fun sendSms(recipient: String, message: String): JsonObject {
+        val target = recipient.trim()
+        val body = message.trim()
+        if (target.isEmpty() || body.isEmpty()) {
+            return fail("invalid_arg", "Both recipient and message are required.")
+        }
+        if (BlockedApps.isSensitiveTextInput(false, "", body)) {
+            return fail("sensitive_content", "Refusing to draft payment card numbers in SMS.")
+        }
+
+        val resolved = resolvePhoneForMessage(target)
+            ?: return fail("contact_not_found", "Could not find a phone number for '$target'.")
+
+        val cleanPhone = resolved.filter { it.isDigit() || it == '+' }
+        val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(cleanPhone)}")).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            putExtra("sms_body", body)
+        }
+        return runCatching {
+            context.startActivity(smsIntent)
+            ok(
+                "Opened SMS draft for $target. Ask the user to confirm before tapping Send.",
+                mapOf("recipient" to target, "status" to "draft_opened")
+            )
+        }.getOrElse { err ->
+            fail("sms_failed", err.message ?: "Could not open SMS app.")
+        }
+    }
+
+    private fun resolvePhoneForMessage(query: String): String? {
+        val looksLikePhone = query.all { it.isDigit() || it in " +-()" } && query.count(Char::isDigit) >= 7
+        if (looksLikePhone) return query
+
+        val hasReadContacts = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_CONTACTS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasReadContacts) {
+            val granted = runBlocking {
+                PermissionProxyActivity.ensurePermissions(
+                    context,
+                    arrayOf(Manifest.permission.READ_CONTACTS)
+                )
+            }
+            if (!granted) return null
+        }
+        return resolveContactPhone(query)
+    }
+
+    private fun normalizeWhatsappDigits(phone: String): String {
+        val trimmed = phone.trim()
+        val digits = trimmed.filter(Char::isDigit)
+        return when {
+            trimmed.startsWith("+") -> digits
+            digits.length == 10 -> "91$digits"
+            else -> digits
+        }
+    }
+
     private fun resolveContactPhone(query: String): String? {
         val cursor = context.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,

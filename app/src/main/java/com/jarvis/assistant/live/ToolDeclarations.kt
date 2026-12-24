@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 18 screen and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 25 screen and direct phone-control tools.
  */
 object ToolDeclarations {
 
@@ -214,6 +214,73 @@ object ToolDeclarations {
                         )
                     ),
                     required = listOf("panel")
+                )
+            )
+
+            add(
+                decl(
+                    "send_whatsapp_message",
+                    "Open WhatsApp with a pre-filled message draft for a contact name or phone number. Does not auto-send.",
+                    props = mapOf(
+                        "recipient" to prop("string", "Contact name or phone number"),
+                        "message" to prop("string", "Message text to pre-fill")
+                    ),
+                    required = listOf("recipient", "message")
+                )
+            )
+
+            add(
+                decl(
+                    "send_sms",
+                    "Open the SMS app with a pre-filled message draft for a contact name or phone number. Does not auto-send.",
+                    props = mapOf(
+                        "recipient" to prop("string", "Contact name or phone number"),
+                        "message" to prop("string", "SMS text to pre-fill")
+                    ),
+                    required = listOf("recipient", "message")
+                )
+            )
+
+            add(
+                decl(
+                    "remember_fact",
+                    "Save a short personal fact or preference about the user across future voice sessions.",
+                    props = mapOf("fact" to prop("string", "Short plain-English fact to remember")),
+                    required = listOf("fact")
+                )
+            )
+
+            add(
+                decl(
+                    "forget_fact",
+                    "Remove any remembered facts matching a keyword or phrase.",
+                    props = mapOf("query" to prop("string", "Keyword or phrase to forget")),
+                    required = listOf("query")
+                )
+            )
+
+            add(
+                decl(
+                    "save_note",
+                    "Save a timestamped quick note locally on the phone.",
+                    props = mapOf("text" to prop("string", "Note text to save")),
+                    required = listOf("text")
+                )
+            )
+
+            add(
+                decl(
+                    "list_notes",
+                    "List saved quick notes with their IDs and text."
+                )
+            )
+
+            add(
+                decl(
+                    "delete_note",
+                    "Delete a saved quick note by its numeric ID.",
+                    props = mapOf("id" to prop("integer", "Numeric note ID from list_notes")),
+                    required = listOf("id")
                 )
             )
 
