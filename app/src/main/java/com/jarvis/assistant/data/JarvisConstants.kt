@@ -22,4 +22,12 @@ object JarvisConstants {
         "Orus",
         "Zephyr"
     )
+
+    const val DEFAULT_LANGUAGE = "auto"
+    val SUPPORTED_LANGUAGES: List<String> = listOf(
+        "auto",
+        "Hinglish",
+        "Hindi",
+        "English"
+    )
 }

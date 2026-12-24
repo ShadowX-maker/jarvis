@@ -44,11 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.service.JarvisController
 import com.jarvis.assistant.ui.home.HomeScreen
 import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
 import com.jarvis.assistant.ui.settings.SettingsScreen
+import com.jarvis.assistant.ui.settings.UserNameEntryView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
 import com.jarvis.assistant.ui.theme.JarvisTheme
 import com.jarvis.assistant.ui.theme.JarvisTypography
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
         SETTINGS,
         API_KEY,
         VOICE_PICKER,
+        USER_NAME,
         ACCESSIBILITY_EXPLAINER
     }
 
@@ -86,6 +89,8 @@ class MainActivity : ComponentActivity() {
             val hasApiKey by controller.prefs.hasApiKeyFlow.collectAsState()
             val maskedKey by controller.prefs.maskedApiKeyFlow.collectAsState()
             val selectedVoice by controller.prefs.voiceFlow.collectAsState()
+            val userName by controller.prefs.userNameFlow.collectAsState()
+            val selectedLanguage by controller.prefs.languageFlow.collectAsState()
             val wakeWordEnabled by controller.prefs.wakeWordEnabledFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
@@ -93,7 +98,7 @@ class MainActivity : ComponentActivity() {
 
             BackHandler(enabled = route != Route.HOME) {
                 route = when (route) {
-                    Route.API_KEY, Route.VOICE_PICKER, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                     Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
                 }
@@ -122,11 +127,20 @@ class MainActivity : ComponentActivity() {
                             Route.SETTINGS -> SettingsScreen(
                                 maskedApiKey = maskedKey,
                                 selectedVoice = selectedVoice,
+                                userName = userName,
+                                selectedLanguage = selectedLanguage,
                                 wakeWordEnabled = wakeWordEnabled,
                                 isDarkTheme = isDark,
                                 onBack = { route = Route.HOME },
                                 onOpenApiKey = { route = Route.API_KEY },
                                 onOpenVoicePicker = { route = Route.VOICE_PICKER },
+                                onOpenUserName = { route = Route.USER_NAME },
+                                onCycleLanguage = {
+                                    val langs = JarvisConstants.SUPPORTED_LANGUAGES
+                                    val idx = langs.indexOfFirst { it.equals(selectedLanguage, ignoreCase = true) }
+                                    val next = langs[(idx + 1) % langs.size]
+                                    controller.prefs.setLanguage(next)
+                                },
                                 onToggleWakeWord = { enabled ->
                                     controller.prefs.setWakeWordEnabled(enabled)
                                     controller.syncWakeWordServiceState()
@@ -156,6 +170,15 @@ class MainActivity : ComponentActivity() {
                                 selectedVoice = selectedVoice,
                                 onSelectVoice = { voice -> controller.prefs.setVoice(voice) },
                                 onBack = { route = Route.SETTINGS }
+                            )
+
+                            Route.USER_NAME -> UserNameEntryView(
+                                initialName = userName,
+                                onSave = { name ->
+                                    controller.prefs.setUserName(name)
+                                    route = Route.SETTINGS
+                                },
+                                onCancel = { route = Route.SETTINGS }
                             )
 
                             Route.ACCESSIBILITY_EXPLAINER -> AccessibilityExplainerView(

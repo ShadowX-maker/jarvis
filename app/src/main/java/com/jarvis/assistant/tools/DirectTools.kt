@@ -3,18 +3,28 @@ package com.jarvis.assistant.tools
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.PowerManager
+import android.os.StatFs
 import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
+import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.google.gson.JsonObject
 import kotlinx.coroutines.runBlocking
+import java.util.Locale
 
 /**
  * Direct system/app tools that bypass UI tapping whenever possible.
@@ -220,6 +230,124 @@ class DirectTools(private val context: Context) {
             ok("Calling $query")
         }.getOrElse {
             fail("call_failed", it.message ?: "Could not place call.")
+        }
+    }
+
+    fun getDeviceStatus(): JsonObject {
+        val extras = mutableMapOf<String, String>()
+
+        // Battery info (sticky broadcast — no permission needed)
+        val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryPct = if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt() else -1
+        val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
+        val tempTenths = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
+        val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (batteryPct >= 0) {
+            extras["battery_percent"] = batteryPct.toString()
+        }
+        extras["charging"] = isCharging.toString()
+        extras["power_save_mode"] = pm.isPowerSaveMode.toString()
+        if (tempTenths > 0) {
+            extras["battery_temp_c"] = String.format(Locale.US, "%.1f", tempTenths / 10f)
+        }
+
+        // Storage info
+        runCatching {
+            val stat = StatFs(Environment.getDataDirectory().path)
+            val totalBytes = stat.totalBytes.coerceAtLeast(1L)
+            val freeBytes = stat.availableBytes
+            val gb = 1024.0 * 1024.0 * 1024.0
+            extras["storage_free_gb"] = String.format(Locale.US, "%.1f", freeBytes / gb)
+            extras["storage_total_gb"] = String.format(Locale.US, "%.1f", totalBytes / gb)
+            extras["storage_used_percent"] = (((totalBytes - freeBytes) * 100.0) / totalBytes).toInt().toString()
+        }
+
+        // Volume & ringer
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val maxVol = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val volPct = ((am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol) * 100).toInt()
+        extras["media_volume_percent"] = volPct.toString()
+        extras["ringer_mode"] = when (am.ringerMode) {
+            AudioManager.RINGER_MODE_SILENT -> "silent"
+            AudioManager.RINGER_MODE_VIBRATE -> "vibrate"
+            else -> "normal"
+        }
+
+        // Network type
+        val network = runCatching {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            when {
+                caps == null -> "offline"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> "connected"
+            }
+        }.getOrDefault("unknown")
+        extras["network"] = network
+
+        val summary = buildString {
+            if (batteryPct >= 0) {
+                append("Battery $batteryPct%")
+                if (isCharging) append(" (charging)")
+            } else {
+                append("Battery unavailable")
+            }
+            extras["storage_free_gb"]?.let { free ->
+                append(", $free GB free")
+            }
+            append(", network $network")
+            append(", volume $volPct%")
+        }
+        return ok(summary, extras)
+    }
+
+    fun openSettingsPanel(panel: String): JsonObject {
+        val key = panel.trim().lowercase(Locale.US)
+        val (primaryAction, fallbackAction) = when (key) {
+            "wifi", "internet" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Settings.Panel.ACTION_INTERNET_CONNECTIVITY to Settings.ACTION_WIFI_SETTINGS
+                } else {
+                    Settings.ACTION_WIFI_SETTINGS to Settings.ACTION_SETTINGS
+                }
+            }
+            "bluetooth" -> Settings.ACTION_BLUETOOTH_SETTINGS to Settings.ACTION_SETTINGS
+            "sound", "volume" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    Settings.Panel.ACTION_VOLUME to Settings.ACTION_SOUND_SETTINGS
+                } else {
+                    Settings.ACTION_SOUND_SETTINGS to Settings.ACTION_SETTINGS
+                }
+            }
+            "display", "brightness" -> Settings.ACTION_DISPLAY_SETTINGS to Settings.ACTION_SETTINGS
+            "battery" -> Intent.ACTION_POWER_USAGE_SUMMARY to Settings.ACTION_BATTERY_SAVER_SETTINGS
+            "storage" -> Settings.ACTION_INTERNAL_STORAGE_SETTINGS to Settings.ACTION_SETTINGS
+            "dnd" -> "android.settings.ZEN_MODE_SETTINGS" to Settings.ACTION_SOUND_SETTINGS
+            "location" -> Settings.ACTION_LOCATION_SOURCE_SETTINGS to Settings.ACTION_SETTINGS
+            "airplane" -> Settings.ACTION_AIRPLANE_MODE_SETTINGS to Settings.ACTION_SETTINGS
+            "accessibility" -> Settings.ACTION_ACCESSIBILITY_SETTINGS to Settings.ACTION_SETTINGS
+            "settings" -> Settings.ACTION_SETTINGS to Settings.ACTION_SETTINGS
+            else -> return fail("invalid_panel", "Unknown settings panel: $panel")
+        }
+
+        val primary = Intent(primaryAction).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        return runCatching {
+            context.startActivity(primary)
+            ok("Opened $key settings", mapOf("panel" to key))
+        }.getOrElse {
+            val fallback = Intent(fallbackAction).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            runCatching {
+                context.startActivity(fallback)
+                ok("Opened $key settings", mapOf("panel" to key))
+            }.getOrElse { err ->
+                fail("settings_failed", err.message ?: "Could not open $key settings.")
+            }
         }
     }
 

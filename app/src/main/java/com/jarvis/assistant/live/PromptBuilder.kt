@@ -31,7 +31,7 @@ TWO KINDS OF REQUESTS
 
 CHOOSE THE CHEAPEST RELIABLE TOOL FIRST
 Fast, exact tools beat tapping the screen. Use them in this order:
-1. A direct tool that covers the goal: set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
+1. A direct tool that covers the goal: get_device_status, open_settings_panel, set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
 2. Screen control, only when no direct tool covers it: inspect_screen, tap, type_text, scroll, press_key, wait.
 Never open an app just to press its play or pause button; use media_control.
 If a web link can take you straight to the result (for example a search URL), use open_url instead of four taps.

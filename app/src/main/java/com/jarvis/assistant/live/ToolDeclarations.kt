@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 16 screen and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 18 screen and direct phone-control tools.
  */
 object ToolDeclarations {
 
@@ -177,6 +177,43 @@ object ToolDeclarations {
                         )
                     ),
                     required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "get_device_status",
+                    "Get live device status including battery level, charging state, battery temperature, free/total storage, network type, media volume, and ringer mode."
+                )
+            )
+
+            add(
+                decl(
+                    "open_settings_panel",
+                    "Open a specific Android quick settings panel or system settings screen.",
+                    props = mapOf(
+                        "panel" to prop(
+                            "string",
+                            "Settings panel or page to open",
+                            listOf(
+                                "wifi",
+                                "internet",
+                                "bluetooth",
+                                "sound",
+                                "volume",
+                                "display",
+                                "brightness",
+                                "battery",
+                                "storage",
+                                "dnd",
+                                "location",
+                                "airplane",
+                                "accessibility",
+                                "settings"
+                            )
+                        )
+                    ),
+                    required = listOf("panel")
                 )
             )
 

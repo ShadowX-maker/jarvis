@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,17 +33,21 @@ import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Full-screen left-aligned monochrome settings with exactly 5 rows separated by 1 px hairlines.
+ * Full-screen left-aligned monochrome settings separated by 1 px hairlines.
  */
 @Composable
 fun SettingsScreen(
     maskedApiKey: String,
     selectedVoice: String,
+    userName: String,
+    selectedLanguage: String,
     wakeWordEnabled: Boolean,
     isDarkTheme: Boolean,
     onBack: () -> Unit,
     onOpenApiKey: () -> Unit,
     onOpenVoicePicker: () -> Unit,
+    onOpenUserName: () -> Unit,
+    onCycleLanguage: () -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
     onOpenPhoneControlExplainer: () -> Unit
@@ -69,6 +75,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(palette.background)
             .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 12.dp)
     ) {
         SettingsTopBar(title = "settings", backLabel = "done", onBack = onBack)
@@ -93,7 +100,23 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 3 - wake word
+        // Row 3 - user name
+        SettingsActionRow(
+            label = "name",
+            value = userName.ifBlank { "not set" },
+            onClick = onOpenUserName
+        )
+        HairlineDivider()
+
+        // Row 4 - language
+        SettingsActionRow(
+            label = "language",
+            value = selectedLanguage.lowercase(),
+            onClick = onCycleLanguage
+        )
+        HairlineDivider()
+
+        // Row 5 - wake word
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -117,7 +140,7 @@ fun SettingsScreen(
         }
         HairlineDivider()
 
-        // Row 4 - theme
+        // Row 6 - theme
         SettingsActionRow(
             label = "theme",
             value = if (isDarkTheme) "black" else "white",
@@ -125,7 +148,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 5 - phone control
+        // Row 7 - phone control
         SettingsActionRow(
             label = "phone control",
             value = if (accessibilityOn) "on" else "off",

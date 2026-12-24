@@ -12,7 +12,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 16 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 18 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
@@ -141,6 +141,8 @@ class ToolDispatcher(
                 name = args.str("name"),
                 userConfirmed = args.bool("user_confirmed", false)
             )
+            "get_device_status" -> directTools.getDeviceStatus()
+            "open_settings_panel" -> directTools.openSettingsPanel(args.str("panel"))
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
