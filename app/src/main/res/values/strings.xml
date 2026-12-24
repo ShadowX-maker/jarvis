@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Jarvis</string>
-    <string name="accessibility_service_description">Lets Jarvis read on-screen elements and perform taps, text entry, and scrolling when you ask for phone control.</string>
+    <string name="qs_tile_label">Jarvis</string>
+    <string name="accessibility_service_description">Lets Jarvis read on-screen elements, capture screen snapshots on demand (excluding banking and password apps), and perform taps, text entry, and scrolling when you ask for phone control.</string>
 </resources>

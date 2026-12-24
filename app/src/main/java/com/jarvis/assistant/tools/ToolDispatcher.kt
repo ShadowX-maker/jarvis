@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
+import com.jarvis.assistant.service.JarvisAccessibilityService
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
@@ -17,7 +18,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 25 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 26 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
@@ -38,7 +39,14 @@ class ToolDispatcher(
     private var lastActionSignature = ""
     private var repeatCount = 0
 
+    @Volatile
+    private var imageSender: ((ByteArray) -> Unit)? = null
+
     private val auditLog = ArrayDeque<AuditEntry>(MAX_AUDIT_ENTRIES)
+
+    fun setImageSender(sender: ((ByteArray) -> Unit)?) {
+        imageSender = sender
+    }
 
     fun resetTaskState() {
         cancelled.set(false)
@@ -53,7 +61,7 @@ class ToolDispatcher(
 
     fun isPhoneTaskTool(name: String): Boolean {
         return name in setOf(
-            "inspect_screen", "tap", "type_text", "scroll", "press_key", "wait",
+            "inspect_screen", "see_screen", "tap", "type_text", "scroll", "press_key", "wait",
             "open_app", "open_url", "call_contact", "send_whatsapp_message", "send_sms"
         )
     }
@@ -106,6 +114,7 @@ class ToolDispatcher(
     private fun executeTool(name: String, args: JsonObject): JsonObject {
         return when (name) {
             "inspect_screen" -> screenInspector.inspect()
+            "see_screen" -> handleSeeScreen(args.str("question"))
             "tap" -> screenInspector.tap(
                 number = args.int("number"),
                 label = args.str("label"),
@@ -173,6 +182,32 @@ class ToolDispatcher(
             }
             else -> fail("unknown_tool", "Unknown tool: $name")
         }
+    }
+
+    private fun handleSeeScreen(question: String): JsonObject {
+        val service = JarvisAccessibilityService.instance
+            ?: return fail("accessibility_off", "Phone control (Accessibility) must be turned on to see the screen.")
+        val sender = imageSender
+            ?: return fail("session_inactive", "Live vision stream is not ready yet.")
+
+        val capture = service.captureScreenshotJpeg()
+        return capture.fold(
+            onSuccess = { (jpegBytes, pkg) ->
+                sender(jpegBytes)
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("foreground_app", pkg)
+                    addProperty("bytes_sent", jpegBytes.size)
+                    if (question.isNotBlank()) {
+                        addProperty("focus", question.trim())
+                    }
+                    addProperty("message", "Visual screenshot captured and streamed. Describe or answer based on the image frame.")
+                }
+            },
+            onFailure = { err ->
+                fail("vision_failed", err.message ?: "Could not capture screenshot.")
+            }
+        )
     }
 
     private fun handleRememberFact(fact: String): JsonObject {

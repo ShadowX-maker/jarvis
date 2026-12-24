@@ -4,13 +4,23 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 25 screen and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 26 screen, vision, and direct phone-control tools.
  */
 object ToolDeclarations {
 
     fun buildFunctionDeclarations(): JsonArray {
         return JsonArray().apply {
             add(decl("inspect_screen", "Inspect labeled interactive elements on the current screen."))
+
+            add(
+                decl(
+                    "see_screen",
+                    "Capture a visual screenshot of the current screen and send it to your vision stream. Use when the user asks what is on screen, about images/charts/memes/PDFs, or when inspect_screen shows unlabeled icons. Blocked on banking and password apps.",
+                    props = mapOf(
+                        "question" to prop("string", "Optional focus hint for what to look for")
+                    )
+                )
+            )
 
             add(
                 decl(

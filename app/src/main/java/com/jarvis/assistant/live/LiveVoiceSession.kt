@@ -68,6 +68,10 @@ class LiveVoiceSession(
     private var reconnectCount = 0
     @Volatile
     private var setupCompleted = false
+    @Volatile
+    private var googleSearchEnabled = true
+    @Volatile
+    private var triedSearchFallback = false
 
     private var client: GeminiLiveClient? = null
     private var silenceWatchJob: Job? = null
@@ -131,6 +135,11 @@ class LiveVoiceSession(
         setupCompleted = false
         val newClient = GeminiLiveClient()
         client = newClient
+        toolDispatcher.setImageSender { jpegBytes ->
+            if (active.get() && setupCompleted) {
+                newClient.sendImageChunk(jpegBytes)
+            }
+        }
 
         val prompt = PromptBuilder.build(
             userName = prefs.getUserName(),
@@ -144,6 +153,7 @@ class LiveVoiceSession(
             voiceName = prefs.getVoice(),
             systemInstruction = prompt,
             includeTools = true,
+            enableGoogleSearch = googleSearchEnabled,
             listener = object : GeminiLiveClient.Listener {
                 override fun onSetupComplete() {
                     setupCompleted = true
@@ -196,6 +206,15 @@ class LiveVoiceSession(
 
                 override fun onClosed(code: Int, reason: String) {
                     if (!active.get()) return
+                    if (!setupCompleted && googleSearchEnabled && !triedSearchFallback && code != 1000) {
+                        googleSearchEnabled = false
+                        triedSearchFallback = true
+                        scope.launch {
+                            delay(250L)
+                            if (active.get()) reconnectQuietly()
+                        }
+                        return
+                    }
                     if (code != 1000 && code != 1001) {
                         val note = if (reason.isNotBlank()) "ws $code ${reason.take(20)}" else "ws $code"
                         onError(note.lowercase())
@@ -205,6 +224,15 @@ class LiveVoiceSession(
 
                 override fun onFailure(errorSummary: String, isTransient: Boolean) {
                     if (!active.get()) return
+                    if (!setupCompleted && googleSearchEnabled && !triedSearchFallback) {
+                        googleSearchEnabled = false
+                        triedSearchFallback = true
+                        scope.launch {
+                            delay(250L)
+                            if (active.get()) reconnectQuietly()
+                        }
+                        return
+                    }
                     if (isTransient && reconnectCount < MAX_RECONNECTS) {
                         reconnectCount++
                         scope.launch {
@@ -281,6 +309,7 @@ class LiveVoiceSession(
 
     private fun stopInternal(notify: Boolean) {
         if (!active.getAndSet(false)) return
+        toolDispatcher.setImageSender(null)
         silenceWatchJob?.cancel()
         silenceWatchJob = null
         runCatching { client?.close(1000, "session_end") }
