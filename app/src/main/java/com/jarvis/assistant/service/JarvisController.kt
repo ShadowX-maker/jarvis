@@ -9,9 +9,12 @@ import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
+import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
+import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.live.LiveVoiceSession
+import com.jarvis.assistant.tools.OfflineCommandRouter
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
 import com.jarvis.assistant.wake.WakeWordEngine
@@ -35,7 +38,9 @@ class JarvisController private constructor(context: Context) {
     val prefs = JarvisPreferences(appContext)
     val memoryStore = JarvisMemoryStore(appContext)
     val reminderStore = JarvisReminderStore(appContext)
+    val taskStore = JarvisTaskStore(appContext)
     val skillStore = JarvisSkillStore(appContext)
+    val skillScheduleStore = JarvisSkillScheduleStore(appContext)
     private val transcriptBuffer = TranscriptBuffer()
 
     init {
@@ -51,7 +56,9 @@ class JarvisController private constructor(context: Context) {
         prefs = prefs,
         memoryStore = memoryStore,
         reminderStore = reminderStore,
+        taskStore = taskStore,
         skillStore = skillStore,
+        skillScheduleStore = skillScheduleStore,
         onVoiceSwitched = {
             activeSession?.requestVoiceReconnect()
         }
@@ -188,6 +195,46 @@ class JarvisController private constructor(context: Context) {
                 else -> result.get("message")?.asString ?: "Routine completed."
             }
             _liveCaption.value = summary
+        }
+    }
+
+    fun runSavedSkill(skillName: String) {
+        scope.launch(Dispatchers.IO) {
+            val args = com.google.gson.JsonObject().apply {
+                addProperty("name", skillName)
+            }
+            val result = toolDispatcher.dispatch("run_skill", args)
+            val ok = result.get("ok")?.asBoolean ?: false
+            if (ok) {
+                ChimePlayer.playDoneChime()
+                _liveCaption.value = "Ran skill: $skillName"
+            } else {
+                showTransientError(result.get("hint")?.asString ?: "skill '$skillName' failed")
+            }
+        }
+    }
+
+    fun runOfflineCommand(rawText: String) {
+        val action = OfflineCommandRouter.parse(rawText)
+        if (action == null) {
+            showTransientError("try: flashlight on/off, volume 50, battery, timer 5 min, open youtube")
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            val result = toolDispatcher.dispatch(action.tool, action.args)
+            val ok = result.get("ok")?.asBoolean ?: false
+            if (!ok) {
+                showTransientError(result.get("hint")?.asString ?: "offline command failed")
+                return@launch
+            }
+            ChimePlayer.playDoneChime()
+            val msg = when (action.tool) {
+                "list_tasks" -> "Pending tasks: ${result.get("count")?.asInt ?: 0}"
+                "get_daily_digest" -> result.get("summary")?.asString ?: "Digest ready."
+                "run_skill" -> "Ran skill: ${result.get("skill")?.asString.orEmpty()}"
+                else -> result.get("message")?.asString ?: "Done."
+            }
+            _liveCaption.value = msg
         }
     }
 

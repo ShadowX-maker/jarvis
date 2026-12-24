@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.jarvis.assistant.ui.orb.JarvisOrb
 import com.jarvis.assistant.ui.orb.OrbState
 import com.jarvis.assistant.ui.settings.JarvisBottomNav
@@ -75,6 +78,7 @@ fun HomeScreen(
     onToggleMute: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onQuickRoutine: (String) -> Unit,
+    onRunOfflineCommand: (String) -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
@@ -86,6 +90,8 @@ fun HomeScreen(
     var debugState by remember { mutableStateOf<OrbState?>(null) }
     var debugAudio by remember { mutableFloatStateOf(0.45f) }
     var pulseEnabled by remember { mutableStateOf(true) }
+    var offlineOpen by remember { mutableStateOf(false) }
+    var offlineDraft by remember { mutableStateOf("") }
 
     val effectiveState = debugState ?: orbState
     val effectiveAudio = if (debugState != null) debugAudio else audioLevel
@@ -294,16 +300,36 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
                     ) {
-                        Text(
-                            text = "Tap mic or say \"Hey Friday\"",
-                            style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
-                            color = palette.secondary,
-                            textAlign = TextAlign.Center
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Tap mic or say \"Hey Friday\"",
+                                style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
+                                color = palette.secondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.background)
+                                    .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                                    .clickable { offlineOpen = true }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Offline",
+                                    style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                                    color = palette.cyan
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(8.dp))
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth(0.75f)
+                                .fillMaxWidth()
                                 .height(1.dp)
                                 .background(palette.divider)
                         )
@@ -509,6 +535,92 @@ fun HomeScreen(
             selectedTab = JarvisNavTab.HOME,
             onSelectTab = onSelectNavTab
         )
+    }
+
+    if (offlineOpen) {
+        Dialog(onDismissRequest = { offlineOpen = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.divider, RoundedCornerShape(20.dp))
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = "Offline Command",
+                    style = JarvisTypography.titleLight,
+                    color = palette.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Works without internet or API quota (e.g. flashlight on, volume 40, battery, timer 5 min, study mode, open youtube).",
+                    style = JarvisTypography.bodySmall,
+                    color = palette.secondary
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.background)
+                        .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                ) {
+                    if (offlineDraft.isEmpty()) {
+                        Text(
+                            text = "Type a command...",
+                            style = JarvisTypography.bodyLight,
+                            color = palette.secondary
+                        )
+                    }
+                    BasicTextField(
+                        value = offlineDraft,
+                        onValueChange = { offlineDraft = it },
+                        singleLine = true,
+                        textStyle = JarvisTypography.bodyLight.copy(color = palette.primary),
+                        cursorBrush = SolidColor(palette.accentBlue),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.background)
+                            .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                            .clickable { offlineOpen = false }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text("Close", style = JarvisTypography.labelMedium, color = palette.secondary)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.accentBlue)
+                            .clickable {
+                                val cmd = offlineDraft.trim()
+                                if (cmd.isNotEmpty()) {
+                                    onRunOfflineCommand(cmd)
+                                    offlineDraft = ""
+                                    offlineOpen = false
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            "Run",
+                            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,11 +49,15 @@ import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Modern card-based Privacy Shield view summarizing code-enforced guards and Android permissions.
+ * Modern card-based Privacy Shield view summarizing code-enforced guards, Android permissions,
+ * and the user-picked Documents folder (SAF).
  */
 @Composable
 fun PrivacyShieldView(
     hasApiKey: Boolean,
+    docsFolderUri: String?,
+    onPickDocsFolder: () -> Unit,
+    onClearDocsFolder: () -> Unit,
     onBack: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
@@ -74,6 +79,7 @@ fun PrivacyShieldView(
     val contactsGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CONTACTS) }
     val callGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.CALL_PHONE) }
     val locationGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
+    val calendarGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CALENDAR) }
     val accessibilityOn = remember(refreshTick) { JarvisAccessibilityService.isEnabled(context) }
     val notificationsOn = remember(refreshTick) { JarvisNotificationListener.isEnabled(context) }
     val exactAlarmsOn = remember(refreshTick) {
@@ -118,6 +124,59 @@ fun PrivacyShieldView(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        JarvisSectionHeader("Documents Folder (SAF File Search)")
+        JarvisCard {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(
+                        text = if (docsFolderUri != null) "Folder selected" else "Not selected",
+                        style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                        color = palette.primary
+                    )
+                    Text(
+                        text = "Read-only search for Friday (no full storage permission).",
+                        style = JarvisTypography.bodySmall,
+                        color = palette.secondary
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (docsFolderUri != null) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(palette.background)
+                                .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                                .clickable(onClick = onClearDocsFolder)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Clear", style = JarvisTypography.labelMedium, color = palette.error)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.accentBlue)
+                            .clickable(onClick = onPickDocsFolder)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = if (docsFolderUri != null) "Change" else "Pick",
+                            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         JarvisSectionHeader("Permissions")
         JarvisCard {
             ShieldRow("Microphone", if (micGranted) "Granted" else "Denied", positive = micGranted)
@@ -125,6 +184,8 @@ fun PrivacyShieldView(
             ShieldRow("Phone control", if (accessibilityOn) "On" else "Off", positive = accessibilityOn)
             HairlineDivider(Modifier.padding(start = 16.dp))
             ShieldRow("Notification reader", if (notificationsOn) "On" else "Off", positive = notificationsOn)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Calendar (read-only)", if (calendarGranted) "Granted" else "Ask on use", positive = calendarGranted)
             HairlineDivider(Modifier.padding(start = 16.dp))
             ShieldRow("Location (weather)", if (locationGranted) "Granted" else "Ask on use", positive = locationGranted)
             HairlineDivider(Modifier.padding(start = 16.dp))

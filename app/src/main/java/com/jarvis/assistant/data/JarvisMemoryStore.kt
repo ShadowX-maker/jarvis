@@ -8,12 +8,37 @@ import com.jarvis.assistant.tools.BlockedApps
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
 
 /**
- * Lightweight local memory store for cross-session user facts and quick notes.
- * Persists plain JSON inside SharedPreferences with zero extra DB dependencies.
+ * Structured local episodic memory store (categories + timestamps + keyword search)
+ * and quick notes. Automatically migrates legacy plain-string facts on first load.
  */
 class JarvisMemoryStore(context: Context) {
+
+    enum class MemoryCategory(val key: String, val label: String) {
+        PROJECT("project", "Project"),
+        PEOPLE("people", "People"),
+        GOAL("goal", "Goal"),
+        HABIT("habit", "Habit"),
+        PREFERENCE("preference", "Preference"),
+        GENERAL("general", "General");
+
+        companion object {
+            fun fromRaw(raw: String?): MemoryCategory {
+                val norm = raw?.trim()?.lowercase(Locale.US).orEmpty()
+                return entries.firstOrNull { it.key == norm || it.name.lowercase(Locale.US) == norm }
+                    ?: GENERAL
+            }
+        }
+    }
+
+    data class MemoryItem(
+        val id: Int,
+        val text: String,
+        val category: MemoryCategory,
+        val updatedAtMs: Long
+    )
 
     data class NoteEntry(
         val id: Int,
@@ -24,20 +49,31 @@ class JarvisMemoryStore(context: Context) {
     private val prefs = context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _factsFlow = MutableStateFlow(loadFacts())
+    private val _memoryItemsFlow = MutableStateFlow(loadMemoryItemsWithMigration())
+    val memoryItemsFlow: StateFlow<List<MemoryItem>> = _memoryItemsFlow.asStateFlow()
+
+    private val _factsFlow = MutableStateFlow(_memoryItemsFlow.value.map { it.text })
     val factsFlow: StateFlow<List<String>> = _factsFlow.asStateFlow()
 
     private val _notesFlow = MutableStateFlow(loadNotes())
     val notesFlow: StateFlow<List<NoteEntry>> = _notesFlow.asStateFlow()
 
     @Synchronized
+    fun getMemoryItems(): List<MemoryItem> = _memoryItemsFlow.value
+
+    @Synchronized
     fun getFacts(): List<String> = _factsFlow.value
+
+    @Synchronized
+    fun getFormattedFactsForPrompt(): List<String> = _memoryItemsFlow.value.map { item ->
+        if (item.category == MemoryCategory.GENERAL) item.text else "[${item.category.key}] ${item.text}"
+    }
 
     @Synchronized
     fun getNotes(): List<NoteEntry> = _notesFlow.value
 
     @Synchronized
-    fun rememberFact(rawFact: String): Result<String> {
+    fun rememberFact(rawFact: String, rawCategory: String? = null): Result<String> {
         val fact = rawFact.trim()
         if (fact.isEmpty()) return Result.failure(IllegalArgumentException("Fact cannot be empty."))
         if (fact.length > MAX_FACT_LENGTH) {
@@ -46,29 +82,51 @@ class JarvisMemoryStore(context: Context) {
         if (BlockedApps.isSensitiveTextInput(false, "", fact)) {
             return Result.failure(IllegalArgumentException("Refusing to store payment card numbers in memory."))
         }
-        val current = _factsFlow.value.toMutableList()
-        if (current.any { it.equals(fact, ignoreCase = true) }) {
+        val category = MemoryCategory.fromRaw(rawCategory)
+        val current = _memoryItemsFlow.value.toMutableList()
+        val existingIdx = current.indexOfFirst { it.text.equals(fact, ignoreCase = true) }
+        val now = System.currentTimeMillis()
+        if (existingIdx >= 0) {
+            val existing = current[existingIdx]
+            current[existingIdx] = existing.copy(
+                category = if (rawCategory.isNullOrBlank()) existing.category else category,
+                updatedAtMs = now
+            )
+            persistMemoryItems(current)
             return Result.success(fact)
         }
+        val nextId = prefs.getInt(KEY_NEXT_MEMORY_ID, 1)
+        prefs.edit().putInt(KEY_NEXT_MEMORY_ID, nextId + 1).apply()
         if (current.size >= MAX_FACTS) {
             current.removeAt(0)
         }
-        current.add(fact)
-        saveFacts(current)
-        _factsFlow.value = current
+        current.add(MemoryItem(id = nextId, text = fact, category = category, updatedAtMs = now))
+        persistMemoryItems(current)
         return Result.success(fact)
+    }
+
+    @Synchronized
+    fun searchMemory(rawQuery: String, rawCategory: String? = null): List<MemoryItem> {
+        val query = rawQuery.trim().lowercase(Locale.US)
+        val categoryFilter = if (rawCategory.isNullOrBlank()) null else MemoryCategory.fromRaw(rawCategory)
+        return _memoryItemsFlow.value.filter { item ->
+            val catOk = categoryFilter == null || item.category == categoryFilter
+            val textOk = query.isEmpty() ||
+                item.text.lowercase(Locale.US).contains(query) ||
+                item.category.key.contains(query)
+            catOk && textOk
+        }.sortedByDescending { it.updatedAtMs }
     }
 
     @Synchronized
     fun forgetFact(rawQuery: String): Int {
         val query = rawQuery.trim()
         if (query.isEmpty()) return 0
-        val current = _factsFlow.value
-        val kept = current.filterNot { it.contains(query, ignoreCase = true) }
+        val current = _memoryItemsFlow.value
+        val kept = current.filterNot { it.text.contains(query, ignoreCase = true) }
         val removed = current.size - kept.size
         if (removed > 0) {
-            saveFacts(kept)
-            _factsFlow.value = kept
+            persistMemoryItems(kept)
         }
         return removed
     }
@@ -110,26 +168,69 @@ class JarvisMemoryStore(context: Context) {
     fun clearAll() {
         prefs.edit()
             .remove(KEY_FACTS)
+            .remove(KEY_MEMORY_ITEMS)
             .remove(KEY_NOTES)
             .apply()
+        _memoryItemsFlow.value = emptyList()
         _factsFlow.value = emptyList()
         _notesFlow.value = emptyList()
     }
 
-    private fun loadFacts(): List<String> {
-        val raw = prefs.getString(KEY_FACTS, null) ?: return emptyList()
-        return runCatching {
-            val arr = JsonParser.parseString(raw).asJsonArray
+    private fun persistMemoryItems(items: List<MemoryItem>) {
+        val arr = JsonArray()
+        for (item in items) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("id", item.id)
+                    addProperty("text", item.text)
+                    addProperty("category", item.category.key)
+                    addProperty("updatedAtMs", item.updatedAtMs)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_MEMORY_ITEMS, arr.toString()).apply()
+        _memoryItemsFlow.value = items
+        _factsFlow.value = items.map { it.text }
+    }
+
+    private fun loadMemoryItemsWithMigration(): List<MemoryItem> {
+        val structuredRaw = prefs.getString(KEY_MEMORY_ITEMS, null)
+        if (!structuredRaw.isNullOrBlank()) {
+            val loaded = runCatching {
+                val arr = JsonParser.parseString(structuredRaw).asJsonArray
+                arr.mapNotNull { el ->
+                    runCatching {
+                        val obj = el.asJsonObject
+                        MemoryItem(
+                            id = obj.get("id")?.asInt ?: 0,
+                            text = obj.get("text").asString.trim(),
+                            category = MemoryCategory.fromRaw(obj.get("category")?.asString),
+                            updatedAtMs = obj.get("updatedAtMs")?.asLong ?: 0L
+                        )
+                    }.getOrNull()?.takeIf { it.text.isNotEmpty() }
+                }
+            }.getOrDefault(emptyList())
+            return loaded
+        }
+
+        // Seamless migration from legacy flat string facts_json.
+        val legacyRaw = prefs.getString(KEY_FACTS, null) ?: return emptyList()
+        val legacyStrings = runCatching {
+            val arr = JsonParser.parseString(legacyRaw).asJsonArray
             arr.mapNotNull { el ->
                 runCatching { el.asString.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
             }
         }.getOrDefault(emptyList())
-    }
+        if (legacyStrings.isEmpty()) return emptyList()
 
-    private fun saveFacts(facts: List<String>) {
-        val arr = JsonArray()
-        facts.forEach { arr.add(it) }
-        prefs.edit().putString(KEY_FACTS, arr.toString()).apply()
+        val now = System.currentTimeMillis()
+        var nextId = prefs.getInt(KEY_NEXT_MEMORY_ID, 1)
+        val migrated = legacyStrings.map { text ->
+            MemoryItem(id = nextId++, text = text, category = MemoryCategory.GENERAL, updatedAtMs = now)
+        }
+        prefs.edit().putInt(KEY_NEXT_MEMORY_ID, nextId).apply()
+        persistMemoryItems(migrated)
+        return migrated
     }
 
     private fun loadNotes(): List<NoteEntry> {
@@ -166,11 +267,13 @@ class JarvisMemoryStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "jarvis_memory"
         private const val KEY_FACTS = "facts_json"
+        private const val KEY_MEMORY_ITEMS = "memory_items_json"
+        private const val KEY_NEXT_MEMORY_ID = "next_memory_id"
         private const val KEY_NOTES = "notes_json"
         private const val KEY_NEXT_NOTE_ID = "next_note_id"
-        private const val MAX_FACTS = 30
+        private const val MAX_FACTS = 60
         private const val MAX_NOTES = 100
-        private const val MAX_FACT_LENGTH = 200
+        private const val MAX_FACT_LENGTH = 220
         private const val MAX_NOTE_LENGTH = 1000
     }
 }

@@ -127,6 +127,18 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "list_skills" -> "listing skills"
                 "run_skill" -> "running skill"
                 "delete_skill" -> "deleting skill"
+                "search_memory" -> "searching memory"
+                "get_daily_digest" -> "building daily digest"
+                "add_task" -> "adding task"
+                "list_tasks" -> "checking tasks"
+                "complete_task" -> "completing task"
+                "delete_task" -> "removing task"
+                "plan_goal" -> "planning goal"
+                "schedule_skill" -> "scheduling skill"
+                "list_skill_schedules" -> "checking schedules"
+                "cancel_skill_schedule" -> "cancelling schedule"
+                "get_calendar_events" -> "checking calendar"
+                "search_files" -> "searching files"
                 "task_done" -> "finishing"
                 else -> toolName.replace('_', ' ')
             }

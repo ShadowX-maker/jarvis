@@ -91,6 +91,20 @@ class MainActivity : ComponentActivity() {
         maybeShowBatteryPrompt()
     }
 
+    private val docsFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            controller.prefs.setDocsFolderUri(uri.toString())
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         controller = JarvisController.getInstance(applicationContext)
@@ -109,9 +123,12 @@ class MainActivity : ComponentActivity() {
             val userName by controller.prefs.userNameFlow.collectAsState()
             val selectedLanguage by controller.prefs.languageFlow.collectAsState()
             val selectedPersona by controller.prefs.personaFlow.collectAsState()
-            val rememberedFacts by controller.memoryStore.factsFlow.collectAsState()
+            val memoryItems by controller.memoryStore.memoryItemsFlow.collectAsState()
             val savedNotes by controller.memoryStore.notesFlow.collectAsState()
+            val savedTasks by controller.taskStore.tasksFlow.collectAsState()
             val savedSkills by controller.skillStore.skillsFlow.collectAsState()
+            val skillSchedules by controller.skillScheduleStore.schedulesFlow.collectAsState()
+            val docsFolderUri by controller.prefs.docsFolderUriFlow.collectAsState()
             val liveCaption by controller.liveCaption.collectAsState()
             val activeToolLabel by controller.activeToolLabel.collectAsState()
             val transcriptEntries by controller.transcriptEntries.collectAsState()
@@ -124,6 +141,9 @@ class MainActivity : ComponentActivity() {
             val proactiveQuietHours by controller.prefs.proactiveQuietHoursFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
+            val (pendingTasksCount, completedTodayCount) = remember(savedTasks) {
+                controller.taskStore.getTodayStats()
+            }
             val proactiveOnCount = listOf(proactiveLowBattery, proactiveMorning, proactiveUrgentBurst).count { it }
             val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
@@ -174,6 +194,7 @@ class MainActivity : ComponentActivity() {
                                 onToggleMute = { controller.toggleMicMute() },
                                 onToggleSpeaker = { controller.toggleSpeaker() },
                                 onQuickRoutine = { key -> controller.runQuickRoutine(key) },
+                                onRunOfflineCommand = { text -> controller.runOfflineCommand(text) },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.HOME
                                     route = Route.HISTORY
@@ -188,7 +209,7 @@ class MainActivity : ComponentActivity() {
                                 userName = userName,
                                 selectedLanguage = selectedLanguage,
                                 selectedPersona = selectedPersona,
-                                memorySummary = "Facts ${rememberedFacts.size} · Notes ${savedNotes.size}",
+                                memorySummary = "Tasks $pendingTasksCount · Facts ${memoryItems.size}",
                                 skillsSummary = "Saved ${savedSkills.size}",
                                 historySummary = "Turns ${transcriptEntries.size}",
                                 proactiveSummary = proactiveSummary,
@@ -271,8 +292,14 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Route.MEMORY -> MemoryView(
-                                facts = rememberedFacts,
+                                memoryItems = memoryItems,
                                 notes = savedNotes,
+                                tasks = savedTasks,
+                                completedToday = completedTodayCount,
+                                pendingTasks = pendingTasksCount,
+                                onToggleTask = { id, done -> controller.taskStore.setTaskDone(id, done) },
+                                onDeleteTask = { id -> controller.taskStore.deleteTask(id) },
+                                onClearCompletedTasks = { controller.taskStore.clearCompleted() },
                                 onForgetFact = { fact -> controller.memoryStore.forgetFact(fact) },
                                 onDeleteNote = { id -> controller.memoryStore.deleteNote(id) },
                                 onClearAll = { controller.memoryStore.clearAll() },
@@ -282,7 +309,9 @@ class MainActivity : ComponentActivity() {
 
                             Route.SKILLS -> SkillsView(
                                 skills = savedSkills,
+                                schedules = skillSchedules,
                                 onDeleteSkill = { name -> controller.skillStore.deleteSkill(name) },
+                                onCancelSchedule = { id -> controller.skillScheduleStore.cancelSchedule(id) },
                                 onClearAll = { controller.skillStore.clearAll() },
                                 onOpenActivityTab = {
                                     historyReturnRoute = Route.SKILLS
@@ -325,6 +354,9 @@ class MainActivity : ComponentActivity() {
 
                             Route.PRIVACY -> PrivacyShieldView(
                                 hasApiKey = hasApiKey,
+                                docsFolderUri = docsFolderUri,
+                                onPickDocsFolder = { runCatching { docsFolderLauncher.launch(null) } },
+                                onClearDocsFolder = { controller.prefs.setDocsFolderUri(null) },
                                 onBack = { route = Route.SETTINGS }
                             )
 

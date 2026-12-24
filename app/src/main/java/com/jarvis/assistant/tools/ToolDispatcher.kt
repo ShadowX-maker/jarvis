@@ -8,7 +8,9 @@ import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
+import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
+import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import java.text.SimpleDateFormat
@@ -22,7 +24,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 37 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 49 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
@@ -30,7 +32,9 @@ class ToolDispatcher(
     private val prefs: JarvisPreferences,
     private val memoryStore: JarvisMemoryStore,
     private val reminderStore: JarvisReminderStore,
+    private val taskStore: JarvisTaskStore,
     private val skillStore: JarvisSkillStore,
+    private val skillScheduleStore: JarvisSkillScheduleStore,
     private val onVoiceSwitched: (String) -> Unit
 ) {
 
@@ -179,8 +183,21 @@ class ToolDispatcher(
             )
             "play_youtube" -> directTools.playYoutube(args.str("query"))
             "get_weather" -> WeatherHelper.getWeather(appContext, args.str("city").ifBlank { null })
-            "remember_fact" -> handleRememberFact(args.str("fact"))
+            "remember_fact" -> handleRememberFact(
+                fact = args.str("fact"),
+                category = args.str("category").ifBlank { null }
+            )
             "forget_fact" -> handleForgetFact(args.str("query"))
+            "search_memory" -> handleSearchMemory(
+                query = args.str("query"),
+                category = args.str("category").ifBlank { null }
+            )
+            "get_daily_digest" -> handleGetDailyDigest()
+            "add_task" -> handleAddTask(args.str("title"), args.str("goal"))
+            "list_tasks" -> handleListTasks(args.bool("include_done", true))
+            "complete_task" -> handleCompleteTask(args.int("id", -1))
+            "delete_task" -> handleDeleteTask(args.int("id", -1))
+            "plan_goal" -> handlePlanGoal(args)
             "save_note" -> handleSaveNote(args.str("text"))
             "list_notes" -> handleListNotes()
             "delete_note" -> handleDeleteNote(args.int("id", -1))
@@ -205,6 +222,16 @@ class ToolDispatcher(
             "list_skills" -> handleListSkills()
             "run_skill" -> handleRunSkill(args.str("name"))
             "delete_skill" -> handleDeleteSkill(args.str("name"))
+            "schedule_skill" -> handleScheduleSkill(
+                skillName = args.str("name"),
+                hour = args.int("hour", -1),
+                minute = args.int("minute", -1),
+                days = args.str("days").ifBlank { null }
+            )
+            "list_skill_schedules" -> handleListSkillSchedules()
+            "cancel_skill_schedule" -> handleCancelSkillSchedule(args.int("id", -1))
+            "get_calendar_events" -> CalendarHelper.getUpcomingEvents(appContext, args.int("days_ahead", 1))
+            "search_files" -> DocumentHelper.searchFiles(appContext, prefs, args.str("query"))
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -245,13 +272,14 @@ class ToolDispatcher(
         )
     }
 
-    private fun handleRememberFact(fact: String): JsonObject {
-        val result = memoryStore.rememberFact(fact)
+    private fun handleRememberFact(fact: String, category: String?): JsonObject {
+        val result = memoryStore.rememberFact(fact, category)
         return result.fold(
             onSuccess = { saved ->
                 JsonObject().apply {
                     addProperty("ok", true)
                     addProperty("fact", saved)
+                    addProperty("category", JarvisMemoryStore.MemoryCategory.fromRaw(category).key)
                     addProperty("message", "Remembered.")
                 }
             },
@@ -371,11 +399,16 @@ class ToolDispatcher(
             onSuccess = { (entry, exactUsed) ->
                 val fmt = SimpleDateFormat("EEE, MMM d, h:mm a", Locale.US)
                 val formatted = fmt.format(Date(entry.triggerAtMs))
+                val conflicts = CalendarHelper.findConflictsAround(appContext, entry.triggerAtMs)
                 JsonObject().apply {
                     addProperty("ok", true)
                     addProperty("id", entry.id)
                     addProperty("when", formatted)
                     addProperty("exact", exactUsed)
+                    if (conflicts.isNotEmpty()) {
+                        val c = conflicts.first()
+                        addProperty("calendar_conflict", "${c.title} (${fmt.format(Date(c.beginMs))})")
+                    }
                     addProperty("message", "Reminder #${entry.id} set for $formatted.")
                 }
             },
@@ -420,6 +453,7 @@ class ToolDispatcher(
 
     private fun handleRunRoutine(routine: String, focusMinutes: Int): JsonObject {
         val key = routine.trim().lowercase(Locale.US)
+        val (pendingTasks, completedToday) = taskStore.getTodayStats()
         return when (key) {
             "morning_briefing" -> {
                 val status = directTools.getDeviceStatus()
@@ -433,7 +467,7 @@ class ToolDispatcher(
                 }
                 val reminders = handleListReminders()
                 val notesCount = memoryStore.getNotes().size
-                val factsCount = memoryStore.getFacts().size
+                val factsCount = memoryStore.getMemoryItems().size
                 JsonObject().apply {
                     addProperty("ok", true)
                     addProperty("routine", "morning_briefing")
@@ -442,9 +476,11 @@ class ToolDispatcher(
                     add("reminders", reminders)
                     addProperty("notes_count", notesCount)
                     addProperty("facts_count", factsCount)
+                    addProperty("pending_tasks", pendingTasks)
+                    addProperty("completed_today", completedToday)
                     addProperty(
                         "hint",
-                        "Deliver a short friendly briefing covering battery, storage, reminders, and filtered notifications. Mention weather if helpful via Google Search."
+                        "Deliver a short friendly briefing covering battery, storage, reminders, pending tasks, and filtered notifications. Mention weather if helpful."
                     )
                 }
             }
@@ -460,6 +496,7 @@ class ToolDispatcher(
                     add("volume", vol)
                     add("timer", timer)
                     addProperty("upcoming_reminders", reminders)
+                    addProperty("pending_tasks", pendingTasks)
                     addProperty("message", "Study mode on: volume set to 10% and $mins minute focus timer started.")
                 }
             }
@@ -473,7 +510,9 @@ class ToolDispatcher(
                     add("flashlight", flash)
                     add("volume", vol)
                     add("device_status", status)
-                    addProperty("message", "Night mode on: flashlight off, media muted. Ask if the user wants a morning alarm.")
+                    addProperty("completed_today", completedToday)
+                    addProperty("pending_tasks", pendingTasks)
+                    addProperty("message", "Night mode on: flashlight off, media muted. Done today: $completedToday task(s), $pendingTasks pending.")
                 }
             }
             else -> fail("invalid_routine", "Routine must be morning_briefing, study_mode, or night_mode.")
@@ -613,6 +652,183 @@ class ToolDispatcher(
             }
         } else {
             fail("skill_not_found", "No saved skill found named '${rawName.trim()}'.")
+        }
+    }
+
+    private fun handleSearchMemory(query: String, category: String?): JsonObject {
+        val matches = memoryStore.searchMemory(query, category)
+        val arr = JsonArray()
+        for (item in matches.take(25)) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("id", item.id)
+                    addProperty("category", item.category.key)
+                    addProperty("text", item.text)
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", matches.size)
+            add("memories", arr)
+        }
+    }
+
+    private fun handleGetDailyDigest(): JsonObject {
+        val (pendingTasks, completedToday) = taskStore.getTodayStats()
+        val upcomingReminders = reminderStore.listUpcoming().size
+        val notesCount = memoryStore.getNotes().size
+        val memoriesCount = memoryStore.getMemoryItems().size
+        val notifCount = if (JarvisNotificationListener.isEnabled(appContext)) {
+            JarvisNotificationListener.getRecent(25, null).size
+        } else {
+            -1
+        }
+        val summary = buildString {
+            append("Done today: $completedToday task(s), $pendingTasks pending, $upcomingReminders reminder(s), $notesCount note(s)")
+            if (notifCount >= 0) append(", $notifCount alert(s)")
+            append(".")
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("completed_today", completedToday)
+            addProperty("pending_tasks", pendingTasks)
+            addProperty("upcoming_reminders", upcomingReminders)
+            addProperty("notes_count", notesCount)
+            addProperty("memories_count", memoriesCount)
+            addProperty("notifications_count", notifCount)
+            addProperty("summary", summary)
+        }
+    }
+
+    private fun handleAddTask(title: String, goal: String): JsonObject {
+        return taskStore.addTask(title, goal).fold(
+            onSuccess = { t ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("id", t.id)
+                    addProperty("title", t.title)
+                    if (t.goal.isNotBlank()) addProperty("goal", t.goal)
+                    addProperty("message", "Added task #${t.id}: ${t.title}.")
+                }
+            },
+            onFailure = { err -> fail("task_error", err.message ?: "Could not add task.") }
+        )
+    }
+
+    private fun handleListTasks(includeDone: Boolean): JsonObject {
+        val tasks = taskStore.getTasks(includeDone)
+        val arr = JsonArray()
+        for (t in tasks.take(40)) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("id", t.id)
+                    addProperty("title", t.title)
+                    if (t.goal.isNotBlank()) addProperty("goal", t.goal)
+                    addProperty("done", t.done)
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", tasks.size)
+            add("tasks", arr)
+        }
+    }
+
+    private fun handleCompleteTask(id: Int): JsonObject {
+        if (id <= 0) return fail("invalid_arg", "Provide a valid numeric task id.")
+        return if (taskStore.setTaskDone(id, true)) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Completed task #$id.")
+            }
+        } else {
+            fail("task_not_found", "No task found with id #$id.")
+        }
+    }
+
+    private fun handleDeleteTask(id: Int): JsonObject {
+        if (id <= 0) return fail("invalid_arg", "Provide a valid numeric task id.")
+        return if (taskStore.deleteTask(id)) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Deleted task #$id.")
+            }
+        } else {
+            fail("task_not_found", "No task found with id #$id.")
+        }
+    }
+
+    private fun handlePlanGoal(args: JsonObject): JsonObject {
+        val goal = args.str("goal")
+        val stepsEl = args.get("steps")
+        if (stepsEl == null || !stepsEl.isJsonArray) {
+            return fail("invalid_steps", "Provide a JSON array of step strings.")
+        }
+        val steps = stepsEl.asJsonArray.mapNotNull { runCatching { it.asString }.getOrNull() }
+        return taskStore.planGoal(goal, steps).fold(
+            onSuccess = { added ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("goal", goal.trim())
+                    addProperty("steps_added", added.size)
+                    addProperty("message", "Created ${added.size} task step(s) for '$goal'.")
+                }
+            },
+            onFailure = { err -> fail("plan_error", err.message ?: "Could not plan goal.") }
+        )
+    }
+
+    private fun handleScheduleSkill(skillName: String, hour: Int, minute: Int, days: String?): JsonObject {
+        val skill = skillStore.findSkill(skillName)
+            ?: return fail("skill_not_found", "Save the skill '$skillName' first before scheduling it.")
+        return skillScheduleStore.scheduleSkill(skill.name, hour, minute, days).fold(
+            onSuccess = { entry ->
+                val timeStr = String.format(Locale.US, "%02d:%02d", entry.hour, entry.minute)
+                val daysStr = JarvisSkillScheduleStore.formatDaysMask(entry.daysMask)
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("id", entry.id)
+                    addProperty("skill", entry.skillName)
+                    addProperty("time", timeStr)
+                    addProperty("days", daysStr)
+                    addProperty("message", "Scheduled '${entry.skillName}' at $timeStr ($daysStr).")
+                }
+            },
+            onFailure = { err -> fail("schedule_error", err.message ?: "Could not schedule skill.") }
+        )
+    }
+
+    private fun handleListSkillSchedules(): JsonObject {
+        val list = skillScheduleStore.getSchedules()
+        val arr = JsonArray()
+        for (s in list) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("id", s.id)
+                    addProperty("skill", s.skillName)
+                    addProperty("time", String.format(Locale.US, "%02d:%02d", s.hour, s.minute))
+                    addProperty("days", JarvisSkillScheduleStore.formatDaysMask(s.daysMask))
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", list.size)
+            add("schedules", arr)
+        }
+    }
+
+    private fun handleCancelSkillSchedule(id: Int): JsonObject {
+        if (id <= 0) return fail("invalid_arg", "Provide a valid numeric schedule id.")
+        return if (skillScheduleStore.cancelSchedule(id)) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Cancelled skill schedule #$id.")
+            }
+        } else {
+            fail("schedule_not_found", "No skill schedule found with id #$id.")
         }
     }
 

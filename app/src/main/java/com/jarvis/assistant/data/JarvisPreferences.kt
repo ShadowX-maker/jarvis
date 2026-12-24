@@ -73,6 +73,9 @@ class JarvisPreferences(context: Context) {
     private val _proactiveQuietHoursFlow = MutableStateFlow(isProactiveQuietHoursEnabled())
     val proactiveQuietHoursFlow: StateFlow<Boolean> = _proactiveQuietHoursFlow.asStateFlow()
 
+    private val _docsFolderUriFlow = MutableStateFlow(getDocsFolderUri())
+    val docsFolderUriFlow: StateFlow<String?> = _docsFolderUriFlow.asStateFlow()
+
     fun getApiKey(): String? = securePrefs.getString(KEY_API_KEY, null)?.trim()?.ifBlank { null }
 
     fun setApiKey(rawKey: String) {
@@ -215,6 +218,18 @@ class JarvisPreferences(context: Context) {
         _proactiveQuietHoursFlow.value = enabled
     }
 
+    fun getDocsFolderUri(): String? = prefs.getString(KEY_DOCS_FOLDER_URI, null)?.trim()?.ifBlank { null }
+
+    fun setDocsFolderUri(uri: String?) {
+        val cleaned = uri?.trim()?.ifBlank { null }
+        if (cleaned == null) {
+            prefs.edit().remove(KEY_DOCS_FOLDER_URI).apply()
+        } else {
+            prefs.edit().putString(KEY_DOCS_FOLDER_URI, cleaned).apply()
+        }
+        _docsFolderUriFlow.value = cleaned
+    }
+
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
 
     fun markBatteryPromptShown() {
@@ -251,6 +266,7 @@ class JarvisPreferences(context: Context) {
         private const val KEY_PROACTIVE_MORNING = "proactive_morning"
         private const val KEY_PROACTIVE_URGENT_BURST = "proactive_urgent_burst"
         private const val KEY_PROACTIVE_QUIET_HOURS = "proactive_quiet_hours"
+        private const val KEY_DOCS_FOLDER_URI = "docs_folder_uri"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
     }
 }

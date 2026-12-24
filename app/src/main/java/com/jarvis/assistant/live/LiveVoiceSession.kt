@@ -173,7 +173,7 @@ class LiveVoiceSession(
         val prompt = PromptBuilder.build(
             userName = prefs.getUserName(),
             language = prefs.getLanguage(),
-            rememberedFacts = memoryStore.getFacts(),
+            rememberedFacts = memoryStore.getFormattedFactsForPrompt(),
             noteCount = memoryStore.getNotes().size,
             persona = prefs.getPersona(),
             savedSkills = skillStore.getSkills().map { it.name }

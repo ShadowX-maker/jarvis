@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 37 screen, vision, skill, and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 49 screen, vision, memory, planning, skill, calendar, file, and phone-control tools.
  */
 object ToolDeclarations {
 
@@ -254,8 +254,15 @@ object ToolDeclarations {
             add(
                 decl(
                     "remember_fact",
-                    "Save a short personal fact or preference about the user across future voice sessions.",
-                    props = mapOf("fact" to prop("string", "Short plain-English fact to remember")),
+                    "Save a short categorized personal fact or preference across future voice sessions.",
+                    props = mapOf(
+                        "fact" to prop("string", "Short plain-English or Hinglish fact to remember"),
+                        "category" to prop(
+                            "string",
+                            "Optional memory category",
+                            listOf("project", "people", "goal", "habit", "preference", "general")
+                        )
+                    ),
                     required = listOf("fact")
                 )
             )
@@ -424,6 +431,128 @@ object ToolDeclarations {
                     "Delete a saved custom skill by name.",
                     props = mapOf("name" to prop("string", "Name of the saved skill to delete")),
                     required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "search_memory",
+                    "Search saved episodic memories by keyword and/or category.",
+                    props = mapOf(
+                        "query" to prop("string", "Keyword to search in saved memories"),
+                        "category" to prop(
+                            "string",
+                            "Optional category filter",
+                            listOf("project", "people", "goal", "habit", "preference", "general")
+                        )
+                    )
+                )
+            )
+
+            add(
+                decl(
+                    "get_daily_digest",
+                    "Build a summary of today's progress: completed tasks, pending tasks, upcoming reminders, notes, memory count, and filtered notifications."
+                )
+            )
+
+            add(
+                decl(
+                    "add_task",
+                    "Add a checkable task to the user's Goal & Task Planner.",
+                    props = mapOf(
+                        "title" to prop("string", "Short actionable task title"),
+                        "goal" to prop("string", "Optional goal group label, e.g. Exam Prep")
+                    ),
+                    required = listOf("title")
+                )
+            )
+
+            add(
+                decl(
+                    "list_tasks",
+                    "List tasks from the Goal & Task Planner with IDs, goal labels, and completion status.",
+                    props = mapOf("include_done" to prop("boolean", "Whether to include completed tasks (default true)"))
+                )
+            )
+
+            add(
+                decl(
+                    "complete_task",
+                    "Mark a task complete by its numeric ID.",
+                    props = mapOf("id" to prop("integer", "Numeric task ID from list_tasks")),
+                    required = listOf("id")
+                )
+            )
+
+            add(
+                decl(
+                    "delete_task",
+                    "Delete a task by its numeric ID.",
+                    props = mapOf("id" to prop("integer", "Numeric task ID from list_tasks")),
+                    required = listOf("id")
+                )
+            )
+
+            add(
+                decl(
+                    "plan_goal",
+                    "Break a big goal into 1..10 ordered checkable task steps stored in the Goal & Task Planner.",
+                    props = mapOf(
+                        "goal" to prop("string", "Goal name, e.g. DSA Exam Prep"),
+                        "steps" to JsonObject().apply {
+                            addProperty("type", "array")
+                            addProperty("description", "Ordered list of 1..10 step titles")
+                            add("items", JsonObject().apply { addProperty("type", "string") })
+                        }
+                    ),
+                    required = listOf("goal", "steps")
+                )
+            )
+
+            add(
+                decl(
+                    "schedule_skill",
+                    "Attach a recurring time/day prompt schedule to an already-saved custom skill. Posts a notification with a Run Now button.",
+                    props = mapOf(
+                        "name" to prop("string", "Name of an existing saved skill"),
+                        "hour" to prop("integer", "Hour 0..23"),
+                        "minute" to prop("integer", "Minute 0..59"),
+                        "days" to prop("string", "daily, weekdays, weekends, or comma list like mon,wed,fri")
+                    ),
+                    required = listOf("name", "hour", "minute")
+                )
+            )
+
+            add(
+                decl(
+                    "list_skill_schedules",
+                    "List all recurring custom skill schedules with IDs, times, and days."
+                )
+            )
+
+            add(
+                decl(
+                    "cancel_skill_schedule",
+                    "Cancel a recurring custom skill schedule by its numeric ID.",
+                    props = mapOf("id" to prop("integer", "Numeric schedule ID from list_skill_schedules")),
+                    required = listOf("id")
+                )
+            )
+
+            add(
+                decl(
+                    "get_calendar_events",
+                    "Read upcoming events from the user's Android calendar (read-only).",
+                    props = mapOf("days_ahead" to prop("integer", "Number of days ahead to inspect (1..7, default 1)"))
+                )
+            )
+
+            add(
+                decl(
+                    "search_files",
+                    "Search files inside the user-selected Documents folder (SAF, privacy-safe). Returns matching filenames, sizes, and short text snippets for small text/markdown files.",
+                    props = mapOf("query" to prop("string", "Filename keyword to search (empty lists files)"))
                 )
             )
 

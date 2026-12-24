@@ -27,19 +27,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import java.util.Locale
 
 /**
- * Modern card-based Skills view with segmented Skills | Activity tab bar and bottom nav.
+ * Modern card-based Skills view with segmented Skills | Activity tab bar,
+ * recurring Scheduled Skills section, and bottom nav.
  */
 @Composable
 fun SkillsView(
     skills: List<JarvisSkillStore.SkillEntry>,
+    schedules: List<JarvisSkillScheduleStore.SkillSchedule>,
     onDeleteSkill: (String) -> Unit,
+    onCancelSchedule: (Int) -> Unit,
     onClearAll: () -> Unit,
     onOpenActivityTab: () -> Unit,
     onBack: () -> Unit,
@@ -78,7 +83,7 @@ fun SkillsView(
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
             Text(
-                text = "Teach Friday custom macros by voice — e.g. \"When I say college mode, mute volume and set a 60 min timer.\"",
+                text = "Teach Friday custom macros by voice — e.g. \"When I say college mode, mute volume and set a 60 min timer.\" You can also ask her to schedule any saved skill.",
                 style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
                 color = palette.secondary
             )
@@ -182,6 +187,49 @@ fun SkillsView(
                     }
                 }
             }
+
+            if (schedules.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                JarvisSectionHeader("Scheduled Prompts (${schedules.size})")
+                JarvisCard {
+                    schedules.forEachIndexed { idx, sched ->
+                        val timeStr = String.format(Locale.US, "%02d:%02d", sched.hour, sched.minute)
+                        val daysStr = JarvisSkillScheduleStore.formatDaysMask(sched.daysMask)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = sched.skillName.replaceFirstChar { it.uppercase() },
+                                    style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                                    color = palette.primary
+                                )
+                                Text(
+                                    text = "$timeStr · $daysStr",
+                                    style = JarvisTypography.statusMono,
+                                    color = palette.cyan
+                                )
+                            }
+                            Text(
+                                text = "Cancel",
+                                style = JarvisTypography.labelMedium,
+                                color = palette.error,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onCancelSchedule(sched.id) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                        if (idx < schedules.lastIndex) {
+                            HairlineDivider(Modifier.padding(start = 16.dp))
+                        }
+                    }
+                }
+            }
         }
 
         // Bottom summary + Clear bar
@@ -195,7 +243,7 @@ fun SkillsView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${skills.size} saved · local only",
+                text = "${skills.size} saved · ${schedules.size} scheduled",
                 style = JarvisTypography.bodySmall,
                 color = palette.secondary
             )
