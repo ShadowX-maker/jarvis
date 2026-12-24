@@ -31,4 +31,12 @@ object JarvisConstants {
         "Hindi",
         "English"
     )
+
+    const val DEFAULT_PERSONA = "default"
+    val SUPPORTED_PERSONAS: List<String> = listOf(
+        "default",
+        "concise",
+        "study buddy",
+        "friendly"
+    )
 }

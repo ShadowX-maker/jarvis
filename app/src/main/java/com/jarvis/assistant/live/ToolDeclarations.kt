@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 31 screen, vision, and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 32 screen, vision, and direct phone-control tools.
  */
 object ToolDeclarations {
 
@@ -349,6 +349,15 @@ object ToolDeclarations {
                         "focus_minutes" to prop("integer", "Optional focus timer minutes for study_mode (default 25)")
                     ),
                     required = listOf("routine")
+                )
+            )
+
+            add(
+                decl(
+                    "play_youtube",
+                    "Open YouTube search results directly for a song, video, creator, or tutorial without manual screen tapping.",
+                    props = mapOf("query" to prop("string", "Search query for YouTube")),
+                    required = listOf("query")
                 )
             )
 

@@ -44,18 +44,22 @@ fun SettingsScreen(
     selectedVoice: String,
     userName: String,
     selectedLanguage: String,
+    selectedPersona: String,
     memorySummary: String,
     historySummary: String,
     wakeWordEnabled: Boolean,
+    soundFxEnabled: Boolean,
     isDarkTheme: Boolean,
     onBack: () -> Unit,
     onOpenApiKey: () -> Unit,
     onOpenVoicePicker: () -> Unit,
     onOpenUserName: () -> Unit,
     onCycleLanguage: () -> Unit,
+    onCyclePersona: () -> Unit,
     onOpenMemory: () -> Unit,
     onOpenHistory: () -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
+    onToggleSoundFx: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
     onOpenPhoneControlExplainer: () -> Unit
 ) {
@@ -127,7 +131,15 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 5 - memory
+        // Row 5 - persona
+        SettingsActionRow(
+            label = "persona",
+            value = selectedPersona.lowercase(),
+            onClick = onCyclePersona
+        )
+        HairlineDivider()
+
+        // Row 6 - memory
         SettingsActionRow(
             label = "memory",
             value = memorySummary,
@@ -135,7 +147,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 6 - history
+        // Row 7 - history
         SettingsActionRow(
             label = "history",
             value = historySummary,
@@ -143,7 +155,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 6 - wake word
+        // Row 8 - wake word
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -163,6 +175,30 @@ fun SettingsScreen(
             MonochromeSwitch(
                 checked = wakeWordEnabled,
                 onCheckedChange = onToggleWakeWord
+            )
+        }
+        HairlineDivider()
+
+        // Row 9 - sound fx
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onToggleSoundFx(!soundFxEnabled) }
+                .padding(vertical = 22.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "sound fx",
+                style = JarvisTypography.bodyLight,
+                color = palette.primary
+            )
+            MonochromeSwitch(
+                checked = soundFxEnabled,
+                onCheckedChange = onToggleSoundFx
             )
         }
         HairlineDivider()

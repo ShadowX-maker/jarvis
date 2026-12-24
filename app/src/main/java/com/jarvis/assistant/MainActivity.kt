@@ -95,12 +95,14 @@ class MainActivity : ComponentActivity() {
             val selectedVoice by controller.prefs.voiceFlow.collectAsState()
             val userName by controller.prefs.userNameFlow.collectAsState()
             val selectedLanguage by controller.prefs.languageFlow.collectAsState()
+            val selectedPersona by controller.prefs.personaFlow.collectAsState()
             val rememberedFacts by controller.memoryStore.factsFlow.collectAsState()
             val savedNotes by controller.memoryStore.notesFlow.collectAsState()
             val liveCaption by controller.liveCaption.collectAsState()
             val activeToolLabel by controller.activeToolLabel.collectAsState()
             val transcriptEntries by controller.transcriptEntries.collectAsState()
             val wakeWordEnabled by controller.prefs.wakeWordEnabledFlow.collectAsState()
+            val soundFxEnabled by controller.prefs.soundFxEnabledFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
             var route by remember { mutableStateOf(Route.HOME) }
@@ -146,9 +148,11 @@ class MainActivity : ComponentActivity() {
                                 selectedVoice = selectedVoice,
                                 userName = userName,
                                 selectedLanguage = selectedLanguage,
+                                selectedPersona = selectedPersona,
                                 memorySummary = "${rememberedFacts.size} facts · ${savedNotes.size} notes",
                                 historySummary = "${transcriptEntries.size} turns",
                                 wakeWordEnabled = wakeWordEnabled,
+                                soundFxEnabled = soundFxEnabled,
                                 isDarkTheme = isDark,
                                 onBack = { route = Route.HOME },
                                 onOpenApiKey = { route = Route.API_KEY },
@@ -160,6 +164,12 @@ class MainActivity : ComponentActivity() {
                                     val next = langs[(idx + 1) % langs.size]
                                     controller.prefs.setLanguage(next)
                                 },
+                                onCyclePersona = {
+                                    val personas = JarvisConstants.SUPPORTED_PERSONAS
+                                    val idx = personas.indexOfFirst { it.equals(selectedPersona, ignoreCase = true) }
+                                    val next = personas[(idx + 1) % personas.size]
+                                    controller.prefs.setPersona(next)
+                                },
                                 onOpenMemory = { route = Route.MEMORY },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.SETTINGS
@@ -168,6 +178,9 @@ class MainActivity : ComponentActivity() {
                                 onToggleWakeWord = { enabled ->
                                     controller.prefs.setWakeWordEnabled(enabled)
                                     controller.syncWakeWordServiceState()
+                                },
+                                onToggleSoundFx = { enabled ->
+                                    controller.setSoundFxEnabled(enabled)
                                 },
                                 onToggleTheme = { dark ->
                                     controller.prefs.setDarkTheme(dark)

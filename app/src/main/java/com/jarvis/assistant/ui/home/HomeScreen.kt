@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +54,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
+    val haptics = LocalHapticFeedback.current
 
     var debugVisible by remember { mutableStateOf(false) }
     var debugState by remember { mutableStateOf<OrbState?>(null) }
@@ -113,7 +116,10 @@ fun HomeScreen(
                 state = effectiveState,
                 audioLevel = effectiveAudio,
                 pulseEnabled = pulseEnabled,
-                onClick = onOrbTap
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onOrbTap()
+                }
             )
 
             Spacer(modifier = Modifier.height(28.dp))

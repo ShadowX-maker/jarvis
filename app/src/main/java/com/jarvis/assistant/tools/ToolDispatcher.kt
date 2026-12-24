@@ -3,6 +3,7 @@ package com.jarvis.assistant.tools
 import android.content.Context
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
@@ -20,7 +21,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 31 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 32 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
@@ -66,7 +67,7 @@ class ToolDispatcher(
     fun isPhoneTaskTool(name: String): Boolean {
         return name in setOf(
             "inspect_screen", "see_screen", "tap", "type_text", "scroll", "press_key", "wait",
-            "open_app", "open_url", "call_contact", "send_whatsapp_message", "send_sms"
+            "open_app", "open_url", "play_youtube", "call_contact", "send_whatsapp_message", "send_sms"
         )
     }
 
@@ -174,6 +175,7 @@ class ToolDispatcher(
                 recipient = args.str("recipient"),
                 message = args.str("message")
             )
+            "play_youtube" -> directTools.playYoutube(args.str("query"))
             "remember_fact" -> handleRememberFact(args.str("fact"))
             "forget_fact" -> handleForgetFact(args.str("query"))
             "save_note" -> handleSaveNote(args.str("text"))
@@ -200,6 +202,7 @@ class ToolDispatcher(
             "task_done" -> {
                 val summary = args.str("summary")
                 resetTaskState()
+                ChimePlayer.playDoneChime()
                 JsonObject().apply {
                     addProperty("ok", true)
                     addProperty("summary", summary)

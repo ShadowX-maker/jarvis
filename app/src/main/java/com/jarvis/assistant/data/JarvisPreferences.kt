@@ -52,6 +52,12 @@ class JarvisPreferences(context: Context) {
     private val _languageFlow = MutableStateFlow(getLanguage())
     val languageFlow: StateFlow<String> = _languageFlow.asStateFlow()
 
+    private val _personaFlow = MutableStateFlow(getPersona())
+    val personaFlow: StateFlow<String> = _personaFlow.asStateFlow()
+
+    private val _soundFxEnabledFlow = MutableStateFlow(isSoundFxEnabled())
+    val soundFxEnabledFlow: StateFlow<Boolean> = _soundFxEnabledFlow.asStateFlow()
+
     fun getApiKey(): String? = securePrefs.getString(KEY_API_KEY, null)?.trim()?.ifBlank { null }
 
     fun setApiKey(rawKey: String) {
@@ -123,6 +129,30 @@ class JarvisPreferences(context: Context) {
         _languageFlow.value = matched
     }
 
+    fun getPersona(): String {
+        val saved = prefs.getString(KEY_PERSONA, JarvisConstants.DEFAULT_PERSONA)?.trim().orEmpty()
+        return if (saved in JarvisConstants.SUPPORTED_PERSONAS) {
+            saved
+        } else {
+            JarvisConstants.DEFAULT_PERSONA
+        }
+    }
+
+    fun setPersona(persona: String) {
+        val matched = JarvisConstants.SUPPORTED_PERSONAS.firstOrNull {
+            it.equals(persona.trim(), ignoreCase = true)
+        } ?: JarvisConstants.DEFAULT_PERSONA
+        prefs.edit().putString(KEY_PERSONA, matched).apply()
+        _personaFlow.value = matched
+    }
+
+    fun isSoundFxEnabled(): Boolean = prefs.getBoolean(KEY_SOUND_FX, true)
+
+    fun setSoundFxEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SOUND_FX, enabled).apply()
+        _soundFxEnabledFlow.value = enabled
+    }
+
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
 
     fun markBatteryPromptShown() {
@@ -152,6 +182,8 @@ class JarvisPreferences(context: Context) {
         private const val KEY_DARK_THEME = "dark_theme"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_LANGUAGE = "language"
+        private const val KEY_PERSONA = "persona"
+        private const val KEY_SOUND_FX = "sound_fx_enabled"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
     }
 }

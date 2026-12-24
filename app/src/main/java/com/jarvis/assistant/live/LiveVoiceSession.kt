@@ -149,7 +149,8 @@ class LiveVoiceSession(
             userName = prefs.getUserName(),
             language = prefs.getLanguage(),
             rememberedFacts = memoryStore.getFacts(),
-            noteCount = memoryStore.getNotes().size
+            noteCount = memoryStore.getNotes().size,
+            persona = prefs.getPersona()
         )
 
         newClient.connect(

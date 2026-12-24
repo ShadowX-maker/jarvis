@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
@@ -34,6 +35,10 @@ class JarvisController private constructor(context: Context) {
     val memoryStore = JarvisMemoryStore(appContext)
     val reminderStore = JarvisReminderStore(appContext)
     private val transcriptBuffer = TranscriptBuffer()
+
+    init {
+        ChimePlayer.enabled = prefs.isSoundFxEnabled()
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val micExecutor = Executors.newSingleThreadExecutor()
@@ -130,8 +135,14 @@ class JarvisController private constructor(context: Context) {
         }
     }
 
+    fun setSoundFxEnabled(enabled: Boolean) {
+        prefs.setSoundFxEnabled(enabled)
+        ChimePlayer.enabled = enabled
+    }
+
     fun cancelActiveTask() {
         toolDispatcher.cancel()
+        ChimePlayer.playCancelChime()
         _phoneTaskRunning.value = false
         JarvisForegroundService.updateNotificationState(appContext, taskRunning = false)
     }
@@ -150,6 +161,7 @@ class JarvisController private constructor(context: Context) {
     private fun onWakePhraseDetected() {
         micExecutor.execute {
             wakeWordEngine.stopSync()
+            ChimePlayer.playWakeChime()
             if (prefs.getApiKey().isNullOrBlank()) {
                 showTransientError("add your api key in settings")
                 if (prefs.isWakeWordEnabled() && hasRecordAudioPermission()) {
@@ -226,6 +238,7 @@ class JarvisController private constructor(context: Context) {
     }
 
     private fun showTransientError(message: String) {
+        ChimePlayer.playErrorChime()
         scope.launch {
             errorClearJob?.cancel()
             _transientError.value = message.lowercase()

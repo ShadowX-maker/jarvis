@@ -22,6 +22,7 @@ import android.provider.ContactsContract
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
@@ -201,9 +202,12 @@ class DirectTools(private val context: Context) {
             return fail("permission_denied", "Contacts or call permission was denied.")
         }
 
-        val resolvedNumber = resolveContactPhone(query) ?: query.takeIf {
-            it.any(Char::isDigit)
-        } ?: return fail("contact_not_found", "No contact found matching '$query'.")
+        val resolvedNumber = when (val lookup = resolveContactLookup(query)) {
+            is ContactLookupResult.Found -> lookup.match.number
+            is ContactLookupResult.Ambiguous -> return ambiguousContactError(query, lookup.matches)
+            ContactLookupResult.NotFound -> query.takeIf { looksLikePhoneNumber(it) }
+                ?: return fail("contact_not_found", "No contact found matching '$query'.")
+        }
 
         val key = resolvedNumber.filter { it.isDigit() || it == '+' }
         if (key !in calledContacts && !userConfirmed) {
@@ -361,8 +365,12 @@ class DirectTools(private val context: Context) {
             return fail("sensitive_content", "Refusing to draft payment card numbers in messages.")
         }
 
-        val resolved = resolvePhoneForMessage(target)
-            ?: return fail("contact_not_found", "Could not find a phone number for '$target'.")
+        val resolved = when (val lookup = resolveMessageContact(target)) {
+            is ContactLookupResult.Found -> lookup.match.number
+            is ContactLookupResult.Ambiguous -> return ambiguousContactError(target, lookup.matches)
+            ContactLookupResult.NotFound ->
+                return fail("contact_not_found", "Could not find a phone number for '$target'.")
+        }
 
         val waDigits = normalizeWhatsappDigits(resolved)
         val encodedText = Uri.encode(body)
@@ -403,8 +411,12 @@ class DirectTools(private val context: Context) {
             return fail("sensitive_content", "Refusing to draft payment card numbers in SMS.")
         }
 
-        val resolved = resolvePhoneForMessage(target)
-            ?: return fail("contact_not_found", "Could not find a phone number for '$target'.")
+        val resolved = when (val lookup = resolveMessageContact(target)) {
+            is ContactLookupResult.Found -> lookup.match.number
+            is ContactLookupResult.Ambiguous -> return ambiguousContactError(target, lookup.matches)
+            ContactLookupResult.NotFound ->
+                return fail("contact_not_found", "Could not find a phone number for '$target'.")
+        }
 
         val cleanPhone = resolved.filter { it.isDigit() || it == '+' }
         val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(cleanPhone)}")).apply {
@@ -422,10 +434,47 @@ class DirectTools(private val context: Context) {
         }
     }
 
-    private fun resolvePhoneForMessage(query: String): String? {
-        val looksLikePhone = query.all { it.isDigit() || it in " +-()" } && query.count(Char::isDigit) >= 7
-        if (looksLikePhone) return query
+    fun playYoutube(query: String): JsonObject {
+        val clean = query.trim()
+        if (clean.isEmpty()) return fail("invalid_arg", "YouTube search query is required.")
 
+        val url = "https://www.youtube.com/results?search_query=${Uri.encode(clean)}"
+        val ytIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setPackage("com.google.android.youtube")
+        }
+        return runCatching {
+            context.startActivity(ytIntent)
+            ok("Opened YouTube search for '$clean'", mapOf("query" to clean))
+        }.getOrElse {
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching {
+                context.startActivity(browserIntent)
+                ok("Opened YouTube search for '$clean' in browser", mapOf("query" to clean))
+            }.getOrElse { err ->
+                fail("youtube_failed", err.message ?: "Could not open YouTube.")
+            }
+        }
+    }
+
+    private data class ContactMatch(val displayName: String, val number: String)
+
+    private sealed class ContactLookupResult {
+        data class Found(val match: ContactMatch) : ContactLookupResult()
+        data class Ambiguous(val matches: List<ContactMatch>) : ContactLookupResult()
+        data object NotFound : ContactLookupResult()
+    }
+
+    private fun looksLikePhoneNumber(input: String): Boolean {
+        return input.all { it.isDigit() || it in " +-()" } && input.count(Char::isDigit) >= 7
+    }
+
+    private fun resolveMessageContact(query: String): ContactLookupResult {
+        if (looksLikePhoneNumber(query)) {
+            return ContactLookupResult.Found(ContactMatch(query, query))
+        }
         val hasReadContacts = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.READ_CONTACTS
@@ -437,9 +486,9 @@ class DirectTools(private val context: Context) {
                     arrayOf(Manifest.permission.READ_CONTACTS)
                 )
             }
-            if (!granted) return null
+            if (!granted) return ContactLookupResult.NotFound
         }
-        return resolveContactPhone(query)
+        return resolveContactLookup(query)
     }
 
     private fun normalizeWhatsappDigits(phone: String): String {
@@ -452,7 +501,7 @@ class DirectTools(private val context: Context) {
         }
     }
 
-    private fun resolveContactPhone(query: String): String? {
+    private fun resolveContactLookup(query: String): ContactLookupResult {
         val cursor = context.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(
@@ -462,15 +511,44 @@ class DirectTools(private val context: Context) {
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
             arrayOf("%$query%"),
             null
-        ) ?: return null
+        ) ?: return ContactLookupResult.NotFound
 
+        val matches = LinkedHashMap<String, ContactMatch>()
         cursor.use { c ->
             while (c.moveToNext()) {
-                val number = c.getString(1)?.trim()
-                if (!number.isNullOrBlank()) return number
+                val name = c.getString(0)?.trim().orEmpty()
+                val number = c.getString(1)?.trim().orEmpty()
+                if (name.isEmpty() || number.isEmpty()) continue
+                val keyDigits = number.filter(Char::isDigit).takeLast(10).ifEmpty { number }
+                if (keyDigits !in matches) {
+                    matches[keyDigits] = ContactMatch(displayName = name, number = number)
+                }
             }
         }
-        return null
+
+        if (matches.isEmpty()) return ContactLookupResult.NotFound
+        val all = matches.values.toList()
+        val exact = all.filter { it.displayName.equals(query, ignoreCase = true) }
+        return when {
+            exact.size == 1 -> ContactLookupResult.Found(exact.first())
+            exact.size > 1 -> ContactLookupResult.Ambiguous(exact.take(5))
+            all.size == 1 -> ContactLookupResult.Found(all.first())
+            else -> ContactLookupResult.Ambiguous(all.take(5))
+        }
+    }
+
+    private fun ambiguousContactError(query: String, matches: List<ContactMatch>): JsonObject {
+        val arr = JsonArray()
+        for (m in matches) {
+            val tail = m.number.filter(Char::isDigit).takeLast(4)
+            arr.add(if (tail.isNotEmpty()) "${m.displayName} (ending $tail)" else m.displayName)
+        }
+        return JsonObject().apply {
+            addProperty("ok", false)
+            addProperty("error", "ambiguous_contact")
+            add("candidates", arr)
+            addProperty("hint", "Multiple contacts matched '$query'. Ask the user which one they mean.")
+        }
     }
 
     private fun ok(message: String, extras: Map<String, String> = emptyMap()): JsonObject {
