@@ -115,6 +115,10 @@ class ToolDispatcher(
 
     fun getAuditSnapshot(): List<AuditEntry> = synchronized(auditLog) { auditLog.toList() }
 
+    fun clearAuditLog() {
+        synchronized(auditLog) { auditLog.clear() }
+    }
+
     private fun executeTool(name: String, args: JsonObject): JsonObject {
         return when (name) {
             "inspect_screen" -> screenInspector.inspect()

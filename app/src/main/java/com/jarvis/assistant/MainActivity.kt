@@ -48,6 +48,7 @@ import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.service.JarvisController
 import com.jarvis.assistant.ui.home.HomeScreen
 import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
+import com.jarvis.assistant.ui.settings.ActivityView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
 import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.SettingsScreen
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
         VOICE_PICKER,
         USER_NAME,
         MEMORY,
+        HISTORY,
         ACCESSIBILITY_EXPLAINER
     }
 
@@ -95,13 +97,18 @@ class MainActivity : ComponentActivity() {
             val selectedLanguage by controller.prefs.languageFlow.collectAsState()
             val rememberedFacts by controller.memoryStore.factsFlow.collectAsState()
             val savedNotes by controller.memoryStore.notesFlow.collectAsState()
+            val liveCaption by controller.liveCaption.collectAsState()
+            val activeToolLabel by controller.activeToolLabel.collectAsState()
+            val transcriptEntries by controller.transcriptEntries.collectAsState()
             val wakeWordEnabled by controller.prefs.wakeWordEnabledFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
             var route by remember { mutableStateOf(Route.HOME) }
+            var historyReturnRoute by remember { mutableStateOf(Route.HOME) }
 
             BackHandler(enabled = route != Route.HOME) {
                 route = when (route) {
+                    Route.HISTORY -> historyReturnRoute
                     Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.MEMORY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                     Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
@@ -124,7 +131,13 @@ class MainActivity : ComponentActivity() {
                                 audioLevel = audioLevel,
                                 hasApiKey = hasApiKey,
                                 transientError = transientError,
+                                liveCaption = liveCaption,
+                                activeToolLabel = activeToolLabel,
                                 onOrbTap = { controller.toggleManualSession() },
+                                onOpenHistory = {
+                                    historyReturnRoute = Route.HOME
+                                    route = Route.HISTORY
+                                },
                                 onOpenSettings = { route = Route.SETTINGS }
                             )
 
@@ -134,6 +147,7 @@ class MainActivity : ComponentActivity() {
                                 userName = userName,
                                 selectedLanguage = selectedLanguage,
                                 memorySummary = "${rememberedFacts.size} facts · ${savedNotes.size} notes",
+                                historySummary = "${transcriptEntries.size} turns",
                                 wakeWordEnabled = wakeWordEnabled,
                                 isDarkTheme = isDark,
                                 onBack = { route = Route.HOME },
@@ -147,6 +161,10 @@ class MainActivity : ComponentActivity() {
                                     controller.prefs.setLanguage(next)
                                 },
                                 onOpenMemory = { route = Route.MEMORY },
+                                onOpenHistory = {
+                                    historyReturnRoute = Route.SETTINGS
+                                    route = Route.HISTORY
+                                },
                                 onToggleWakeWord = { enabled ->
                                     controller.prefs.setWakeWordEnabled(enabled)
                                     controller.syncWakeWordServiceState()
@@ -195,6 +213,22 @@ class MainActivity : ComponentActivity() {
                                 onClearAll = { controller.memoryStore.clearAll() },
                                 onBack = { route = Route.SETTINGS }
                             )
+
+                            Route.HISTORY -> {
+                                var refreshKey by remember { mutableStateOf(0) }
+                                val auditSnapshot = remember(transcriptEntries, refreshKey) {
+                                    controller.getAuditSnapshot()
+                                }
+                                ActivityView(
+                                    transcript = transcriptEntries,
+                                    auditLog = auditSnapshot,
+                                    onClear = {
+                                        controller.clearHistory()
+                                        refreshKey++
+                                    },
+                                    onBack = { route = historyReturnRoute }
+                                )
+                            }
 
                             Route.ACCESSIBILITY_EXPLAINER -> AccessibilityExplainerView(
                                 onBack = { route = Route.SETTINGS }

@@ -45,6 +45,7 @@ fun SettingsScreen(
     userName: String,
     selectedLanguage: String,
     memorySummary: String,
+    historySummary: String,
     wakeWordEnabled: Boolean,
     isDarkTheme: Boolean,
     onBack: () -> Unit,
@@ -53,6 +54,7 @@ fun SettingsScreen(
     onOpenUserName: () -> Unit,
     onCycleLanguage: () -> Unit,
     onOpenMemory: () -> Unit,
+    onOpenHistory: () -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
     onOpenPhoneControlExplainer: () -> Unit
@@ -130,6 +132,14 @@ fun SettingsScreen(
             label = "memory",
             value = memorySummary,
             onClick = onOpenMemory
+        )
+        HairlineDivider()
+
+        // Row 6 - history
+        SettingsActionRow(
+            label = "history",
+            value = historySummary,
+            onClick = onOpenHistory
         )
         HairlineDivider()
 

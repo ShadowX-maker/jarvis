@@ -9,6 +9,7 @@ import com.jarvis.assistant.audio.MicRecorder
 import com.jarvis.assistant.audio.PcmPlayer
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
+import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,9 @@ class LiveVoiceSession(
     private val onStateChanged: (OrbState) -> Unit,
     private val onAudioLevel: (Float) -> Unit,
     private val onPhoneTaskRunning: (Boolean) -> Unit,
+    private val onTranscriptChunk: (TranscriptBuffer.Speaker, String) -> Unit = { _, _ -> },
+    private val onTurnFinished: () -> Unit = {},
+    private val onActiveToolChanged: (String?) -> Unit = {},
     private val onError: (String) -> Unit,
     private val onSessionFinished: () -> Unit
 ) {
@@ -172,6 +176,7 @@ class LiveVoiceSession(
 
                 override fun onInterrupted() {
                     markActivity()
+                    onTurnFinished()
                     pcmPlayer.interrupt()
                     if (pendingVoiceReconnect.getAndSet(false)) {
                         reconnectQuietly()
@@ -184,6 +189,7 @@ class LiveVoiceSession(
 
                 override fun onTurnComplete() {
                     markActivity()
+                    onTurnFinished()
                     if (pendingVoiceReconnect.getAndSet(false)) {
                         scope.launch {
                             pcmPlayer.awaitDrain(6_000L)
@@ -194,6 +200,12 @@ class LiveVoiceSession(
 
                 override fun onInputTranscription(text: String) {
                     markActivity()
+                    onTranscriptChunk(TranscriptBuffer.Speaker.USER, text)
+                }
+
+                override fun onOutputTranscription(text: String) {
+                    markActivity()
+                    onTranscriptChunk(TranscriptBuffer.Speaker.JARVIS, text)
                 }
 
                 override fun onToolCalls(calls: List<GeminiLiveClient.FunctionCallItem>) {
@@ -278,11 +290,13 @@ class LiveVoiceSession(
             try {
                 for (call in calls) {
                     if (!active.get()) break
+                    onActiveToolChanged(TranscriptBuffer.formatToolLabel(call.name))
                     val result = toolDispatcher.dispatch(call.name, call.args)
                     responses.add(call to result)
                     markActivity()
                 }
             } finally {
+                onActiveToolChanged(null)
                 toolRunning.set(false)
                 if (hasPhoneTask) {
                     onPhoneTaskRunning(false)
@@ -325,6 +339,8 @@ class LiveVoiceSession(
     private fun stopInternal(notify: Boolean) {
         if (!active.getAndSet(false)) return
         toolDispatcher.setImageSender(null)
+        onActiveToolChanged(null)
+        onTurnFinished()
         silenceWatchJob?.cancel()
         silenceWatchJob = null
         runCatching { client?.close(1000, "session_end") }

@@ -1,0 +1,129 @@
+package com.jarvis.assistant.data
+
+import java.util.ArrayDeque
+
+/**
+ * Thread-safe, strictly in-memory conversation transcript buffer.
+ * Merges streaming partial chunks into the active turn so the UI stays clean and readable.
+ * Never persisted to disk.
+ */
+class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
+
+    enum class Speaker {
+        USER,
+        JARVIS
+    }
+
+    data class TranscriptEntry(
+        val id: Long,
+        val speaker: Speaker,
+        val text: String,
+        val timestampMs: Long
+    )
+
+    private val entries = ArrayDeque<TranscriptEntry>(maxEntries)
+    private var nextId = 1L
+    private var turnOpen = false
+
+    @Synchronized
+    fun appendChunk(speaker: Speaker, rawChunk: String): List<TranscriptEntry> {
+        val chunk = rawChunk.replace('\n', ' ')
+        if (chunk.isBlank()) return snapshot()
+
+        val last = entries.peekFirst()
+        if (turnOpen && last != null && last.speaker == speaker) {
+            val merged = mergeText(last.text, chunk).take(MAX_ENTRY_CHARS)
+            entries.removeFirst()
+            entries.addFirst(last.copy(text = merged, timestampMs = System.currentTimeMillis()))
+        } else {
+            val clean = chunk.trim().take(MAX_ENTRY_CHARS)
+            if (clean.isEmpty()) return snapshot()
+            while (entries.size >= maxEntries) {
+                entries.removeLast()
+            }
+            entries.addFirst(
+                TranscriptEntry(
+                    id = nextId++,
+                    speaker = speaker,
+                    text = clean,
+                    timestampMs = System.currentTimeMillis()
+                )
+            )
+            turnOpen = true
+        }
+        return snapshot()
+    }
+
+    @Synchronized
+    fun closeTurn() {
+        turnOpen = false
+    }
+
+    @Synchronized
+    fun clear(): List<TranscriptEntry> {
+        entries.clear()
+        turnOpen = false
+        return emptyList()
+    }
+
+    @Synchronized
+    fun snapshot(): List<TranscriptEntry> = entries.toList()
+
+    private fun mergeText(existing: String, incoming: String): String {
+        val trimmedIncoming = incoming.trim()
+        if (trimmedIncoming.isEmpty()) return existing
+        // Some Gemini Live frames emit cumulative text; others emit incremental deltas.
+        if (trimmedIncoming.startsWith(existing)) return trimmedIncoming
+        if (existing.endsWith(trimmedIncoming)) return existing
+        val needsSpace = existing.isNotEmpty() &&
+            !existing.endsWith(" ") &&
+            !trimmedIncoming.startsWith(".") &&
+            !trimmedIncoming.startsWith(",") &&
+            !trimmedIncoming.startsWith("?") &&
+            !trimmedIncoming.startsWith("!") &&
+            !trimmedIncoming.startsWith("'")
+        return if (needsSpace) "$existing $trimmedIncoming" else "$existing$trimmedIncoming"
+    }
+
+    companion object {
+        private const val MAX_DEFAULT_ENTRIES = 60
+        private const val MAX_ENTRY_CHARS = 500
+
+        fun formatToolLabel(toolName: String): String {
+            return when (toolName) {
+                "inspect_screen" -> "reading screen"
+                "see_screen" -> "seeing screen"
+                "tap" -> "tapping"
+                "type_text" -> "typing"
+                "scroll" -> "scrolling"
+                "press_key" -> "pressing key"
+                "wait" -> "waiting"
+                "open_app" -> "opening app"
+                "open_url" -> "opening link"
+                "media_control" -> "media control"
+                "set_volume" -> "adjusting volume"
+                "set_flashlight" -> "toggling flashlight"
+                "set_alarm" -> "setting alarm"
+                "set_timer" -> "starting timer"
+                "call_contact" -> "calling contact"
+                "set_voice" -> "switching voice"
+                "get_device_status" -> "checking phone status"
+                "open_settings_panel" -> "opening settings"
+                "send_whatsapp_message" -> "opening whatsapp"
+                "send_sms" -> "opening sms"
+                "remember_fact" -> "saving memory"
+                "forget_fact" -> "updating memory"
+                "save_note" -> "saving note"
+                "list_notes" -> "reading notes"
+                "delete_note" -> "deleting note"
+                "get_notifications" -> "reading notifications"
+                "set_reminder" -> "setting reminder"
+                "list_reminders" -> "checking reminders"
+                "cancel_reminder" -> "cancelling reminder"
+                "run_routine" -> "running routine"
+                "task_done" -> "finishing"
+                else -> toolName.replace('_', ' ')
+            }
+        }
+    }
+}

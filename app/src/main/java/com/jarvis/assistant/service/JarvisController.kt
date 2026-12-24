@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
+import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.live.LiveVoiceSession
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -32,6 +33,7 @@ class JarvisController private constructor(context: Context) {
     val prefs = JarvisPreferences(appContext)
     val memoryStore = JarvisMemoryStore(appContext)
     val reminderStore = JarvisReminderStore(appContext)
+    private val transcriptBuffer = TranscriptBuffer()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val micExecutor = Executors.newSingleThreadExecutor()
@@ -58,6 +60,15 @@ class JarvisController private constructor(context: Context) {
 
     private val _phoneTaskRunning = MutableStateFlow(false)
     val phoneTaskRunning: StateFlow<Boolean> = _phoneTaskRunning.asStateFlow()
+
+    private val _liveCaption = MutableStateFlow("")
+    val liveCaption: StateFlow<String> = _liveCaption.asStateFlow()
+
+    private val _activeToolLabel = MutableStateFlow<String?>(null)
+    val activeToolLabel: StateFlow<String?> = _activeToolLabel.asStateFlow()
+
+    private val _transcriptEntries = MutableStateFlow<List<TranscriptBuffer.TranscriptEntry>>(emptyList())
+    val transcriptEntries: StateFlow<List<TranscriptBuffer.TranscriptEntry>> = _transcriptEntries.asStateFlow()
 
     @Volatile
     private var activeSession: LiveVoiceSession? = null
@@ -168,11 +179,31 @@ class JarvisController private constructor(context: Context) {
                     JarvisForegroundService.updateNotificationState(appContext, taskRunning = running)
                 }
             },
+            onTranscriptChunk = { speaker, chunk ->
+                val updated = transcriptBuffer.appendChunk(speaker, chunk)
+                _transcriptEntries.value = updated
+                _liveCaption.value = updated.firstOrNull()?.text.orEmpty()
+            },
+            onTurnFinished = {
+                transcriptBuffer.closeTurn()
+            },
+            onActiveToolChanged = { label ->
+                _activeToolLabel.value = label
+            },
             onError = { err -> showTransientError(err) },
             onSessionFinished = { handleSessionFinished() }
         )
         activeSession = session
         session.start()
+    }
+
+    fun getAuditSnapshot(): List<ToolDispatcher.AuditEntry> = toolDispatcher.getAuditSnapshot()
+
+    fun clearHistory() {
+        transcriptBuffer.clear()
+        _transcriptEntries.value = emptyList()
+        _liveCaption.value = ""
+        toolDispatcher.clearAuditLog()
     }
 
     private fun handleSessionFinished() {
@@ -181,6 +212,9 @@ class JarvisController private constructor(context: Context) {
             _orbState.value = OrbState.STANDBY
             _audioLevel.value = 0f
             _phoneTaskRunning.value = false
+            _activeToolLabel.value = null
+            _liveCaption.value = ""
+            transcriptBuffer.closeTurn()
             if (prefs.isWakeWordEnabled() && hasRecordAudioPermission()) {
                 JarvisForegroundService.updateNotificationState(appContext, taskRunning = false)
                 wakeWordEngine.start(

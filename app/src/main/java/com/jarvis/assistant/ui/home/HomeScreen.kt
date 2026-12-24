@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jarvis.assistant.ui.orb.JarvisOrb
 import com.jarvis.assistant.ui.orb.OrbState
@@ -34,8 +35,8 @@ import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Minimalist monochrome Home screen: centered orb, single status line, top-right "settings",
- * and a hidden debug row toggled by long-pressing the status line.
+ * Minimalist monochrome Home screen: centered orb, single status line, subtle live caption,
+ * top-left "history", top-right "settings", and hidden debug row on status long-press.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -44,7 +45,10 @@ fun HomeScreen(
     audioLevel: Float,
     hasApiKey: Boolean,
     transientError: String?,
+    liveCaption: String,
+    activeToolLabel: String?,
     onOrbTap: () -> Unit,
+    onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
@@ -61,6 +65,7 @@ fun HomeScreen(
         !transientError.isNullOrBlank() -> transientError
         debugState != null -> effectiveState.statusLabel()
         !hasApiKey -> "add your api key in settings"
+        !activeToolLabel.isNullOrBlank() -> "$activeToolLabel..."
         else -> effectiveState.statusLabel()
     }
 
@@ -71,6 +76,20 @@ fun HomeScreen(
             .safeDrawingPadding()
             .padding(horizontal = 24.dp, vertical = 20.dp)
     ) {
+        Text(
+            text = "history",
+            style = JarvisTypography.statusMono,
+            color = palette.secondary,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onOpenHistory
+                )
+                .padding(4.dp)
+        )
+
         Text(
             text = "settings",
             style = JarvisTypography.statusMono,
@@ -122,6 +141,21 @@ fun HomeScreen(
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             )
+
+            if (liveCaption.isNotBlank() && transientError.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = liveCaption,
+                    style = JarvisTypography.bodyLight,
+                    color = palette.secondary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
         }
 
         if (debugVisible) {
