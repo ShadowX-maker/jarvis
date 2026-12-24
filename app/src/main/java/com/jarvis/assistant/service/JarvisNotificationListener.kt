@@ -30,7 +30,7 @@ class JarvisNotificationListener : NotificationListenerService() {
         instance = this
         // Seed buffer with currently active notifications (filtered).
         runCatching {
-            activeNotifications?.forEach { sbn -> recordIfAllowed(sbn) }
+            activeNotifications?.forEach { sbn -> recordIfAllowed(sbn, fromLivePost = false) }
         }
     }
 
@@ -43,10 +43,10 @@ class JarvisNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        recordIfAllowed(sbn)
+        recordIfAllowed(sbn, fromLivePost = true)
     }
 
-    private fun recordIfAllowed(sbn: StatusBarNotification) {
+    private fun recordIfAllowed(sbn: StatusBarNotification, fromLivePost: Boolean) {
         val pkg = sbn.packageName.orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
         if (BlockedApps.isBlockedAppOrPackage(pkg)) return
@@ -80,6 +80,7 @@ class JarvisNotificationListener : NotificationListenerService() {
             postedAtMs = sbn.postTime
         )
 
+        var added = false
         synchronized(buffer) {
             // Avoid exact back-to-back duplicate spam from the same app/title/text.
             val dup = buffer.any {
@@ -92,6 +93,15 @@ class JarvisNotificationListener : NotificationListenerService() {
                 buffer.removeLast()
             }
             buffer.addFirst(entry)
+            added = true
+        }
+        if (fromLivePost && added) {
+            JarvisProactiveEngine.onAllowedNotificationPosted(
+                context = applicationContext,
+                packageName = pkg,
+                appName = appLabel,
+                postedAtMs = sbn.postTime
+            )
         }
     }
 

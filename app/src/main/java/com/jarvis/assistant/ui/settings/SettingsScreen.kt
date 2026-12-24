@@ -46,7 +46,9 @@ fun SettingsScreen(
     selectedLanguage: String,
     selectedPersona: String,
     memorySummary: String,
+    skillsSummary: String,
     historySummary: String,
+    proactiveSummary: String,
     wakeWordEnabled: Boolean,
     soundFxEnabled: Boolean,
     silenceTimeoutSec: Int,
@@ -59,7 +61,9 @@ fun SettingsScreen(
     onCyclePersona: () -> Unit,
     onCycleSilenceTimeout: () -> Unit,
     onOpenMemory: () -> Unit,
+    onOpenSkills: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenProactive: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleSoundFx: (Boolean) -> Unit,
@@ -150,7 +154,15 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 7 - history
+        // Row 7 - skills
+        SettingsActionRow(
+            label = "skills",
+            value = skillsSummary,
+            onClick = onOpenSkills
+        )
+        HairlineDivider()
+
+        // Row 8 - history
         SettingsActionRow(
             label = "history",
             value = historySummary,
@@ -158,7 +170,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 8 - wake word
+        // Row 9 - wake word
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -182,7 +194,7 @@ fun SettingsScreen(
         }
         HairlineDivider()
 
-        // Row 9 - silence timeout
+        // Row 10 - silence timeout
         SettingsActionRow(
             label = "silence timeout",
             value = "${silenceTimeoutSec}s",
@@ -190,7 +202,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 10 - sound fx
+        // Row 11 - sound fx
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -214,7 +226,7 @@ fun SettingsScreen(
         }
         HairlineDivider()
 
-        // Row 11 - theme
+        // Row 12 - theme
         SettingsActionRow(
             label = "theme",
             value = if (isDarkTheme) "black" else "white",
@@ -222,7 +234,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 12 - phone control
+        // Row 13 - phone control
         SettingsActionRow(
             label = "phone control",
             value = if (accessibilityOn) "on" else "off",
@@ -230,7 +242,7 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 13 - notifications access
+        // Row 14 - notifications access
         SettingsActionRow(
             label = "notifications",
             value = if (notificationsOn) "on" else "off",
@@ -243,7 +255,15 @@ fun SettingsScreen(
         )
         HairlineDivider()
 
-        // Row 14 - privacy shield
+        // Row 15 - proactive triggers
+        SettingsActionRow(
+            label = "proactive",
+            value = proactiveSummary,
+            onClick = onOpenProactive
+        )
+        HairlineDivider()
+
+        // Row 16 - privacy shield
         SettingsActionRow(
             label = "privacy",
             value = "shield",

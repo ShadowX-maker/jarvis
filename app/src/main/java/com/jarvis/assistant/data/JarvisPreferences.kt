@@ -61,6 +61,18 @@ class JarvisPreferences(context: Context) {
     private val _silenceTimeoutSecFlow = MutableStateFlow(getSilenceTimeoutSec())
     val silenceTimeoutSecFlow: StateFlow<Int> = _silenceTimeoutSecFlow.asStateFlow()
 
+    private val _proactiveLowBatteryFlow = MutableStateFlow(isProactiveLowBatteryEnabled())
+    val proactiveLowBatteryFlow: StateFlow<Boolean> = _proactiveLowBatteryFlow.asStateFlow()
+
+    private val _proactiveMorningFlow = MutableStateFlow(isProactiveMorningEnabled())
+    val proactiveMorningFlow: StateFlow<Boolean> = _proactiveMorningFlow.asStateFlow()
+
+    private val _proactiveUrgentBurstFlow = MutableStateFlow(isProactiveUrgentBurstEnabled())
+    val proactiveUrgentBurstFlow: StateFlow<Boolean> = _proactiveUrgentBurstFlow.asStateFlow()
+
+    private val _proactiveQuietHoursFlow = MutableStateFlow(isProactiveQuietHoursEnabled())
+    val proactiveQuietHoursFlow: StateFlow<Boolean> = _proactiveQuietHoursFlow.asStateFlow()
+
     fun getApiKey(): String? = securePrefs.getString(KEY_API_KEY, null)?.trim()?.ifBlank { null }
 
     fun setApiKey(rawKey: String) {
@@ -175,6 +187,34 @@ class JarvisPreferences(context: Context) {
         _silenceTimeoutSecFlow.value = target
     }
 
+    fun isProactiveLowBatteryEnabled(): Boolean = prefs.getBoolean(KEY_PROACTIVE_LOW_BATTERY, false)
+
+    fun setProactiveLowBatteryEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PROACTIVE_LOW_BATTERY, enabled).apply()
+        _proactiveLowBatteryFlow.value = enabled
+    }
+
+    fun isProactiveMorningEnabled(): Boolean = prefs.getBoolean(KEY_PROACTIVE_MORNING, false)
+
+    fun setProactiveMorningEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PROACTIVE_MORNING, enabled).apply()
+        _proactiveMorningFlow.value = enabled
+    }
+
+    fun isProactiveUrgentBurstEnabled(): Boolean = prefs.getBoolean(KEY_PROACTIVE_URGENT_BURST, false)
+
+    fun setProactiveUrgentBurstEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PROACTIVE_URGENT_BURST, enabled).apply()
+        _proactiveUrgentBurstFlow.value = enabled
+    }
+
+    fun isProactiveQuietHoursEnabled(): Boolean = prefs.getBoolean(KEY_PROACTIVE_QUIET_HOURS, true)
+
+    fun setProactiveQuietHoursEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PROACTIVE_QUIET_HOURS, enabled).apply()
+        _proactiveQuietHoursFlow.value = enabled
+    }
+
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
 
     fun markBatteryPromptShown() {
@@ -207,6 +247,10 @@ class JarvisPreferences(context: Context) {
         private const val KEY_PERSONA = "persona"
         private const val KEY_SOUND_FX = "sound_fx_enabled"
         private const val KEY_SILENCE_TIMEOUT = "silence_timeout_sec"
+        private const val KEY_PROACTIVE_LOW_BATTERY = "proactive_low_battery"
+        private const val KEY_PROACTIVE_MORNING = "proactive_morning"
+        private const val KEY_PROACTIVE_URGENT_BURST = "proactive_urgent_burst"
+        private const val KEY_PROACTIVE_QUIET_HOURS = "proactive_quiet_hours"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
     }
 }

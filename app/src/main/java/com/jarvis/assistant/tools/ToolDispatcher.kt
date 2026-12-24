@@ -8,6 +8,7 @@ import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
+import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import java.text.SimpleDateFormat
@@ -21,7 +22,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 33 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 37 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
@@ -29,6 +30,7 @@ class ToolDispatcher(
     private val prefs: JarvisPreferences,
     private val memoryStore: JarvisMemoryStore,
     private val reminderStore: JarvisReminderStore,
+    private val skillStore: JarvisSkillStore,
     private val onVoiceSwitched: (String) -> Unit
 ) {
 
@@ -199,6 +201,10 @@ class ToolDispatcher(
                 routine = args.str("routine"),
                 focusMinutes = args.int("focus_minutes", 25)
             )
+            "save_skill" -> handleSaveSkill(args)
+            "list_skills" -> handleListSkills()
+            "run_skill" -> handleRunSkill(args.str("name"))
+            "delete_skill" -> handleDeleteSkill(args.str("name"))
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -471,6 +477,142 @@ class ToolDispatcher(
                 }
             }
             else -> fail("invalid_routine", "Routine must be morning_briefing, study_mode, or night_mode.")
+        }
+    }
+
+    private fun handleSaveSkill(args: JsonObject): JsonObject {
+        val name = args.str("name")
+        val description = args.str("description")
+        val stepsEl = args.get("steps")
+        if (stepsEl == null || !stepsEl.isJsonArray) {
+            return fail("invalid_steps", "Provide a JSON array of steps with tool and optional args_json.")
+        }
+
+        val parsedSteps = mutableListOf<JarvisSkillStore.SkillStep>()
+        for (el in stepsEl.asJsonArray) {
+            if (!el.isJsonObject) {
+                return fail("invalid_steps", "Each step must be an object with tool and optional args_json.")
+            }
+            val obj = el.asJsonObject
+            val tool = obj.str("tool").trim()
+            val argsJson = when {
+                obj.has("args_json") && !obj.get("args_json").isJsonNull -> {
+                    val rawEl = obj.get("args_json")
+                    if (rawEl.isJsonObject) rawEl.toString() else rawEl.asString.trim().ifBlank { "{}" }
+                }
+                obj.has("args") && obj.get("args").isJsonObject -> obj.get("args").toString()
+                else -> "{}"
+            }
+            parsedSteps.add(JarvisSkillStore.SkillStep(tool = tool, argsJson = argsJson))
+        }
+
+        return skillStore.saveSkill(name, description, parsedSteps).fold(
+            onSuccess = { entry ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("name", entry.name)
+                    addProperty("step_count", entry.steps.size)
+                    addProperty("message", "Saved skill '${entry.name}' with ${entry.steps.size} step(s).")
+                }
+            },
+            onFailure = { err ->
+                fail("skill_error", err.message ?: "Could not save skill.")
+            }
+        )
+    }
+
+    private fun handleListSkills(): JsonObject {
+        val skills = skillStore.getSkills()
+        val arr = JsonArray()
+        for (skill in skills) {
+            val toolsArr = JsonArray()
+            skill.steps.forEach { toolsArr.add(it.tool) }
+            arr.add(
+                JsonObject().apply {
+                    addProperty("name", skill.name)
+                    if (skill.description.isNotBlank()) {
+                        addProperty("description", skill.description)
+                    }
+                    addProperty("step_count", skill.steps.size)
+                    add("tools", toolsArr)
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", skills.size)
+            add("skills", arr)
+        }
+    }
+
+    private fun handleRunSkill(rawName: String): JsonObject {
+        val skill = skillStore.findSkill(rawName)
+            ?: return fail(
+                "skill_not_found",
+                "No saved skill matched '$rawName'. Use list_skills to see saved skills."
+            )
+
+        val resultsArr = JsonArray()
+        var allOk = true
+        var abortedError: String? = null
+
+        for (step in skill.steps) {
+            if (cancelled.get()) {
+                allOk = false
+                abortedError = "cancelled"
+                break
+            }
+            if (step.tool !in JarvisSkillStore.ALLOWED_TOOLS) {
+                allOk = false
+                abortedError = "blocked_tool"
+                resultsArr.add(
+                    JsonObject().apply {
+                        addProperty("tool", step.tool)
+                        addProperty("ok", false)
+                        addProperty("error", "Tool '${step.tool}' is not permitted in a skill.")
+                    }
+                )
+                break
+            }
+            if (stepsUsed >= MAX_STEPS) {
+                allOk = false
+                abortedError = "step_limit"
+                break
+            }
+            stepsUsed++
+            val stepResult = recordAndReturn(step.tool, executeTool(step.tool, step.parsedArgs()))
+            val stepOk = stepResult.get("ok")?.asBoolean ?: false
+            if (!stepOk) allOk = false
+            resultsArr.add(
+                JsonObject().apply {
+                    addProperty("tool", step.tool)
+                    addProperty("ok", stepOk)
+                    add("result", stepResult)
+                }
+            )
+        }
+
+        return JsonObject().apply {
+            addProperty("ok", allOk)
+            addProperty("skill", skill.name)
+            addProperty("steps_total", skill.steps.size)
+            addProperty("steps_ran", resultsArr.size())
+            if (abortedError != null) {
+                addProperty("error", abortedError)
+            }
+            add("results", resultsArr)
+        }
+    }
+
+    private fun handleDeleteSkill(rawName: String): JsonObject {
+        if (rawName.isBlank()) return fail("invalid_arg", "Provide the name of the skill to delete.")
+        return if (skillStore.deleteSkill(rawName)) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Deleted skill '${rawName.trim()}'.")
+            }
+        } else {
+            fail("skill_not_found", "No saved skill found named '${rawName.trim()}'.")
         }
     }
 

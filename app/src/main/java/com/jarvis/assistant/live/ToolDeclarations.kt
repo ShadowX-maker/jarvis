@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 33 screen, vision, and direct phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 37 screen, vision, skill, and direct phone-control tools.
  */
 object ToolDeclarations {
 
@@ -366,6 +366,64 @@ object ToolDeclarations {
                     "get_weather",
                     "Get live current weather via Open-Meteo (temperature, feels-like, humidity, wind, condition). Pass city if the user names one; otherwise uses coarse device location.",
                     props = mapOf("city" to prop("string", "Optional city name, e.g. Ahmedabad or Mumbai"))
+                )
+            )
+
+            add(
+                decl(
+                    "save_skill",
+                    "Save a reusable custom skill (macro) of safe direct tools that the user can trigger later by name with run_skill. Allowed step tools only: set_volume, set_flashlight, open_settings_panel, set_timer, set_alarm, open_app, open_url, play_youtube, media_control, get_device_status, get_weather, list_notes, list_reminders, get_notifications.",
+                    props = mapOf(
+                        "name" to prop("string", "Short name for the skill, e.g. college mode"),
+                        "description" to prop("string", "Optional brief description of what the skill does"),
+                        "steps" to JsonObject().apply {
+                            addProperty("type", "array")
+                            addProperty("description", "Ordered list of 1..8 tool steps to run")
+                            add(
+                                "items",
+                                JsonObject().apply {
+                                    addProperty("type", "object")
+                                    add(
+                                        "properties",
+                                        JsonObject().apply {
+                                            add("tool", prop("string", "Allowed direct tool name"))
+                                            add("args_json", prop("string", "JSON object string of arguments for that tool, e.g. {\"percent\":0}"))
+                                        }
+                                    )
+                                    add(
+                                        "required",
+                                        JsonArray().apply { add("tool") }
+                                    )
+                                }
+                            )
+                        }
+                    ),
+                    required = listOf("name", "steps")
+                )
+            )
+
+            add(
+                decl(
+                    "list_skills",
+                    "List all saved custom skills with their descriptions and step tool names."
+                )
+            )
+
+            add(
+                decl(
+                    "run_skill",
+                    "Execute a saved custom skill by name, running its safe direct-tool steps sequentially.",
+                    props = mapOf("name" to prop("string", "Name of the saved skill to run")),
+                    required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "delete_skill",
+                    "Delete a saved custom skill by name.",
+                    props = mapOf("name" to prop("string", "Name of the saved skill to delete")),
+                    required = listOf("name")
                 )
             )
 

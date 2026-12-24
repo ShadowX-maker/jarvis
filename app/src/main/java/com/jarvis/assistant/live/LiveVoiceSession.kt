@@ -9,6 +9,7 @@ import com.jarvis.assistant.audio.MicRecorder
 import com.jarvis.assistant.audio.PcmPlayer
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
+import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -29,6 +30,7 @@ class LiveVoiceSession(
     private val context: Context,
     private val prefs: JarvisPreferences,
     private val memoryStore: JarvisMemoryStore,
+    private val skillStore: JarvisSkillStore,
     private val toolDispatcher: ToolDispatcher,
     private val onStateChanged: (OrbState) -> Unit,
     private val onAudioLevel: (Float) -> Unit,
@@ -150,7 +152,8 @@ class LiveVoiceSession(
             language = prefs.getLanguage(),
             rememberedFacts = memoryStore.getFacts(),
             noteCount = memoryStore.getNotes().size,
-            persona = prefs.getPersona()
+            persona = prefs.getPersona(),
+            savedSkills = skillStore.getSkills().map { it.name }
         )
 
         newClient.connect(

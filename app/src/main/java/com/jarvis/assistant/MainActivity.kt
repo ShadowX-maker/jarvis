@@ -52,7 +52,9 @@ import com.jarvis.assistant.ui.settings.ActivityView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
 import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.PrivacyShieldView
+import com.jarvis.assistant.ui.settings.ProactiveView
 import com.jarvis.assistant.ui.settings.SettingsScreen
+import com.jarvis.assistant.ui.settings.SkillsView
 import com.jarvis.assistant.ui.settings.UserNameEntryView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
 import com.jarvis.assistant.ui.theme.JarvisTheme
@@ -68,7 +70,9 @@ class MainActivity : ComponentActivity() {
         VOICE_PICKER,
         USER_NAME,
         MEMORY,
+        SKILLS,
         HISTORY,
+        PROACTIVE,
         PRIVACY,
         ACCESSIBILITY_EXPLAINER
     }
@@ -100,13 +104,21 @@ class MainActivity : ComponentActivity() {
             val selectedPersona by controller.prefs.personaFlow.collectAsState()
             val rememberedFacts by controller.memoryStore.factsFlow.collectAsState()
             val savedNotes by controller.memoryStore.notesFlow.collectAsState()
+            val savedSkills by controller.skillStore.skillsFlow.collectAsState()
             val liveCaption by controller.liveCaption.collectAsState()
             val activeToolLabel by controller.activeToolLabel.collectAsState()
             val transcriptEntries by controller.transcriptEntries.collectAsState()
             val wakeWordEnabled by controller.prefs.wakeWordEnabledFlow.collectAsState()
             val soundFxEnabled by controller.prefs.soundFxEnabledFlow.collectAsState()
             val silenceTimeoutSec by controller.prefs.silenceTimeoutSecFlow.collectAsState()
+            val proactiveLowBattery by controller.prefs.proactiveLowBatteryFlow.collectAsState()
+            val proactiveMorning by controller.prefs.proactiveMorningFlow.collectAsState()
+            val proactiveUrgentBurst by controller.prefs.proactiveUrgentBurstFlow.collectAsState()
+            val proactiveQuietHours by controller.prefs.proactiveQuietHoursFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
+
+            val proactiveOnCount = listOf(proactiveLowBattery, proactiveMorning, proactiveUrgentBurst).count { it }
+            val proactiveSummary = if (proactiveOnCount == 0) "off" else "$proactiveOnCount on"
 
             var route by remember { mutableStateOf(Route.HOME) }
             var historyReturnRoute by remember { mutableStateOf(Route.HOME) }
@@ -114,7 +126,7 @@ class MainActivity : ComponentActivity() {
             BackHandler(enabled = route != Route.HOME) {
                 route = when (route) {
                     Route.HISTORY -> historyReturnRoute
-                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.MEMORY, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                     Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
                 }
@@ -153,7 +165,9 @@ class MainActivity : ComponentActivity() {
                                 selectedLanguage = selectedLanguage,
                                 selectedPersona = selectedPersona,
                                 memorySummary = "${rememberedFacts.size} facts · ${savedNotes.size} notes",
+                                skillsSummary = "${savedSkills.size} saved",
                                 historySummary = "${transcriptEntries.size} turns",
+                                proactiveSummary = proactiveSummary,
                                 wakeWordEnabled = wakeWordEnabled,
                                 soundFxEnabled = soundFxEnabled,
                                 silenceTimeoutSec = silenceTimeoutSec,
@@ -181,10 +195,12 @@ class MainActivity : ComponentActivity() {
                                     controller.prefs.setSilenceTimeoutSec(next)
                                 },
                                 onOpenMemory = { route = Route.MEMORY },
+                                onOpenSkills = { route = Route.SKILLS },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.SETTINGS
                                     route = Route.HISTORY
                                 },
+                                onOpenProactive = { route = Route.PROACTIVE },
                                 onOpenPrivacy = { route = Route.PRIVACY },
                                 onToggleWakeWord = { enabled ->
                                     controller.prefs.setWakeWordEnabled(enabled)
@@ -238,6 +254,13 @@ class MainActivity : ComponentActivity() {
                                 onBack = { route = Route.SETTINGS }
                             )
 
+                            Route.SKILLS -> SkillsView(
+                                skills = savedSkills,
+                                onDeleteSkill = { name -> controller.skillStore.deleteSkill(name) },
+                                onClearAll = { controller.skillStore.clearAll() },
+                                onBack = { route = Route.SETTINGS }
+                            )
+
                             Route.HISTORY -> {
                                 var refreshKey by remember { mutableStateOf(0) }
                                 val auditSnapshot = remember(transcriptEntries, refreshKey) {
@@ -253,6 +276,18 @@ class MainActivity : ComponentActivity() {
                                     onBack = { route = historyReturnRoute }
                                 )
                             }
+
+                            Route.PROACTIVE -> ProactiveView(
+                                lowBatteryEnabled = proactiveLowBattery,
+                                morningEnabled = proactiveMorning,
+                                urgentBurstEnabled = proactiveUrgentBurst,
+                                quietHoursEnabled = proactiveQuietHours,
+                                onToggleLowBattery = { controller.prefs.setProactiveLowBatteryEnabled(it) },
+                                onToggleMorning = { controller.prefs.setProactiveMorningEnabled(it) },
+                                onToggleUrgentBurst = { controller.prefs.setProactiveUrgentBurstEnabled(it) },
+                                onToggleQuietHours = { controller.prefs.setProactiveQuietHoursEnabled(it) },
+                                onBack = { route = Route.SETTINGS }
+                            )
 
                             Route.PRIVACY -> PrivacyShieldView(
                                 hasApiKey = hasApiKey,

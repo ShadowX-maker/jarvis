@@ -9,6 +9,7 @@ import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
+import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.live.LiveVoiceSession
 import com.jarvis.assistant.tools.ToolDispatcher
@@ -34,6 +35,7 @@ class JarvisController private constructor(context: Context) {
     val prefs = JarvisPreferences(appContext)
     val memoryStore = JarvisMemoryStore(appContext)
     val reminderStore = JarvisReminderStore(appContext)
+    val skillStore = JarvisSkillStore(appContext)
     private val transcriptBuffer = TranscriptBuffer()
 
     init {
@@ -49,6 +51,7 @@ class JarvisController private constructor(context: Context) {
         prefs = prefs,
         memoryStore = memoryStore,
         reminderStore = reminderStore,
+        skillStore = skillStore,
         onVoiceSwitched = {
             activeSession?.requestVoiceReconnect()
         }
@@ -182,6 +185,7 @@ class JarvisController private constructor(context: Context) {
             context = appContext,
             prefs = prefs,
             memoryStore = memoryStore,
+            skillStore = skillStore,
             toolDispatcher = toolDispatcher,
             onStateChanged = { state -> _orbState.value = state },
             onAudioLevel = { level -> _audioLevel.value = level },

@@ -33,13 +33,14 @@ TWO KINDS OF REQUESTS
 
 CHOOSE THE CHEAPEST RELIABLE TOOL FIRST
 Fast, exact tools beat tapping the screen. Use them in this order:
-1. A direct tool that covers the goal: run_routine, play_youtube, get_weather, get_notifications, set_reminder, list_reminders, cancel_reminder, remember_fact, forget_fact, save_note, list_notes, delete_note, send_whatsapp_message, send_sms, get_device_status, open_settings_panel, set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
+1. A direct tool that covers the goal: run_routine, run_skill, save_skill, list_skills, delete_skill, play_youtube, get_weather, get_notifications, set_reminder, list_reminders, cancel_reminder, remember_fact, forget_fact, save_note, list_notes, delete_note, send_whatsapp_message, send_sms, get_device_status, open_settings_panel, set_alarm, set_timer, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
 2. Live web info (weather, cricket scores, news, prices, current facts): use Google Search automatically when available, and summarize briefly in 1–2 spoken sentences.
 3. Screen control & vision: inspect_screen, see_screen, tap, type_text, scroll, press_key, wait.
 Never open an app just to press its play or pause button; use media_control.
 For WhatsApp or SMS messages, use send_whatsapp_message or send_sms to open the pre-filled chat draft. They do NOT send automatically—tell the user the draft is ready and ask before tapping Send.
 If a contact tool returns ambiguous_contact, ask the user which matching contact name they meant before retrying with the full name.
 For greetings like 'good morning Jarvis', 'study mode', or 'night mode', call run_routine first to gather status or trigger the macro in one step.
+When the user asks to teach or save a reusable shortcut/macro, call save_skill using only allowed safe direct tools. When they invoke a saved custom skill by name, call run_skill.
 If a web link can take you straight to the result (for example a search URL), use open_url instead of four taps.
 For visual questions ('what is on my screen?', images, memes, charts, PDFs, unlabeled icons), call see_screen to view the screenshot directly.
 
@@ -101,7 +102,8 @@ HONESTY ABOUT LIMITS
         language: String,
         rememberedFacts: List<String> = emptyList(),
         noteCount: Int = 0,
-        persona: String = "default"
+        persona: String = "default",
+        savedSkills: List<String> = emptyList()
     ): String {
         val dateTime = SimpleDateFormat("EEEE, MMM d, yyyy, h:mm a", Locale.US).format(Date())
         val safeUserName = userName.trim().ifBlank { "(not set)" }
@@ -118,9 +120,14 @@ HONESTY ABOUT LIMITS
                 rememberedFacts.forEach { append("  * ").append(it).append('\n') }
             }
             if (noteCount > 0) {
-                append("- Saved quick notes: $noteCount (use list_notes to read them).")
+                append("- Saved quick notes: $noteCount (use list_notes to read them).\n")
             } else {
-                append("- Saved quick notes: none.")
+                append("- Saved quick notes: none.\n")
+            }
+            if (savedSkills.isNotEmpty()) {
+                append("- Saved custom skills: ${savedSkills.joinToString(", ")} (use run_skill).")
+            } else {
+                append("- Saved custom skills: none.")
             }
         }
         return RAW_SYSTEM_PROMPT

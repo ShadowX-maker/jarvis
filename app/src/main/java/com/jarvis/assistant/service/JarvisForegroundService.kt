@@ -5,22 +5,36 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.jarvis.assistant.MainActivity
 import com.jarvis.assistant.R
 
 /**
- * Microphone foreground service holding a PARTIAL_WAKE_LOCK for screen-off wake-word detection.
+ * Microphone foreground service holding a PARTIAL_WAKE_LOCK for screen-off wake-word detection
+ * and dynamic listeners for opt-in proactive context triggers.
  */
 class JarvisForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
+    private var receiverRegistered = false
+
+    private val proactiveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_BATTERY_LOW -> JarvisProactiveEngine.onBatteryLow(context)
+                Intent.ACTION_USER_PRESENT -> JarvisProactiveEngine.onUserUnlock(context)
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -29,6 +43,14 @@ class JarvisForegroundService : Service() {
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jarvis::WakeWordLock").apply {
             setReferenceCounted(false)
             acquire()
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_LOW)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(this, proactiveReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiverRegistered = true
         }
     }
 
@@ -63,6 +85,10 @@ class JarvisForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(proactiveReceiver) }
+            receiverRegistered = false
+        }
         runCatching {
             if (wakeLock?.isHeld == true) {
                 wakeLock?.release()

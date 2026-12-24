@@ -123,6 +123,10 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "list_reminders" -> "checking reminders"
                 "cancel_reminder" -> "cancelling reminder"
                 "run_routine" -> "running routine"
+                "save_skill" -> "saving skill"
+                "list_skills" -> "listing skills"
+                "run_skill" -> "running skill"
+                "delete_skill" -> "deleting skill"
                 "task_done" -> "finishing"
                 else -> toolName.replace('_', ' ')
             }
