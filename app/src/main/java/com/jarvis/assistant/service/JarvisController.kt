@@ -283,7 +283,7 @@ class JarvisController private constructor(context: Context) {
 
     fun saveSharedAsTask() {
         val item = _sharedItem.value ?: return
-        taskStore.addTask(item.text.take(160), goal = "Shared").onSuccess {
+        taskStore.addTask(item.text.take(160), rawGoal = "Shared").onSuccess {
             ChimePlayer.playDoneChime()
             _liveCaption.value = "Added task #${it.id} from shared item."
             _sharedItem.value = null
