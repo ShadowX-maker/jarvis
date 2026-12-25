@@ -114,7 +114,12 @@ fun HomeScreen(
     onOpenProactive: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
-    onSelectNavTab: (JarvisNavTab) -> Unit
+    onSelectNavTab: (JarvisNavTab) -> Unit,
+    activeModelLabel: String = "Live 1 · Auto",
+    wakeWordEnabled: Boolean = true,
+    onToggleWakeWord: () -> Unit = {},
+    onOpenVision: () -> Unit = {},
+    onOpenWorkflow: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val haptics = LocalHapticFeedback.current
@@ -291,6 +296,21 @@ fun HomeScreen(
                 color = palette.primary,
                 textAlign = TextAlign.Center
             )
+            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .clickable(onClick = onOpenWorkflow)
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = activeModelLabel,
+                    style = JarvisTypography.statusMono.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                    color = palette.cyan
+                )
+            }
 
             // Hero radar-ring mesh waveform orb
             JarvisOrb(
@@ -627,6 +647,8 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 QuickSquareCard(JarvisIcons.Sun, "Morning\nBriefing") { onQuickRoutine("morning_briefing") }
+                QuickSquareCard(JarvisIcons.SoundWave, "Lens\nVision", onOpenVision)
+                QuickSquareCard(JarvisIcons.Tool, "Agent\nWorkflow", onOpenWorkflow)
                 QuickSquareCard(JarvisIcons.History, "Today's\nSchedule", onOpenSchedule)
                 QuickSquareCard(
                     JarvisIcons.PhoneControl,
@@ -643,7 +665,7 @@ fun HomeScreen(
 
             // FLOATING SUGGESTIONS horizontal quote pills
             Text(
-                text = "FLOATING SUGGESTIONS",
+                text = "SMART SUGGESTIONS",
                 style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
                 color = palette.secondary,
                 modifier = Modifier
@@ -658,8 +680,60 @@ fun HomeScreen(
             ) {
                 SuggestionPill("“What's my schedule?”", onOpenSchedule)
                 SuggestionPill("“Open Voice Chat”", onOpenHistory)
+                SuggestionPill("“Multimodal Vision”", onOpenVision)
+                SuggestionPill("“Agent Workflow”", onOpenWorkflow)
                 SuggestionPill("“Knowledge Graph”", onOpenKnowledgeGraph)
-                SuggestionPill("“Check battery status”") { onQuickRoutine("morning_briefing") }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Ambient Listening pill bar (exact match to Screen 01 bottom card)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.surfaceVariant)
+                    .border(
+                        1.dp,
+                        if (wakeWordEnabled || sessionActive) palette.accent.copy(alpha = 0.45f) else palette.divider,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .clickable(onClick = onToggleWakeWord)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = JarvisIcons.SoundWave,
+                        contentDescription = null,
+                        tint = if (wakeWordEnabled || sessionActive) palette.accent else palette.secondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "Ambient Listening",
+                            style = JarvisTypography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            color = palette.primary
+                        )
+                        Text(
+                            text = if (sessionActive) "Active voice session" else if (wakeWordEnabled) "Wake word: Hey Friday" else "Paused · tap to enable",
+                            style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+                            color = palette.secondary
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (sessionActive) palette.success
+                            else if (wakeWordEnabled) palette.accent
+                            else palette.secondary.copy(alpha = 0.4f)
+                        )
+                )
             }
 
             Spacer(modifier = Modifier.height(14.dp))

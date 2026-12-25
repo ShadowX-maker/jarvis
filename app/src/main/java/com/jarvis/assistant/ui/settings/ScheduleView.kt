@@ -1,10 +1,12 @@
 package com.jarvis.assistant.ui.settings
 
 import android.content.Intent
+import android.provider.AlarmClock
 import android.provider.CalendarContract
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +23,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,15 +42,34 @@ import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.tools.CalendarHelper
+import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private enum class ScheduleFilter(val label: String) {
+    ALL("All"),
+    ALARMS("Alarms"),
+    EVENTS("Events"),
+    TASKS("Tasks")
+}
+
+private data class TimelineItem(
+    val id: String,
+    val timeText: String,
+    val title: String,
+    val subtitle: String,
+    val kind: ScheduleFilter,
+    val urgent: Boolean = false,
+    val taskId: Int? = null,
+    val taskDone: Boolean = false
+)
+
 /**
- * F.R.I.D.A.Y. Screen 07 — Today's Schedule:
- * Read-only Calendar agenda, upcoming reminders, pending tasks, and quick crimson actions.
+ * F.R.I.D.A.Y. v4.5 — Screen 06: Schedule & Tasks ("Action Automation & Routines").
+ * Live date header, All/Alarms/Events/Tasks filter pills, and crisp vertical timeline list.
  */
 @Composable
 fun ScheduleView(
@@ -60,14 +82,61 @@ fun ScheduleView(
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
-    var refreshTick by remember { mutableIntStateOf(0) }
-    val hasCalendarPerm = remember(refreshTick) { CalendarHelper.hasCalendarPermission(context) }
-    val events = remember(refreshTick, hasCalendarPerm) {
+    var filter by remember { mutableStateOf(ScheduleFilter.ALL) }
+
+    val hasCalendarPerm = remember { CalendarHelper.hasCalendarPermission(context) }
+    val events = remember(hasCalendarPerm) {
         if (hasCalendarPerm) CalendarHelper.getEventsSilent(context, daysAhead = 2) else emptyList()
     }
     val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.US) }
-    val dayFmt = remember { SimpleDateFormat("EEE, MMM d", Locale.US) }
-    val pendingTasks = remember(tasks) { tasks.filterNot { it.done }.take(8) }
+    val todayHeader = remember { SimpleDateFormat("EEEE, MMM d", Locale.US).format(Date()) }
+
+    val allItems = remember(events, reminders, tasks) {
+        buildList {
+            reminders.forEach { r ->
+                add(
+                    TimelineItem(
+                        id = "rem_${r.id}",
+                        timeText = timeFmt.format(Date(r.triggerAtMs)),
+                        title = r.text,
+                        subtitle = "Voice Reminder",
+                        kind = ScheduleFilter.ALARMS,
+                        urgent = true
+                    )
+                )
+            }
+            events.forEach { ev ->
+                add(
+                    TimelineItem(
+                        id = "ev_${ev.beginMs}_${ev.title}",
+                        timeText = if (ev.allDay) "ALL DAY" else timeFmt.format(Date(ev.beginMs)),
+                        title = ev.title,
+                        subtitle = if (ev.allDay) "All-day Calendar Event" else "Calendar Event",
+                        kind = ScheduleFilter.EVENTS,
+                        urgent = false
+                    )
+                )
+            }
+            tasks.filterNot { it.done }.forEach { t ->
+                add(
+                    TimelineItem(
+                        id = "task_${t.id}",
+                        timeText = "TASK",
+                        title = t.title,
+                        subtitle = t.goal.ifBlank { "Pending Task" },
+                        kind = ScheduleFilter.TASKS,
+                        urgent = false,
+                        taskId = t.id,
+                        taskDone = t.done
+                    )
+                )
+            }
+        }
+    }
+
+    val filtered = remember(allItems, filter) {
+        if (filter == ScheduleFilter.ALL) allItems else allItems.filter { it.kind == filter }
+    }
 
     Column(
         modifier = Modifier
@@ -75,227 +144,268 @@ fun ScheduleView(
             .background(palette.background)
             .statusBarsPadding()
     ) {
+        // Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onBack)
+                    .padding(vertical = 4.dp, horizontal = 2.dp)
+            ) {
+                Icon(
+                    imageVector = JarvisIcons.Back,
+                    contentDescription = "Back",
+                    tint = palette.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = "Schedule & Tasks",
+                        style = JarvisTypography.titleLight.copy(
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = palette.primary
+                    )
+                    Text(
+                        text = todayHeader,
+                        style = JarvisTypography.bodySmall.copy(fontSize = 12.sp),
+                        color = palette.secondary
+                    )
+                }
+            }
+
+            // Quick Clock App shortcut
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .clickable {
+                        runCatching {
+                            context.startActivity(
+                                Intent(AlarmClock.ACTION_SHOW_ALARMS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                            )
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = "Clock",
+                    style = JarvisTypography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                    color = palette.cyan
+                )
+            }
+        }
+
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 18.dp)
         ) {
-            SettingsTopBar(title = "Today's Schedule", backLabel = "back", onBack = onBack)
-
-            // Quick action row echoing mockup panel 07 crimson action buttons.
+            // Filter Tab Pills: All (crimson active) | Alarms | Events | Tasks
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ScheduleActionButton(
-                    label = "Briefing",
-                    primary = true,
-                    onClick = onStartVoiceBriefing,
-                    modifier = Modifier.weight(1f)
-                )
-                ScheduleActionButton(
-                    label = "Open Calendar",
-                    primary = false,
-                    onClick = {
-                        val calIntent = Intent(Intent.ACTION_VIEW).apply {
-                            data = CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        runCatching { context.startActivity(calIntent) }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                ScheduleActionButton(
-                    label = "Refresh",
-                    primary = false,
-                    onClick = { refreshTick++ }
-                )
+                ScheduleFilter.entries.forEach { tab ->
+                    val active = filter == tab
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (active) palette.accent else palette.surfaceVariant)
+                            .border(1.dp, if (active) palette.accent else palette.divider, RoundedCornerShape(999.dp))
+                            .clickable { filter = tab }
+                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = tab.label,
+                            style = JarvisTypography.labelMedium.copy(
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+                            ),
+                            color = if (active) Color.White else palette.primary
+                        )
+                    }
+                }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            JarvisSectionHeader("Calendar Timeline (${events.size})")
-            JarvisCard {
-                when {
-                    !hasCalendarPerm -> Text(
-                        text = "Calendar permission is off. Ask Friday \"What's on my calendar?\" to grant read-only access.",
-                        style = JarvisTypography.bodySmall,
-                        color = palette.secondary,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                    events.isEmpty() -> Text(
-                        text = "Clear schedule for the next 48 hours.",
-                        style = JarvisTypography.bodySmall,
-                        color = palette.secondary,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                    else -> events.forEachIndexed { idx, ev ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
+                        .padding(20.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Nothing scheduled here yet",
+                            style = JarvisTypography.labelLarge,
+                            color = palette.primary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Say \"Subah 6:30 ka alarm laga de\" or \"Add task finish notes\" to fill your timeline.",
+                            style = JarvisTypography.bodySmall,
+                            color = palette.secondary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Box(
                                 modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(999.dp))
                                     .background(palette.accent)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                                    .clickable(onClick = onStartVoiceBriefing)
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                            ) {
                                 Text(
-                                    text = if (ev.allDay) {
-                                        "${dayFmt.format(Date(ev.beginMs))} · All day"
-                                    } else {
-                                        "${timeFmt.format(Date(ev.beginMs))} – ${timeFmt.format(Date(ev.endMs))}"
-                                    },
-                                    style = JarvisTypography.statusMono,
-                                    color = palette.cyan
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = ev.title,
-                                    style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
-                                    color = palette.primary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "Voice Briefing",
+                                    style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color.White
                                 )
                             }
-                        }
-                        if (idx < events.lastIndex) {
-                            HairlineDivider(Modifier.padding(start = 36.dp))
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            JarvisSectionHeader("Upcoming Reminders (${reminders.size})")
-            JarvisCard {
-                if (reminders.isEmpty()) {
-                    Text(
-                        text = "No active reminders scheduled.",
-                        style = JarvisTypography.bodySmall,
-                        color = palette.secondary,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                } else {
-                    reminders.forEachIndexed { idx, r ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 13.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = r.text,
-                                style = JarvisTypography.bodyLight,
-                                color = palette.primary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "${dayFmt.format(Date(r.triggerAtMs))} · ${timeFmt.format(Date(r.triggerAtMs))}",
-                                style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                                color = palette.cyan
-                            )
-                        }
-                        if (idx < reminders.lastIndex) {
-                            HairlineDivider(Modifier.padding(start = 16.dp))
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            JarvisSectionHeader("Action Items (${pendingTasks.size})")
-            JarvisCard {
-                if (pendingTasks.isEmpty()) {
-                    Text(
-                        text = "No pending tasks — you're all caught up, Boss.",
-                        style = JarvisTypography.bodySmall,
-                        color = palette.secondary,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                } else {
-                    pendingTasks.forEachIndexed { idx, task ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleTask(task.id, true) }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .border(1.5.dp, palette.accent.copy(alpha = 0.8f), CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = task.title,
-                                    style = JarvisTypography.bodyLight,
-                                    color = palette.primary
-                                )
-                                if (task.goal.isNotBlank()) {
+                            if (hasCalendarPerm) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.background)
+                                        .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                                        .clickable {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                                ) {
                                     Text(
-                                        text = task.goal,
-                                        style = JarvisTypography.bodySmall,
-                                        color = palette.secondary
+                                        text = "Open Calendar",
+                                        style = JarvisTypography.labelMedium,
+                                        color = palette.primary
                                     )
                                 }
                             }
                         }
-                        if (idx < pendingTasks.lastIndex) {
-                            HairlineDivider(Modifier.padding(start = 46.dp))
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    filtered.forEach { item ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(palette.surfaceVariant)
+                                .border(
+                                    1.dp,
+                                    if (item.urgent) palette.accent.copy(alpha = 0.45f) else palette.divider,
+                                    RoundedCornerShape(16.dp)
+                                )
+                                .clickable {
+                                    if (item.taskId != null) {
+                                        onToggleTask(item.taskId, !item.taskDone)
+                                    }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(if (item.urgent) palette.accentContainer else palette.background)
+                                    .border(
+                                        1.dp,
+                                        if (item.urgent) palette.accent else palette.divider,
+                                        CircleShape
+                                    )
+                            ) {
+                                Icon(
+                                    imageVector = when (item.kind) {
+                                        ScheduleFilter.ALARMS -> JarvisIcons.Bell
+                                        ScheduleFilter.EVENTS -> JarvisIcons.Proactive
+                                        else -> JarvisIcons.Skills
+                                    },
+                                    contentDescription = null,
+                                    tint = if (item.urgent) palette.accent else palette.secondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.timeText,
+                                    style = JarvisTypography.statusMono.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (item.urgent) palette.cyan else palette.secondary
+                                )
+                                Text(
+                                    text = item.title,
+                                    style = JarvisTypography.bodyLight.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    color = palette.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = item.subtitle,
+                                    style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+                                    color = palette.secondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (item.kind == ScheduleFilter.ALARMS) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.accentContainer)
+                                        .border(1.dp, palette.accent.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Active",
+                                        style = JarvisTypography.statusMono.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                        color = palette.cyan
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
 
         JarvisBottomNav(
-            selectedTab = JarvisNavTab.HOME,
+            selectedTab = JarvisNavTab.PROACTIVE,
             onSelectTab = onSelectNavTab
-        )
-    }
-}
-
-@Composable
-private fun ScheduleActionButton(
-    label: String,
-    primary: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalJarvisPalette.current
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (primary) palette.accent else palette.surfaceVariant)
-            .border(
-                1.dp,
-                if (primary) palette.accent else palette.divider,
-                RoundedCornerShape(12.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    ) {
-        Text(
-            text = label,
-            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = if (primary) Color.White else palette.primary,
-            maxLines = 1
         )
     }
 }

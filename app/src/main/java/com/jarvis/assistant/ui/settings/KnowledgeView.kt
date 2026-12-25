@@ -3,55 +3,61 @@ package com.jarvis.assistant.ui.settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisModeStore
 import com.jarvis.assistant.data.JarvisTaskStore
+import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private data class GraphNode(
-    val label: String,
-    val group: String,
-    val weight: Float
-)
-
 /**
- * F.R.I.D.A.Y. Screen 03 — Context & Knowledge Network:
- * Displays extracted entity chips and a Stark-style crimson radial node graph
- * linking saved memories, contacts/aliases, modes, and active tasks to Friday's core.
+ * F.R.I.D.A.Y. v4.5 — Screen 05: Knowledge & Second Brain.
+ * Dark search bar, interactive crimson radial node graph (7 core categories),
+ * category filter pill row, and 2x2 grid of compact memory cards.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KnowledgeView(
     memoryItems: List<JarvisMemoryStore.MemoryItem>,
@@ -64,24 +70,38 @@ fun KnowledgeView(
     onSelectNavTab: (JarvisNavTab) -> Unit
 ) {
     val palette = LocalJarvisPalette.current
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("all") }
 
-    val nodes = remember(memoryItems, tasks, aliases, vips, modes) {
-        buildList {
-            memoryItems.take(6).forEach { add(GraphNode(it.text.take(18), it.category.label, 1.0f)) }
-            aliases.take(4).forEach { add(GraphNode(it.alias, "Alias", 0.9f)) }
-            vips.take(3).forEach { add(GraphNode(it, "VIP", 1.1f)) }
-            modes.take(3).forEach { add(GraphNode(it.name, "Mode", 0.85f)) }
-            tasks.filterNot { it.done }.take(4).forEach { add(GraphNode(it.title.take(16), "Task", 0.8f)) }
-        }.take(16)
+    val categories = listOf(
+        "project" to "Projects",
+        "people" to "People",
+        "goal" to "Goals",
+        "habit" to "Habits",
+        "preference" to "Prefs",
+        "watchlist" to "Watchlist",
+        "general" to "General"
+    )
+
+    val counts = remember(memoryItems, aliases, vips, tasks) {
+        mapOf(
+            "project" to memoryItems.count { it.category == JarvisMemoryStore.MemoryCategory.PROJECT },
+            "people" to memoryItems.count { it.category == JarvisMemoryStore.MemoryCategory.PEOPLE } + aliases.size + vips.size,
+            "goal" to memoryItems.count { it.category == JarvisMemoryStore.MemoryCategory.GOAL } + tasks.count { !it.done },
+            "habit" to memoryItems.count { it.category == JarvisMemoryStore.MemoryCategory.HABIT },
+            "preference" to memoryItems.count { it.category == JarvisMemoryStore.MemoryCategory.PREFERENCE },
+            "watchlist" to memoryItems.count { it.category == JarvisMemoryStore.MemoryCategory.WATCHLIST },
+            "general" to memoryItems.count { it.category == JarvisMemoryStore.MemoryCategory.GENERAL }
+        )
     }
 
-    val entityChips = remember(memoryItems, aliases, vips, activeModeName) {
-        buildList {
-            if (activeModeName.isNotBlank()) add("Mode: $activeModeName")
-            vips.take(4).forEach { add("VIP: $it") }
-            aliases.take(4).forEach { add("${it.alias} → ${it.target.take(14)}") }
-            memoryItems.map { it.category.label }.distinct().forEach { add(it) }
-        }.distinct().take(12)
+    val filteredMemories = remember(memoryItems, searchQuery, selectedCategory) {
+        val q = searchQuery.trim().lowercase()
+        memoryItems.filter { item ->
+            val catOk = selectedCategory == "all" || item.category.key == selectedCategory
+            val qOk = q.isEmpty() || item.text.lowercase().contains(q) || item.category.label.lowercase().contains(q)
+            catOk && qOk
+        }.sortedByDescending { it.updatedAtMs }
     }
 
     Column(
@@ -90,220 +110,303 @@ fun KnowledgeView(
             .background(palette.background)
             .statusBarsPadding()
     ) {
+        // Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onBack)
+                    .padding(vertical = 4.dp, horizontal = 2.dp)
+            ) {
+                Icon(
+                    imageVector = JarvisIcons.Back,
+                    contentDescription = "Back",
+                    tint = palette.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Knowledge & Second Brain",
+                    style = JarvisTypography.titleLight.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.primary
+                )
+            }
+        }
+
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 18.dp)
         ) {
-            SettingsTopBar(title = "Knowledge Graph", backLabel = "back", onBack = onBack)
-
-            // Context summary card
-            JarvisCard {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 14.dp, horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    GraphStat("Memories", memoryItems.size.toString(), palette.accent)
-                    GraphStat("Contacts", (aliases.size + vips.size).toString(), palette.cyan)
-                    GraphStat("Modes", modes.size.toString(), palette.teal)
-                    GraphStat("Tasks", tasks.count { !it.done }.toString(), palette.warning)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            JarvisSectionHeader("Entities & Active Context")
-            JarvisCard {
-                if (entityChips.isEmpty()) {
-                    Text(
-                        text = "Teach Friday facts, aliases, or modes to populate your context graph.",
-                        style = JarvisTypography.bodySmall,
+            // Dark Search Bar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                    .padding(horizontal = 16.dp, vertical = 11.dp)
+            ) {
+                Canvas(modifier = Modifier.size(14.dp)) {
+                    drawCircle(
                         color = palette.secondary,
-                        modifier = Modifier.padding(16.dp)
+                        radius = size.minDimension * 0.34f,
+                        center = Offset(size.width * 0.42f, size.height * 0.42f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx())
                     )
-                } else {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        entityChips.forEach { chip ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(palette.accentContainer)
-                                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = chip,
-                                    style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                                    color = palette.primary
-                                )
-                            }
-                        }
+                    drawLine(
+                        color = palette.secondary,
+                        start = Offset(size.width * 0.68f, size.height * 0.68f),
+                        end = Offset(size.width * 0.94f, size.height * 0.94f),
+                        strokeWidth = 1.6.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "Search memories, notes, files...",
+                            style = JarvisTypography.bodySmall.copy(fontSize = 13.sp),
+                            color = palette.secondary
+                        )
                     }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        textStyle = JarvisTypography.bodySmall.copy(fontSize = 13.sp, color = palette.primary),
+                        cursorBrush = SolidColor(palette.accent),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            JarvisSectionHeader("Network / Knowledge (${nodes.size} nodes)")
-            JarvisCard {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(270.dp)
-                        .padding(12.dp)
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val orbitOuter = (size.minDimension / 2f) * 0.80f
-                        val orbitInner = orbitOuter * 0.56f
+            // Radial Node Graph (bright glowing crimson core -> 7 outer category nodes)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(250.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.surfaceVariant.copy(alpha = 0.7f))
+                    .border(1.dp, palette.divider, RoundedCornerShape(22.dp))
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val radius = (size.minDimension * 0.36f)
 
-                        // Faint concentric radar rings.
-                        drawCircle(
-                            color = palette.accent.copy(alpha = 0.14f),
-                            radius = orbitOuter,
+                    // Glowing radial background halo
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(palette.accent.copy(alpha = 0.32f), Color.Transparent),
                             center = Offset(cx, cy),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                            radius = radius * 1.15f
+                        ),
+                        radius = radius * 1.15f,
+                        center = Offset(cx, cy)
+                    )
+
+                    // Connecting lines + subtle ring
+                    drawCircle(
+                        color = palette.accent.copy(alpha = 0.16f),
+                        radius = radius,
+                        center = Offset(cx, cy),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                    )
+
+                    categories.forEachIndexed { idx, (key, _) ->
+                        val angle = (-PI / 2.0) + (2.0 * PI * idx / categories.size)
+                        val nx = cx + (cos(angle) * radius).toFloat()
+                        val ny = cy + (sin(angle) * radius).toFloat()
+                        val active = selectedCategory == key
+                        drawLine(
+                            color = if (active) palette.cyan else palette.accent.copy(alpha = 0.55f),
+                            start = Offset(cx, cy),
+                            end = Offset(nx, ny),
+                            strokeWidth = if (active) 2.2.dp.toPx() else 1.2.dp.toPx()
                         )
                         drawCircle(
-                            color = palette.accent.copy(alpha = 0.10f),
-                            radius = orbitInner,
-                            center = Offset(cx, cy),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
-                        )
-
-                        // Compute node positions on inner & outer orbits.
-                        val positions = nodes.mapIndexed { idx, _ ->
-                            val isInner = idx % 2 == 0
-                            val r = if (isInner) orbitInner else orbitOuter
-                            val angle = (idx * (360f / nodes.size.coerceAtLeast(1)) - 90f) * (PI / 180.0)
-                            Offset(
-                                cx + cos(angle).toFloat() * r,
-                                cy + sin(angle).toFloat() * r
-                            )
-                        }
-
-                        // Draw crimson connecting edges from core & cross-links.
-                        positions.forEachIndexed { idx, pos ->
-                            drawLine(
-                                color = palette.accent.copy(alpha = 0.42f),
-                                start = Offset(cx, cy),
-                                end = pos,
-                                strokeWidth = 1.2.dp.toPx()
-                            )
-                            if (idx > 0 && idx % 2 == 0) {
-                                drawLine(
-                                    color = palette.cyan.copy(alpha = 0.22f),
-                                    start = positions[idx - 1],
-                                    end = pos,
-                                    strokeWidth = 0.9.dp.toPx()
-                                )
-                            }
-                        }
-
-                        // Draw satellite nodes.
-                        positions.forEachIndexed { idx, pos ->
-                            val node = nodes[idx]
-                            val nodeColor = when (node.group) {
-                                "VIP" -> palette.accent
-                                "Alias" -> palette.cyan
-                                "Mode" -> palette.success
-                                "Task" -> palette.warning
-                                else -> palette.teal
-                            }
-                            drawCircle(
-                                color = nodeColor.copy(alpha = 0.22f),
-                                radius = (11f * node.weight).dp.toPx(),
-                                center = pos
-                            )
-                            drawCircle(
-                                color = nodeColor,
-                                radius = (5.5f * node.weight).dp.toPx(),
-                                center = pos
-                            )
-                        }
-
-                        // Central Friday Core Brain node with radial glow.
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    palette.accent.copy(alpha = 0.55f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(cx, cy),
-                                radius = 34.dp.toPx()
-                            ),
-                            radius = 34.dp.toPx(),
-                            center = Offset(cx, cy)
+                            color = if (active) palette.accent else Color(0xFF1D2029),
+                            radius = if (active) 19.dp.toPx() else 16.dp.toPx(),
+                            center = Offset(nx, ny)
                         )
                         drawCircle(
-                            color = palette.accent,
-                            radius = 12.dp.toPx(),
-                            center = Offset(cx, cy)
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.9f),
-                            radius = 4.dp.toPx(),
-                            center = Offset(cx, cy)
+                            color = if (active) palette.cyan else palette.accent.copy(alpha = 0.5f),
+                            radius = if (active) 19.dp.toPx() else 16.dp.toPx(),
+                            center = Offset(nx, ny),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx())
                         )
                     }
 
-                    // Legend overlay at bottom.
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        LegendDot("VIP", palette.accent)
-                        LegendDot("Alias", palette.cyan)
-                        LegendDot("Memory", palette.teal)
-                        LegendDot("Mode", palette.success)
-                        LegendDot("Task", palette.warning)
-                    }
+                    // Center glowing crimson core
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(palette.cyan, palette.accent),
+                            center = Offset(cx, cy),
+                            radius = 22.dp.toPx()
+                        ),
+                        radius = 20.dp.toPx(),
+                        center = Offset(cx, cy)
+                    )
                 }
-            }
 
-            if (nodes.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                JarvisSectionHeader("Linked Nodes")
-                JarvisCard {
-                    nodes.forEachIndexed { idx, node ->
-                        Row(
+                // Tappable outer node labels positioned around the ring
+                androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val w = maxWidth
+                    val h = maxHeight
+                    val r = (minOf(w, h) * 0.36f)
+                    categories.forEachIndexed { idx, (key, label) ->
+                        val angle = (-PI / 2.0) + (2.0 * PI * idx / categories.size)
+                        val dx = (cos(angle) * r.value).dp
+                        val dy = (sin(angle) * r.value).dp
+                        val count = counts[key] ?: 0
+                        val active = selectedCategory == key
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .align(Alignment.Center)
+                                .padding(
+                                    start = if (dx.value > 0) dx * 2 else 0.dp,
+                                    end = if (dx.value < 0) (-dx) * 2 else 0.dp,
+                                    top = if (dy.value > 0) dy * 2 else 0.dp,
+                                    bottom = if (dy.value < 0) (-dy) * 2 else 0.dp
+                                )
+                                .clickable {
+                                    selectedCategory = if (selectedCategory == key) "all" else key
+                                }
                         ) {
                             Text(
-                                text = node.label,
-                                style = JarvisTypography.bodyLight,
-                                color = palette.primary
+                                text = "$count",
+                                style = JarvisTypography.labelMedium.copy(
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = if (active) Color.White else palette.primary
                             )
                             Text(
-                                text = node.group,
-                                style = JarvisTypography.statusMono,
-                                color = palette.cyan
+                                text = label,
+                                style = JarvisTypography.statusMono.copy(fontSize = 8.sp),
+                                color = if (active) palette.cyan else palette.secondary,
+                                maxLines = 1
                             )
                         }
-                        if (idx < nodes.lastIndex) {
-                            HairlineDivider(Modifier.padding(start = 16.dp))
+                    }
+
+                    // Center core count badge
+                    Text(
+                        text = "${memoryItems.size}",
+                        style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
+                        color = Color.White,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Category Filter Pill Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                KnowledgePill("All", selectedCategory == "all") { selectedCategory = "all" }
+                categories.forEach { (key, label) ->
+                    KnowledgePill(label, selectedCategory == key) {
+                        selectedCategory = if (selectedCategory == key) "all" else key
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Memory Cards",
+                    style = JarvisTypography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                    color = palette.primary
+                )
+                Text(
+                    text = "Manage all",
+                    style = JarvisTypography.labelMedium,
+                    color = palette.cyan,
+                    modifier = Modifier.clickable { onSelectNavTab(JarvisNavTab.MEMORY) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 2x2 Compact Memory Cards Grid (matching mockup)
+            if (filteredMemories.isEmpty()) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+                        .padding(20.dp)
+                ) {
+                    Text(
+                        text = "No memories match this filter yet. Tell Friday \"yaad rakh...\" or just chat naturally—Auto-Memory captures key facts automatically!",
+                        style = JarvisTypography.bodySmall,
+                        color = palette.secondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                val displayItems = filteredMemories.take(8)
+                val rows = displayItems.chunked(2)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rows.forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            pair.forEach { item ->
+                                MemoryGridCard(
+                                    categoryLabel = item.category.label,
+                                    text = item.text,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            if (activeModeName.isNotBlank() || modes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Active Mode: ${activeModeName.ifBlank { "Default" }} · ${modes.size} saved profile(s)",
+                    style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                    color = palette.secondary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
         }
 
         JarvisBottomNav(
@@ -314,40 +417,62 @@ fun KnowledgeView(
 }
 
 @Composable
-private fun GraphStat(label: String, value: String, color: Color) {
+private fun KnowledgePill(label: String, active: Boolean, onClick: () -> Unit) {
     val palette = LocalJarvisPalette.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = color
-        )
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (active) palette.accent else palette.surfaceVariant)
+            .border(1.dp, if (active) palette.accent else palette.divider, RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 6.dp)
+    ) {
         Text(
             text = label,
-            style = JarvisTypography.bodySmall,
-            color = palette.secondary
+            style = JarvisTypography.labelMedium.copy(
+                fontSize = 11.sp,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+            ),
+            color = if (active) Color.White else palette.primary
         )
     }
 }
 
 @Composable
-private fun LegendDot(label: String, color: Color) {
+private fun MemoryGridCard(
+    categoryLabel: String,
+    text: String,
+    modifier: Modifier = Modifier
+) {
     val palette = LocalJarvisPalette.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.surfaceVariant)
+            .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+            .padding(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(color)
-                .height(6.dp)
-                .padding(start = 6.dp)
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = categoryLabel,
+                style = JarvisTypography.statusMono.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                color = palette.cyan
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = label,
-            style = JarvisTypography.bodySmall.copy(fontSize = 10.sp),
-            color = palette.secondary
+            text = text,
+            style = JarvisTypography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+            color = palette.primary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

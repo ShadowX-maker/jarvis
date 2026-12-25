@@ -62,7 +62,9 @@ import com.jarvis.assistant.ui.settings.ScheduleView
 import com.jarvis.assistant.ui.settings.SettingsScreen
 import com.jarvis.assistant.ui.settings.SkillsView
 import com.jarvis.assistant.ui.settings.UserNameEntryView
+import com.jarvis.assistant.ui.settings.VisionView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
+import com.jarvis.assistant.ui.settings.WorkflowView
 import com.jarvis.assistant.ui.theme.JarvisTheme
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
@@ -82,7 +84,9 @@ class MainActivity : ComponentActivity() {
         HISTORY,
         PROACTIVE,
         PRIVACY,
-        ACCESSIBILITY_EXPLAINER
+        ACCESSIBILITY_EXPLAINER,
+        VISION,
+        WORKFLOW
     }
 
     private lateinit var controller: JarvisController
@@ -221,12 +225,17 @@ class MainActivity : ComponentActivity() {
                 route = when (route) {
                     Route.HISTORY -> historyReturnRoute
                     Route.KNOWLEDGE -> Route.MEMORY
-                    Route.SCHEDULE -> Route.HOME
+                    Route.SCHEDULE, Route.VISION, Route.WORKFLOW -> Route.HOME
                     Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                     Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
                 }
             }
+
+            val activeModelShortLabel = remember(route, sessionActive, hasApiKey) {
+                JarvisConstants.shortLabelForModel(controller.prefs.getGeminiLiveModel())
+            }
+            val activeModelChip = if (activeModelShortLabel == "Auto") "Live 1 · Auto" else activeModelShortLabel
 
             JarvisTheme(isDark = isDark) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -282,7 +291,15 @@ class MainActivity : ComponentActivity() {
                                     route = Route.HISTORY
                                 },
                                 onOpenSettings = { route = Route.SETTINGS },
-                                onSelectNavTab = navigateTab
+                                onSelectNavTab = navigateTab,
+                                activeModelLabel = activeModelChip,
+                                wakeWordEnabled = wakeWordEnabled,
+                                onToggleWakeWord = {
+                                    controller.prefs.setWakeWordEnabled(!wakeWordEnabled)
+                                    controller.syncWakeWordServiceState()
+                                },
+                                onOpenVision = { route = Route.VISION },
+                                onOpenWorkflow = { route = Route.WORKFLOW }
                             )
 
                             Route.SCHEDULE -> ScheduleView(
@@ -454,6 +471,9 @@ class MainActivity : ComponentActivity() {
                                 val auditSnapshot = remember(transcriptEntries, refreshKey) {
                                     controller.getAuditSnapshot()
                                 }
+                                val recentTurns = remember(transcriptEntries, refreshKey) {
+                                    controller.recentConversationStore.getRecentTurns(maxTurns = 12)
+                                }
                                 ActivityView(
                                     transcript = transcriptEntries,
                                     auditLog = auditSnapshot,
@@ -463,9 +483,38 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onOpenSkillsTab = { route = Route.SKILLS },
                                     onBack = { route = historyReturnRoute },
-                                    onSelectNavTab = navigateTab
+                                    onSelectNavTab = navigateTab,
+                                    recentTurns = recentTurns,
+                                    sessionActive = sessionActive,
+                                    micMuted = micMuted,
+                                    audioLevel = audioLevel,
+                                    activeToolLabel = activeToolLabel,
+                                    activeModelShortLabel = activeModelChip,
+                                    onToggleSession = { controller.toggleManualSession() },
+                                    onToggleMute = { controller.toggleMicMute() },
+                                    onOpenWorkflow = { route = Route.WORKFLOW },
+                                    onOpenSchedule = { route = Route.SCHEDULE }
                                 )
                             }
+
+                            Route.VISION -> VisionView(
+                                accessibilityEnabled = com.jarvis.assistant.service.JarvisAccessibilityService.instance != null,
+                                onStartVoiceVision = { _ ->
+                                    route = Route.HOME
+                                    if (!sessionActive) controller.toggleManualSession()
+                                },
+                                onSaveNote = { text -> controller.memoryStore.saveNote(text) },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.WORKFLOW -> WorkflowView(
+                                auditLog = controller.getAuditSnapshot(),
+                                activeModelShortLabel = activeModelChip,
+                                activeToolLabel = activeToolLabel,
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
 
                             Route.PROACTIVE -> ProactiveView(
                                 lowBatteryEnabled = proactiveLowBattery,
