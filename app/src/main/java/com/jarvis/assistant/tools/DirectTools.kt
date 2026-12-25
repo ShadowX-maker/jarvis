@@ -155,25 +155,23 @@ class DirectTools(
         }
     }
 
-    fun setAlarm(hour: Int, minute: Int, label: String?): JsonObject {
-        if (hour !in 0..23 || minute !in 0..59) {
-            return fail("invalid_time", "Hour must be 0..23 and minute 0..59.")
-        }
-        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            putExtra(AlarmClock.EXTRA_HOUR, hour)
-            putExtra(AlarmClock.EXTRA_MINUTES, minute)
-            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-            if (!label.isNullOrBlank()) {
-                putExtra(AlarmClock.EXTRA_MESSAGE, label.trim())
-            }
-        }
-        return runCatching {
-            context.startActivity(intent)
-            ok("Alarm set for %02d:%02d".format(hour, minute))
-        }.getOrElse {
-            fail("alarm_failed", it.message ?: "Could not set alarm.")
-        }
+    fun setAlarm(
+        hour: Int,
+        minute: Int,
+        label: String?,
+        days: List<String> = emptyList(),
+        vibrate: Boolean = true,
+        skipUi: Boolean = true
+    ): JsonObject {
+        return ClockMapsHelper.setAlarm(
+            context = context,
+            hour = hour,
+            minute = minute,
+            label = label,
+            rawDays = days,
+            vibrate = vibrate,
+            skipUi = skipUi
+        )
     }
 
     fun setTimer(seconds: Int, label: String?): JsonObject {

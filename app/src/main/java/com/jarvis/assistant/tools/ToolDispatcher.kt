@@ -27,7 +27,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 74 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 80 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -78,7 +78,8 @@ class ToolDispatcher(
     fun isPhoneTaskTool(name: String): Boolean {
         return name in setOf(
             "inspect_screen", "see_screen", "tap", "type_text", "scroll", "press_key", "wait",
-            "open_app", "open_url", "play_youtube", "call_contact", "send_whatsapp_message", "send_sms"
+            "open_app", "open_url", "open_maps_directions", "search_maps_place",
+            "play_youtube", "call_contact", "send_whatsapp_message", "send_sms"
         )
     }
 
@@ -168,11 +169,43 @@ class ToolDispatcher(
             "set_alarm" -> directTools.setAlarm(
                 hour = args.int("hour", -1),
                 minute = args.int("minute", -1),
+                label = args.str("label").ifBlank { null },
+                days = args.stringList("days"),
+                vibrate = args.bool("vibrate", true),
+                skipUi = args.bool("skip_ui", true)
+            )
+            "delete_alarm" -> ClockMapsHelper.deleteAlarm(
+                context = appContext,
+                hour = args.optInt("hour"),
+                minute = args.optInt("minute"),
+                label = args.str("label").ifBlank { null },
+                deleteAll = args.bool("delete_all", false),
+                userConfirmed = args.bool("user_confirmed", false)
+            )
+            "snooze_alarm" -> ClockMapsHelper.snoozeAlarm(appContext)
+            "dismiss_alarm" -> ClockMapsHelper.dismissAlarm(
+                context = appContext,
+                hour = args.optInt("hour"),
+                minute = args.optInt("minute"),
                 label = args.str("label").ifBlank { null }
             )
             "set_timer" -> directTools.setTimer(
                 seconds = args.int("seconds", -1),
                 label = args.str("label").ifBlank { null }
+            )
+            "open_maps_directions" -> ClockMapsHelper.openMapsDirections(
+                context = appContext,
+                origin = args.str("origin").ifBlank { null },
+                destination = args.str("destination"),
+                travelMode = args.str("travel_mode", "driving"),
+                avoidTolls = args.bool("avoid_tolls", false),
+                avoidHighways = args.bool("avoid_highways", false),
+                startNavigation = args.bool("start_navigation", true)
+            )
+            "get_current_location" -> ClockMapsHelper.getCurrentLocation(appContext)
+            "search_maps_place" -> ClockMapsHelper.searchMapsPlace(
+                context = appContext,
+                query = args.str("search_query")
             )
             "call_contact" -> handleCallContact(
                 name = args.str("name"),

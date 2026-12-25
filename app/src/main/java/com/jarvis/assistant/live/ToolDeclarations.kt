@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 74 screen, vision, camera, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
+ * Builds Gemini Live functionDeclarations for all 80 screen, vision, camera, clock, maps, location, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -141,13 +141,49 @@ object ToolDeclarations {
             add(
                 decl(
                     "set_alarm",
-                    "Set an alarm using the clock app.",
+                    "Set an alarm in the native Clock app with optional repeat days, vibrate, and wake-up label. Always ask Boss first if AM/PM is genuinely ambiguous.",
                     props = mapOf(
-                        "hour" to prop("integer", "Hour 0..23"),
+                        "hour" to prop("integer", "24-hour format hour 0..23"),
                         "minute" to prop("integer", "Minute 0..59"),
-                        "label" to prop("string", "Optional alarm label")
+                        "label" to prop("string", "Optional short label (e.g., Morning Wake-Up, College / Work, Gym)"),
+                        "days" to stringArrayProp("Optional repeat days: MON, TUE, WED, THU, FRI, SAT, SUN"),
+                        "vibrate" to prop("boolean", "Whether alarm should vibrate (default true)"),
+                        "skip_ui" to prop("boolean", "True to set silently without leaving Clock app open (default true)")
                     ),
                     required = listOf("hour", "minute")
+                )
+            )
+
+            add(
+                decl(
+                    "delete_alarm",
+                    "Cancel/dismiss a matched alarm or open Clock alarms to delete all. If delete_all=true, ask Boss for verbal confirmation BEFORE passing user_confirmed=true.",
+                    props = mapOf(
+                        "hour" to prop("integer", "Optional 24-hour alarm hour 0..23"),
+                        "minute" to prop("integer", "Optional alarm minute 0..59"),
+                        "label" to prop("string", "Optional alarm label to match"),
+                        "delete_all" to prop("boolean", "True only if Boss wants to remove all alarms"),
+                        "user_confirmed" to prop("boolean", "Required true after verbal confirmation when delete_all=true")
+                    )
+                )
+            )
+
+            add(
+                decl(
+                    "snooze_alarm",
+                    "Snooze the currently ringing alarm in the native Clock app."
+                )
+            )
+
+            add(
+                decl(
+                    "dismiss_alarm",
+                    "Dismiss a ringing or upcoming alarm by time, label, or next scheduled alarm.",
+                    props = mapOf(
+                        "hour" to prop("integer", "Optional 24-hour alarm hour 0..23"),
+                        "minute" to prop("integer", "Optional alarm minute 0..59"),
+                        "label" to prop("string", "Optional alarm label to match")
+                    )
                 )
             )
 
@@ -160,6 +196,44 @@ object ToolDeclarations {
                         "label" to prop("string", "Optional timer label")
                     ),
                     required = listOf("seconds")
+                )
+            )
+
+            add(
+                decl(
+                    "open_maps_directions",
+                    "Open Google Maps directions and start live turn-by-turn navigation between origin (default current_location) and destination.",
+                    props = mapOf(
+                        "origin" to prop("string", "Starting place/address or 'current_location' (default)"),
+                        "destination" to prop("string", "Target place or address"),
+                        "travel_mode" to prop(
+                            "string",
+                            "Travel mode",
+                            listOf("driving", "two_wheeler", "transit", "walking")
+                        ),
+                        "avoid_tolls" to prop("boolean", "Avoid toll roads if true"),
+                        "avoid_highways" to prop("boolean", "Avoid highways if true"),
+                        "start_navigation" to prop("boolean", "Start turn-by-turn navigation immediately (default true)")
+                    ),
+                    required = listOf("destination")
+                )
+            )
+
+            add(
+                decl(
+                    "get_current_location",
+                    "Read Boss's current approximate GPS/network location and reverse-geocoded area/city/landmark without fabricating street names."
+                )
+            )
+
+            add(
+                decl(
+                    "search_maps_place",
+                    "Search nearby places or landmarks in Google Maps (e.g., 'petrol pump near me', 'nearest hospital', 'ATM', 'good cafe').",
+                    props = mapOf(
+                        "search_query" to prop("string", "Place or category query for Google Maps")
+                    ),
+                    required = listOf("search_query")
                 )
             )
 
