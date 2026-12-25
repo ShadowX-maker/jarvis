@@ -34,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -90,6 +93,7 @@ fun HomeScreen(
     onSaveSharedTask: () -> Unit,
     onDismissShared: () -> Unit,
     onDismissHudPlan: () -> Unit,
+    onOpenSchedule: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
@@ -128,6 +132,33 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
+            .drawBehind {
+                val traceColor = palette.accent.copy(alpha = if (palette.isDark) 0.16f else 0.10f)
+                val dotColor = palette.cyan.copy(alpha = if (palette.isDark) 0.28f else 0.16f)
+                val sw = 1.dp.toPx()
+                val w = size.width
+                val h = size.height
+                // Top-left circuit trace
+                drawLine(traceColor, Offset(0f, h * 0.08f), Offset(w * 0.16f, h * 0.08f), sw, StrokeCap.Round)
+                drawLine(traceColor, Offset(w * 0.16f, h * 0.08f), Offset(w * 0.22f, h * 0.13f), sw, StrokeCap.Round)
+                drawCircle(dotColor, radius = 2.5.dp.toPx(), center = Offset(w * 0.22f, h * 0.13f))
+                // Top-right circuit trace
+                drawLine(traceColor, Offset(w, h * 0.11f), Offset(w * 0.84f, h * 0.11f), sw, StrokeCap.Round)
+                drawLine(traceColor, Offset(w * 0.84f, h * 0.11f), Offset(w * 0.78f, h * 0.16f), sw, StrokeCap.Round)
+                drawCircle(dotColor, radius = 2.5.dp.toPx(), center = Offset(w * 0.78f, h * 0.16f))
+                // Mid-left / mid-right orb framing brackets
+                drawLine(traceColor, Offset(0f, h * 0.36f), Offset(w * 0.09f, h * 0.36f), sw, StrokeCap.Round)
+                drawCircle(dotColor, radius = 2.dp.toPx(), center = Offset(w * 0.09f, h * 0.36f))
+                drawLine(traceColor, Offset(w, h * 0.38f), Offset(w * 0.91f, h * 0.38f), sw, StrokeCap.Round)
+                drawCircle(dotColor, radius = 2.dp.toPx(), center = Offset(w * 0.91f, h * 0.38f))
+                // Subtle corner L-ticks near orb zone
+                val m = 18.dp.toPx()
+                val l = 16.dp.toPx()
+                drawLine(dotColor, Offset(m, h * 0.22f), Offset(m + l, h * 0.22f), sw * 1.2f, StrokeCap.Round)
+                drawLine(dotColor, Offset(m, h * 0.22f), Offset(m, h * 0.22f + l), sw * 1.2f, StrokeCap.Round)
+                drawLine(dotColor, Offset(w - m, h * 0.22f), Offset(w - m - l, h * 0.22f), sw * 1.2f, StrokeCap.Round)
+                drawLine(dotColor, Offset(w - m, h * 0.22f), Offset(w - m, h * 0.22f + l), sw * 1.2f, StrokeCap.Round)
+            }
             .statusBarsPadding()
     ) {
         // Main content area above the bottom navigation bar.
@@ -437,14 +468,28 @@ fun HomeScreen(
                                 color = palette.secondary,
                                 modifier = Modifier.weight(1f)
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.background)
+                                        .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                                        .clickable(onClick = onOpenSchedule)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Plan",
+                                        style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                                        color = palette.cyan
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(999.dp))
                                         .background(palette.background)
                                         .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
                                         .clickable(onClick = onPullClipboard)
-                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = "Clip",
@@ -458,12 +503,12 @@ fun HomeScreen(
                                         .background(palette.background)
                                         .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
                                         .clickable { offlineOpen = true }
-                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = "Offline",
                                         style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
-                                        color = palette.cyan
+                                        color = palette.secondary
                                     )
                                 }
                             }
@@ -571,10 +616,10 @@ fun HomeScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .width(104.dp)
-                            .height(54.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(palette.accentBlue)
+                            .size(62.dp)
+                            .clip(CircleShape)
+                            .background(palette.accent)
+                            .border(2.dp, palette.cyan.copy(alpha = 0.55f), CircleShape)
                             .clickable {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 onOrbTap()
@@ -584,7 +629,7 @@ fun HomeScreen(
                             imageVector = JarvisIcons.Mic,
                             contentDescription = "Start voice",
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }

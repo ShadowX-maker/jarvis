@@ -86,6 +86,16 @@ object CalendarHelper {
             .filterNot { it.allDay }
     }
 
+    /**
+     * Silent read-only calendar fetch for ScheduleView UI (never triggers permission dialog).
+     */
+    fun getEventsSilent(context: Context, daysAhead: Int = 2): List<EventItem> {
+        if (!hasCalendarPermission(context)) return emptyList()
+        val now = System.currentTimeMillis()
+        val end = now + daysAhead.coerceIn(1, 7) * 24L * 60L * 60L * 1000L
+        return queryInstances(context, now, end).take(25)
+    }
+
     private fun queryInstances(context: Context, beginMs: Long, endMs: Long): List<EventItem> {
         val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
         ContentUris.appendId(builder, beginMs)

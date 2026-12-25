@@ -131,65 +131,105 @@ fun ActivityView(
 
             if (showConversations) {
                 if (transcript.isEmpty() && filter == ActivityFilter.CONVERSATIONS) {
-                    EmptyActivityCard("No voice turns yet.", "Start a conversation to see live transcripts here.")
+                    EmptyActivityCard("No voice turns yet.", "Start a conversation to see live dialogue bubbles here.")
                 } else {
-                    transcript.forEach { entry ->
+                    if (transcript.isNotEmpty()) {
+                        JarvisCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Friday — Voice Chat",
+                                        style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.primary
+                                    )
+                                    Text(
+                                        text = "${transcript.size} turns · In-memory dialogue",
+                                        style = JarvisTypography.bodySmall,
+                                        color = palette.secondary
+                                    )
+                                }
+                                JarvisInlineEqualizer(active = true, color = palette.accent)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+                    transcript.asReversed().forEach { entry ->
                         val isUser = entry.speaker == TranscriptBuffer.Speaker.USER
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.Top
+                                .padding(vertical = 5.dp),
+                            horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+                            verticalAlignment = Alignment.Bottom
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
+                            if (!isUser) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.accentContainer)
+                                        .border(1.dp, palette.accent.copy(alpha = 0.55f), CircleShape)
+                                ) {
+                                    Icon(
+                                        imageVector = JarvisIcons.Proactive,
+                                        contentDescription = null,
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Column(
+                                horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
                                 modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
+                                    .weight(1f, fill = false)
+                                    .clip(
+                                        RoundedCornerShape(
+                                            topStart = 16.dp,
+                                            topEnd = 16.dp,
+                                            bottomStart = if (isUser) 16.dp else 4.dp,
+                                            bottomEnd = if (isUser) 4.dp else 16.dp
+                                        )
+                                    )
                                     .background(if (isUser) palette.surfaceVariant else palette.accentContainer)
                                     .border(
                                         1.dp,
-                                        if (isUser) palette.divider else palette.accent.copy(alpha = 0.4f),
-                                        CircleShape
+                                        if (isUser) palette.divider else palette.accent.copy(alpha = 0.42f),
+                                        RoundedCornerShape(
+                                            topStart = 16.dp,
+                                            topEnd = 16.dp,
+                                            bottomStart = if (isUser) 16.dp else 4.dp,
+                                            bottomEnd = if (isUser) 4.dp else 16.dp
+                                        )
                                     )
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (isUser) JarvisIcons.Person else JarvisIcons.Proactive,
-                                    contentDescription = null,
-                                    tint = if (isUser) palette.secondary else palette.cyan,
-                                    modifier = Modifier.size(16.dp)
+                                Text(
+                                    text = if (isUser) "You" else "Friday",
+                                    style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                                    color = if (isUser) palette.secondary else palette.cyan
                                 )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (isUser) "You" else "Friday",
-                                        style = JarvisTypography.labelLarge.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = if (isUser) palette.primary else palette.accentBlue
-                                    )
-                                    Text(
-                                        text = timeFmt.format(Date(entry.timestampMs)),
-                                        style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
-                                        color = palette.secondary
-                                    )
-                                }
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = entry.text,
                                     style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
                                     color = palette.primary
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = timeFmt.format(Date(entry.timestampMs)),
+                                    style = JarvisTypography.bodySmall.copy(fontSize = 10.sp),
+                                    color = palette.secondary
+                                )
                             }
                         }
-                        HairlineDivider(Modifier.padding(start = 42.dp))
                     }
                 }
             }

@@ -54,9 +54,11 @@ import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
 import com.jarvis.assistant.ui.settings.ActivityView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
 import com.jarvis.assistant.ui.settings.JarvisNavTab
+import com.jarvis.assistant.ui.settings.KnowledgeView
 import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.ProactiveView
+import com.jarvis.assistant.ui.settings.ScheduleView
 import com.jarvis.assistant.ui.settings.SettingsScreen
 import com.jarvis.assistant.ui.settings.SkillsView
 import com.jarvis.assistant.ui.settings.UserNameEntryView
@@ -69,6 +71,8 @@ class MainActivity : ComponentActivity() {
 
     private enum class Route {
         HOME,
+        SCHEDULE,
+        KNOWLEDGE,
         SETTINGS,
         API_KEY,
         VOICE_PICKER,
@@ -214,6 +218,8 @@ class MainActivity : ComponentActivity() {
             BackHandler(enabled = route != Route.HOME) {
                 route = when (route) {
                     Route.HISTORY -> historyReturnRoute
+                    Route.KNOWLEDGE -> Route.MEMORY
+                    Route.SCHEDULE -> Route.HOME
                     Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                     Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                     Route.HOME -> Route.HOME
@@ -254,11 +260,35 @@ class MainActivity : ComponentActivity() {
                                 onSaveSharedTask = { controller.saveSharedAsTask() },
                                 onDismissShared = { controller.clearSharedItem() },
                                 onDismissHudPlan = { controller.clearHudPlan() },
+                                onOpenSchedule = { route = Route.SCHEDULE },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.HOME
                                     route = Route.HISTORY
                                 },
                                 onOpenSettings = { route = Route.SETTINGS },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.SCHEDULE -> ScheduleView(
+                                reminders = controller.reminderStore.listUpcoming(),
+                                tasks = savedTasks,
+                                onStartVoiceBriefing = {
+                                    route = Route.HOME
+                                    controller.toggleManualSession()
+                                },
+                                onToggleTask = { id, done -> controller.taskStore.setTaskDone(id, done) },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.KNOWLEDGE -> KnowledgeView(
+                                memoryItems = memoryItems,
+                                tasks = savedTasks,
+                                aliases = contactAliases,
+                                vips = vipContacts,
+                                modes = savedModes,
+                                activeModeName = activeModeName,
+                                onBack = { route = Route.MEMORY },
                                 onSelectNavTab = navigateTab
                             )
 
@@ -368,6 +398,7 @@ class MainActivity : ComponentActivity() {
                                 onImportBackup = {
                                     runCatching { backupImportLauncher.launch(arrayOf("application/json", "text/*")) }
                                 },
+                                onOpenKnowledgeGraph = { route = Route.KNOWLEDGE },
                                 onClearAll = { controller.memoryStore.clearAll() },
                                 onBack = { route = Route.HOME },
                                 onSelectNavTab = navigateTab

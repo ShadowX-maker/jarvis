@@ -58,6 +58,7 @@ fun MemoryView(
     onDeleteNote: (Int) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
+    onOpenKnowledgeGraph: () -> Unit,
     onClearAll: () -> Unit,
     onBack: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
@@ -78,11 +79,31 @@ fun MemoryView(
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = "Memory",
-                style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = palette.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Memory",
+                    style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = palette.primary
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.accentContainer)
+                        .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                        .clickable(onClick = onOpenKnowledgeGraph)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Graph",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.cyan
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "Daily digest, goal tasks, categorized memories, and quick notes — stored locally.",

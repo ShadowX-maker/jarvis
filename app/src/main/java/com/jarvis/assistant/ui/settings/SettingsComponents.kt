@@ -134,7 +134,7 @@ fun JarvisCard(
             .fillMaxWidth()
             .clip(shape)
             .background(palette.surfaceVariant)
-            .border(1.dp, palette.divider.copy(alpha = 0.75f), shape),
+            .border(1.dp, palette.accent.copy(alpha = if (palette.isDark) 0.24f else 0.16f), shape),
         content = content
     )
 }
@@ -165,7 +165,7 @@ fun JarvisListRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = palette.secondary,
+                tint = palette.cyan.copy(alpha = 0.85f),
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(14.dp))
@@ -214,7 +214,7 @@ fun MonochromeSwitch(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val palette = LocalJarvisPalette.current
-    val trackColor = if (checked) palette.accentBlue else palette.divider
+    val trackColor = if (checked) palette.accent else palette.divider
     val thumbColor = Color.White
 
     Box(
@@ -223,6 +223,11 @@ fun MonochromeSwitch(
             .height(26.dp)
             .clip(CircleShape)
             .background(trackColor)
+            .border(
+                1.dp,
+                if (checked) palette.cyan.copy(alpha = 0.55f) else palette.divider,
+                CircleShape
+            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -290,14 +295,14 @@ private fun SegmentTabItem(
             style = JarvisTypography.labelLarge.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             ),
-            color = if (selected) palette.accentBlue else palette.secondary,
+            color = if (selected) palette.accent else palette.secondary,
             modifier = Modifier.padding(vertical = 12.dp)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.5.dp)
-                .background(if (selected) palette.accentBlue else Color.Transparent)
+                .background(if (selected) palette.accent else Color.Transparent)
         )
     }
 }
@@ -319,13 +324,13 @@ fun JarvisBottomNav(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
             JarvisNavTab.entries.forEach { tab ->
                 val selected = tab == selectedTab
-                val tint = if (selected) palette.accentBlue else palette.secondary
+                val tint = if (selected) palette.accent else palette.secondary
                 val icon = when (tab) {
                     JarvisNavTab.HOME -> JarvisIcons.Home
                     JarvisNavTab.SKILLS -> JarvisIcons.Skills
@@ -341,13 +346,21 @@ fun JarvisBottomNav(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { onSelectTab(tab) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .width(18.dp)
+                            .height(2.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) palette.accent else Color.Transparent)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) palette.accentBlue.copy(alpha = 0.14f) else Color.Transparent)
+                            .background(if (selected) palette.accent.copy(alpha = 0.16f) else Color.Transparent)
                             .padding(horizontal = 10.dp, vertical = 3.dp)
                     ) {
                         Icon(

@@ -12,24 +12,27 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlin.math.PI
-import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Glowing 3D Fibonacci dot-sphere orb with state-aware color gradients,
- * ambient radial halo, and flanking live waveform bars.
+ * F.R.I.D.A.Y. Crimson Waveform Sphere orb (2a):
+ * Glowing radial halo, crisp circular HUD ring, deep obsidian core,
+ * and reactive symmetric horizontal audio wave ribbons.
  */
 @Composable
 fun JarvisOrb(
@@ -41,199 +44,257 @@ fun JarvisOrb(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalJarvisPalette.current
-    val sphere = remember { FibonacciSphere() }
-
     val currentState by rememberUpdatedState(state)
     val currentAudio by rememberUpdatedState(audioLevel.coerceIn(0f, 1f))
     val currentPulse by rememberUpdatedState(pulseEnabled)
 
-    var angleY by remember { mutableFloatStateOf(0f) }
-    var angleX by remember { mutableFloatStateOf(0.22f) }
     var smoothedAudio by remember { mutableFloatStateOf(0f) }
-    var radiusScale by remember { mutableFloatStateOf(1f) }
-    var dotScale by remember { mutableFloatStateOf(1f) }
-    var orbAlpha by remember { mutableFloatStateOf(0.65f) }
-    var glowStrength by remember { mutableFloatStateOf(0.28f) }
-    var elapsedTime by remember { mutableFloatStateOf(0f) }
+    var elapsed by remember { mutableFloatStateOf(0f) }
+    var glowStrength by remember { mutableFloatStateOf(0.32f) }
+    var ringScale by remember { mutableFloatStateOf(1f) }
+    var waveGain by remember { mutableFloatStateOf(0.24f) }
+
+    val clipCircle = remember { Path() }
+    val waveUpper = remember { Path() }
+    val waveLower = remember { Path() }
+    val waveLine = remember { Path() }
 
     LaunchedEffect(Unit) {
         var lastNanos = 0L
         while (true) {
-            withFrameNanos { frameNanos ->
+            withFrameNanos { now ->
                 if (lastNanos == 0L) {
-                    lastNanos = frameNanos
+                    lastNanos = now
                     return@withFrameNanos
                 }
-                val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                lastNanos = frameNanos
-                elapsedTime += dt
+                val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastNanos = now
+                elapsed += dt
 
-                val audioDamp = (1f - exp(-14f * dt))
+                val audioDamp = 1f - exp(-15f * dt)
                 smoothedAudio += (currentAudio - smoothedAudio) * audioDamp
 
                 val activePulse = if (currentPulse) 1f else 0f
-                val targetSpeedY: Float
-                val targetRadiusScale: Float
-                val targetDotScale: Float
-                val targetAlpha: Float
                 val targetGlow: Float
+                val targetRing: Float
+                val targetWave: Float
 
                 when (currentState) {
                     OrbState.STANDBY -> {
-                        val breath = sin(elapsedTime * 1.5f) * 0.025f * activePulse
-                        targetSpeedY = 0.22f
-                        targetRadiusScale = 0.96f + breath
-                        targetDotScale = 0.92f
-                        targetAlpha = 0.72f
-                        targetGlow = 0.24f
+                        val breath = sin(elapsed * 1.4f) * 0.02f * activePulse
+                        targetGlow = 0.28f + breath * 2f
+                        targetRing = 0.96f + breath
+                        targetWave = 0.19f + 0.05f * sin(elapsed * 1.8f) * activePulse
                     }
                     OrbState.LISTENING -> {
-                        val spread = smoothedAudio * 0.20f * activePulse
-                        targetSpeedY = 0.58f + smoothedAudio * 0.35f
-                        targetRadiusScale = 1.02f + spread
-                        targetDotScale = 1.0f + smoothedAudio * 0.22f * activePulse
-                        targetAlpha = 0.96f
-                        targetGlow = 0.52f + smoothedAudio * 0.35f
+                        targetGlow = 0.56f + smoothedAudio * 0.34f
+                        targetRing = 1.0f + smoothedAudio * 0.08f * activePulse
+                        targetWave = 0.44f + smoothedAudio * 0.50f * activePulse
                     }
                     OrbState.THINKING -> {
-                        val subtle = sin(elapsedTime * 4.5f) * 0.03f * activePulse
-                        targetSpeedY = 1.65f
-                        targetRadiusScale = 0.88f + subtle
-                        targetDotScale = 0.80f
-                        targetAlpha = 0.90f
-                        targetGlow = 0.45f
+                        val pulse = sin(elapsed * 4.8f) * 0.04f * activePulse
+                        targetGlow = 0.48f + pulse * 3f
+                        targetRing = 0.93f + pulse
+                        targetWave = 0.36f + 0.14f * sin(elapsed * 5.2f) * activePulse
                     }
                     OrbState.SPEAKING -> {
-                        val pulse = smoothedAudio * 0.24f * activePulse
-                        targetSpeedY = 0.65f + smoothedAudio * 0.42f
-                        targetRadiusScale = 1.05f + pulse
-                        targetDotScale = 1.05f + smoothedAudio * 0.42f * activePulse
-                        targetAlpha = 1.0f
-                        targetGlow = 0.62f + smoothedAudio * 0.36f
+                        targetGlow = 0.66f + smoothedAudio * 0.30f
+                        targetRing = 1.02f + smoothedAudio * 0.10f * activePulse
+                        targetWave = 0.56f + smoothedAudio * 0.44f * activePulse
                     }
                 }
 
-                val paramDamp = 1f - exp(-8f * dt)
-                radiusScale += (targetRadiusScale - radiusScale) * paramDamp
-                dotScale += (targetDotScale - dotScale) * paramDamp
-                orbAlpha += (targetAlpha - orbAlpha) * paramDamp
-                glowStrength += (targetGlow - glowStrength) * paramDamp
-
-                angleY = (angleY + targetSpeedY * dt) % (2f * PI.toFloat())
-                angleX = 0.22f + sin(elapsedTime * 0.4f) * 0.08f
+                val smooth = 1f - exp(-8f * dt)
+                glowStrength += (targetGlow - glowStrength) * smooth
+                ringScale += (targetRing - ringScale) * smooth
+                waveGain += (targetWave - waveGain) * smooth
             }
         }
     }
 
-    val tapModifier = if (onClick != null) {
-        Modifier.pointerInput(onClick) {
-            detectTapGestures(onTap = { onClick() })
+    val primaryColor = when (state) {
+        OrbState.STANDBY -> palette.orbStandby
+        OrbState.LISTENING -> palette.orbListening
+        OrbState.THINKING -> palette.orbThinking
+        OrbState.SPEAKING -> lerp(palette.orbSpeakingStart, palette.orbSpeakingEnd, smoothedAudio * 0.55f)
+    }
+    val secondaryColor = when (state) {
+        OrbState.STANDBY -> palette.accentContainer
+        OrbState.LISTENING -> palette.cyan
+        OrbState.THINKING -> palette.accent
+        OrbState.SPEAKING -> palette.orbSpeakingEnd
+    }
+    val coreBg = if (palette.isDark) Color(0xFF0E0809) else Color(0xFFFFF5F5)
+
+    val clickMod = if (onClick != null) {
+        modifier.pointerInput(onClick) {
+            detectTapGestures { onClick() }
         }
     } else {
-        Modifier
+        modifier
     }
 
-    Canvas(
-        modifier = modifier
-            .size(size)
-            .then(tapModifier)
-    ) {
+    Canvas(modifier = clickMod.size(size)) {
         val cx = this.size.width / 2f
         val cy = this.size.height / 2f
-        val sphereRadius = (this.size.minDimension * 0.34f) * radiusScale
-        val baseDotPx = this.size.minDimension * 0.0074f * dotScale
+        val baseR = (this.size.minDimension / 2f) * 0.70f
+        val r = baseR * ringScale
 
-        // Ambient radial glow behind the dot sphere.
-        val haloPrimary = when (state) {
-            OrbState.STANDBY -> palette.orbStandby
-            OrbState.LISTENING -> palette.orbListening
-            OrbState.THINKING -> palette.orbThinking
-            OrbState.SPEAKING -> palette.orbSpeakingStart
-        }
-        val haloSecondary = when (state) {
-            OrbState.SPEAKING -> palette.orbSpeakingEnd
-            else -> haloPrimary
-        }
-        val glowAlpha = if (palette.isDark) glowStrength * 0.40f else glowStrength * 0.20f
-
+        // Ambient radial crimson halo behind the sphere.
         drawCircle(
             brush = Brush.radialGradient(
-                colorStops = arrayOf(
-                    0.0f to haloPrimary.copy(alpha = glowAlpha),
-                    0.48f to haloSecondary.copy(alpha = glowAlpha * 0.45f),
-                    1.0f to Color.Transparent
+                colors = listOf(
+                    primaryColor.copy(alpha = (glowStrength * 0.44f).coerceIn(0f, 0.58f)),
+                    primaryColor.copy(alpha = (glowStrength * 0.14f).coerceIn(0f, 0.22f)),
+                    Color.Transparent
                 ),
                 center = Offset(cx, cy),
-                radius = this.size.minDimension * 0.56f
+                radius = r * 1.65f
             ),
-            radius = this.size.minDimension * 0.56f,
+            radius = r * 1.65f,
             center = Offset(cx, cy)
         )
 
-        // Flanking live waveform bars when actively listening or speaking.
-        if ((state == OrbState.SPEAKING || state == OrbState.LISTENING) && pulseEnabled) {
-            val barCount = 5
-            val barWidth = 3.dp.toPx()
-            val barGap = 5.dp.toPx()
-            val maxHeight = this.size.minDimension * 0.14f * (0.45f + smoothedAudio * 0.9f)
-            val offsetFromCenter = sphereRadius + 14.dp.toPx()
-
-            for (i in 0 until barCount) {
-                val wave = abs(sin(elapsedTime * 5.2f + i * 0.9f))
-                val h = (6.dp.toPx() + maxHeight * wave * (1f - i * 0.14f)).coerceAtLeast(6.dp.toPx())
-                val barColor = if (state == OrbState.SPEAKING) {
-                    lerp(palette.orbSpeakingEnd, palette.orbSpeakingStart, i / (barCount - 1f))
-                } else {
-                    palette.orbListening
-                }.copy(alpha = (0.45f + 0.45f * wave).coerceIn(0.25f, 0.9f))
-
-                val dx = offsetFromCenter + i * (barWidth + barGap)
-                if (cx + dx + barWidth <= this.size.width + 24.dp.toPx()) {
-                    drawRoundRect(
-                        color = barColor,
-                        topLeft = Offset(cx + dx, cy - h / 2f),
-                        size = Size(barWidth, h),
-                        cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
-                    )
-                    drawRoundRect(
-                        color = barColor,
-                        topLeft = Offset(cx - dx - barWidth, cy - h / 2f),
-                        size = Size(barWidth, h),
-                        cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
-                    )
-                }
-            }
-        }
-
-        val projected = ArrayList<FibonacciSphere.ProjectedPoint>(sphere.points.size)
-        for (p in sphere.points) {
-            projected.add(sphere.project(p, angleY, angleX, sphereRadius, cx, cy))
-        }
-        projected.sortBy { it.depth }
-
-        val minX = cx - sphereRadius
-        val widthSpan = (sphereRadius * 2f).coerceAtLeast(1f)
-
-        for (pt in projected) {
-            val depthNorm = ((pt.depth + 1f) * 0.5f).coerceIn(0f, 1f)
-            val radius = baseDotPx * (0.48f + 0.88f * depthNorm) * pt.perspective
-            val alpha = ((0.22f + 0.78f * depthNorm) * orbAlpha).coerceIn(0.08f, 1f)
-
-            val dotColor = when (state) {
-                OrbState.STANDBY -> palette.orbStandby
-                OrbState.LISTENING -> lerp(palette.orbStandby, palette.orbListening, depthNorm)
-                OrbState.THINKING -> lerp(palette.orbStandby, palette.orbThinking, depthNorm)
-                OrbState.SPEAKING -> {
-                    val t = ((pt.screenX - minX) / widthSpan).coerceIn(0f, 1f)
-                    lerp(palette.orbSpeakingStart, palette.orbSpeakingEnd, t)
-                }
-            }
-
-            drawCircle(
-                color = dotColor.copy(alpha = alpha),
-                radius = radius,
-                center = Offset(pt.screenX, pt.screenY)
+        // Subtle outer HUD dashed/tick ring.
+        val outerR = r * 1.18f
+        val tickCount = 36
+        for (i in 0 until tickCount) {
+            val angle = (i * (360f / tickCount) + elapsed * if (state == OrbState.THINKING) 28f else 6f) * (PI / 180.0)
+            val cosA = cos(angle).toFloat()
+            val sinA = sin(angle).toFloat()
+            val innerTick = outerR - if (i % 6 == 0) 7.dp.toPx() else 3.5.dp.toPx()
+            drawLine(
+                color = primaryColor.copy(alpha = if (i % 6 == 0) 0.55f else 0.18f),
+                start = Offset(cx + cosA * innerTick, cy + sinA * innerTick),
+                end = Offset(cx + cosA * outerR, cy + sinA * outerR),
+                strokeWidth = if (i % 6 == 0) 1.6.dp.toPx() else 1.dp.toPx(),
+                cap = StrokeCap.Round
             )
         }
+
+        // Core obsidian sphere fill.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    lerp(coreBg, primaryColor, 0.18f),
+                    coreBg
+                ),
+                center = Offset(cx, cy),
+                radius = r
+            ),
+            radius = r,
+            center = Offset(cx, cy)
+        )
+
+        // Clipped layered symmetric horizontal wave ribbons (matching F.R.I.D.A.Y. panel 01).
+        clipCircle.reset()
+        clipCircle.addOval(
+            androidx.compose.ui.geometry.Rect(cx - r, cy - r, cx + r, cy + r)
+        )
+
+        clipPath(clipCircle) {
+            val samples = 64
+            val startX = cx - r
+            val spanW = r * 2f
+            val speed = when (state) {
+                OrbState.STANDBY -> 1.8f
+                OrbState.LISTENING -> 4.6f
+                OrbState.THINKING -> 6.8f
+                OrbState.SPEAKING -> 5.8f
+            }
+
+            // Outer translucent symmetric ribbon.
+            waveUpper.reset()
+            waveLower.reset()
+            for (i in 0..samples) {
+                val t = i.toFloat() / samples
+                val x = startX + t * spanW
+                val env = sin(t * PI).toFloat()
+                val mod = 0.55f + 0.45f * sin(t * 7.5f * PI.toFloat() - elapsed * speed)
+                val amp = r * 0.46f * waveGain * env * mod
+                if (i == 0) {
+                    waveUpper.moveTo(x, cy - amp)
+                    waveLower.moveTo(x, cy + amp)
+                } else {
+                    waveUpper.lineTo(x, cy - amp)
+                    waveLower.lineTo(x, cy + amp)
+                }
+            }
+            waveUpper.lineTo(cx + r, cy)
+            waveUpper.lineTo(cx - r, cy)
+            waveUpper.close()
+            waveLower.lineTo(cx + r, cy)
+            waveLower.lineTo(cx - r, cy)
+            waveLower.close()
+
+            val ribbonBrush = Brush.horizontalGradient(
+                colors = listOf(
+                    primaryColor.copy(alpha = 0.25f),
+                    secondaryColor.copy(alpha = 0.72f),
+                    primaryColor.copy(alpha = 0.85f),
+                    secondaryColor.copy(alpha = 0.72f),
+                    primaryColor.copy(alpha = 0.25f)
+                ),
+                startX = startX,
+                endX = startX + spanW
+            )
+            drawPath(path = waveUpper, brush = ribbonBrush)
+            drawPath(path = waveLower, brush = ribbonBrush)
+
+            // Secondary crisp overlapping wave lines for Stark holographic depth.
+            val layers = 3
+            for (layer in 0 until layers) {
+                val phase = layer * 1.45f
+                val ampScale = 0.52f - layer * 0.11f
+                waveLine.reset()
+                for (i in 0..samples) {
+                    val t = i.toFloat() / samples
+                    val x = startX + t * spanW
+                    val env = sin(t * PI).toFloat()
+                    val yOff = sin(t * (5.2f + layer * 1.6f) * PI.toFloat() + elapsed * (speed + layer * 0.8f) + phase)
+                    val y = cy + yOff * r * ampScale * waveGain * env
+                    if (i == 0) waveLine.moveTo(x, y) else waveLine.lineTo(x, y)
+                }
+                drawPath(
+                    path = waveLine,
+                    color = lerp(primaryColor, Color.White, 0.35f - layer * 0.08f)
+                        .copy(alpha = (0.90f - layer * 0.20f).coerceIn(0.3f, 0.95f)),
+                    style = Stroke(width = (2.1f - layer * 0.45f).dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
+
+            // Center luminous horizon filament.
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.85f),
+                        Color.Transparent
+                    ),
+                    startX = startX,
+                    endX = startX + spanW
+                ),
+                start = Offset(startX, cy),
+                end = Offset(startX + spanW, cy),
+                strokeWidth = 1.4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Crisp inner sphere rim border.
+        drawCircle(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    secondaryColor.copy(alpha = 0.82f),
+                    primaryColor.copy(alpha = 0.45f),
+                    secondaryColor.copy(alpha = 0.72f)
+                ),
+                start = Offset(cx - r, cy - r),
+                end = Offset(cx + r, cy + r)
+            ),
+            radius = r,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.8.dp.toPx())
+        )
     }
 }
