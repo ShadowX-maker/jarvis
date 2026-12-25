@@ -58,6 +58,7 @@ fun PrivacyShieldView(
     docsFolderUri: String?,
     onPickDocsFolder: () -> Unit,
     onClearDocsFolder: () -> Unit,
+    onRunDiagnostics: () -> String,
     onBack: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
@@ -65,6 +66,7 @@ fun PrivacyShieldView(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var refreshTick by remember { mutableIntStateOf(0) }
+    var diagSummary by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -76,12 +78,14 @@ fun PrivacyShieldView(
     }
 
     val micGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.RECORD_AUDIO) }
+    val cameraGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.CAMERA) }
     val contactsGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CONTACTS) }
     val callGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.CALL_PHONE) }
     val locationGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
     val calendarGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CALENDAR) }
     val callLogGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CALL_LOG) }
     val phoneStateGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_PHONE_STATE) }
+    val usageStatsGranted = remember(refreshTick) { com.jarvis.assistant.tools.FocusCoachHelper.hasUsageStatsPermission(context) }
     val accessibilityOn = remember(refreshTick) { JarvisAccessibilityService.isEnabled(context) }
     val notificationsOn = remember(refreshTick) { JarvisNotificationListener.isEnabled(context) }
     val exactAlarmsOn = remember(refreshTick) {
@@ -183,9 +187,13 @@ fun PrivacyShieldView(
         JarvisCard {
             ShieldRow("Microphone", if (micGranted) "Granted" else "Denied", positive = micGranted)
             HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Camera (on-demand)", if (cameraGranted) "Granted" else "Ask on use", positive = cameraGranted)
+            HairlineDivider(Modifier.padding(start = 16.dp))
             ShieldRow("Phone control", if (accessibilityOn) "On" else "Off", positive = accessibilityOn)
             HairlineDivider(Modifier.padding(start = 16.dp))
             ShieldRow("Notification reader", if (notificationsOn) "On" else "Off", positive = notificationsOn)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Usage Access (Focus Coach)", if (usageStatsGranted) "Granted" else "Optional", positive = usageStatsGranted)
             HairlineDivider(Modifier.padding(start = 16.dp))
             ShieldRow("Calendar (read-only)", if (calendarGranted) "Granted" else "Ask on use", positive = calendarGranted)
             HairlineDivider(Modifier.padding(start = 16.dp))
@@ -203,6 +211,56 @@ fun PrivacyShieldView(
         }
 
         Spacer(modifier = Modifier.height(20.dp))
+
+        JarvisSectionHeader("Device Diagnostics")
+        JarvisCard {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = diagSummary ?: "Check battery thermals, RAM, storage, network, and noisy apps.",
+                    style = JarvisTypography.bodySmall,
+                    color = palette.secondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.background)
+                        .clickable { diagSummary = onRunDiagnostics() }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Run Diagnostics",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.cyan
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.surfaceVariant)
+                .clickable { com.jarvis.assistant.tools.FocusCoachHelper.openUsageStatsSettings(context) }
+                .padding(vertical = 12.dp)
+        ) {
+            Text(
+                text = "Open Usage Access Settings",
+                style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.primary
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Box(
             contentAlignment = Alignment.Center,

@@ -29,13 +29,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.data.JarvisContactStore
+import com.jarvis.assistant.data.JarvisModeStore
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
  * Modern card-based opt-in settings screen for Friday Proactive Triggers,
- * Call Briefings, VIP Priority Callers, and Relationship Aliases.
+ * Call Briefings, Commute Mode, Focus Coach, Place/Wi-Fi Modes, VIP Callers, and Aliases.
  */
 @Composable
 fun ProactiveView(
@@ -44,6 +45,11 @@ fun ProactiveView(
     urgentBurstEnabled: Boolean,
     quietHoursEnabled: Boolean,
     callBriefingEnabled: Boolean,
+    commuteModeEnabled: Boolean,
+    focusActive: Boolean,
+    focusLabel: String,
+    savedModes: List<JarvisModeStore.ModeProfile>,
+    activeModeName: String,
     vipContacts: List<String>,
     contactAliases: List<JarvisContactStore.ContactAlias>,
     onToggleLowBattery: (Boolean) -> Unit,
@@ -51,6 +57,9 @@ fun ProactiveView(
     onToggleUrgentBurst: (Boolean) -> Unit,
     onToggleQuietHours: (Boolean) -> Unit,
     onToggleCallBriefing: (Boolean) -> Unit,
+    onToggleCommuteMode: (Boolean) -> Unit,
+    onToggleFocusSession: () -> Unit,
+    onDeleteMode: (String) -> Unit,
     onRemoveVip: (String) -> Unit,
     onRemoveAlias: (String) -> Unit,
     onBack: () -> Unit,
@@ -118,6 +127,102 @@ fun ProactiveView(
                     checked = callBriefingEnabled,
                     onToggle = onToggleCallBriefing
                 )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                ProactiveToggleRow(
+                    icon = JarvisIcons.SoundWave,
+                    label = "Commute Mode",
+                    subtitle = "Quick briefing prompt on Bluetooth/earbuds connect",
+                    checked = commuteModeEnabled,
+                    onToggle = onToggleCommuteMode
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            JarvisSectionHeader("Focus Coach (Tokna Engine)")
+            JarvisCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (focusActive) "Focus Active: ${focusLabel.ifBlank { "Deep Focus" }}" else "Start 45-min Focus Session",
+                            style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                            color = if (focusActive) palette.success else palette.primary
+                        )
+                        Text(
+                            text = if (focusActive) "Tap to stop focus coaching" else "Opt-in distraction alerts via Usage Access",
+                            style = JarvisTypography.bodySmall,
+                            color = palette.secondary
+                        )
+                    }
+                    Text(
+                        text = if (focusActive) "Stop" else "Start",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (focusActive) palette.error else palette.cyan,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onToggleFocusSession)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            JarvisSectionHeader("Place & Wi-Fi Modes (${savedModes.size})")
+            JarvisCard {
+                if (savedModes.isEmpty()) {
+                    Text(
+                        text = "Say \"Save College mode with Wi-Fi CampusNet\" to configure modes.",
+                        style = JarvisTypography.bodySmall,
+                        color = palette.secondary,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                } else {
+                    savedModes.forEachIndexed { idx, mode ->
+                        val isActive = activeModeName.equals(mode.name, ignoreCase = true)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isActive) "${mode.name} · Active" else mode.name,
+                                    style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                                    color = if (isActive) palette.success else palette.primary
+                                )
+                                val detail = listOfNotNull(
+                                    mode.wifiSsid.takeIf { it.isNotBlank() }?.let { "Wi-Fi: $it" },
+                                    mode.skillName.takeIf { it.isNotBlank() }?.let { "Skill: $it" },
+                                    if (mode.focusEnabled) "Focus" else null
+                                ).joinToString(" · ")
+                                if (detail.isNotEmpty()) {
+                                    Text(text = detail, style = JarvisTypography.bodySmall, color = palette.secondary)
+                                }
+                            }
+                            Text(
+                                text = "Remove",
+                                style = JarvisTypography.labelMedium,
+                                color = palette.error,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onDeleteMode(mode.name) }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (idx < savedModes.lastIndex) {
+                            HairlineDivider(Modifier.padding(start = 16.dp))
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))

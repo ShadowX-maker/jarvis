@@ -48,6 +48,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.jarvis.assistant.data.AgentPlanTracker
 import com.jarvis.assistant.tools.ClipboardHelper
 import com.jarvis.assistant.ui.orb.JarvisOrb
 import com.jarvis.assistant.ui.orb.OrbState
@@ -60,8 +61,9 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
  * Modern Friday Home Screen: privacy pill, glowing 3D Fibonacci Orb, active tool chip,
- * interactive Co-Pilot card (Share / Clipboard), live transcript card, quick-action pills,
- * Mute / Mic-or-Stop / Speaker voice controls, hidden debug drawer, and 5-tab bottom nav bar.
+ * interactive Co-Pilot card (Share / Clipboard), live multi-step Execution HUD card,
+ * live transcript card, quick-action pills, Mute / Mic-or-Stop / Speaker voice controls,
+ * hidden debug drawer, and 5-tab bottom nav bar.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -76,6 +78,8 @@ fun HomeScreen(
     liveCaption: String,
     activeToolLabel: String?,
     sharedItem: ClipboardHelper.SharedItem?,
+    hudPlan: AgentPlanTracker.PlanSnapshot?,
+    focusActiveLabel: String?,
     onOrbTap: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleSpeaker: () -> Unit,
@@ -85,6 +89,7 @@ fun HomeScreen(
     onSaveSharedNote: () -> Unit,
     onSaveSharedTask: () -> Unit,
     onDismissShared: () -> Unit,
+    onDismissHudPlan: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
@@ -306,6 +311,73 @@ fun HomeScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // Visible Multi-Step Execution HUD Card (#12)
+            if (hudPlan != null && hudPlan.steps.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.cyan.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = hudPlan.title,
+                            style = JarvisTypography.statusMono,
+                            color = palette.cyan
+                        )
+                        Text(
+                            text = "Clear",
+                            style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                            color = palette.secondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onDismissHudPlan)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    hudPlan.steps.take(5).forEach { step ->
+                        val (icon, tint) = when (step.status) {
+                            AgentPlanTracker.StepStatus.DONE -> "✓" to palette.success
+                            AgentPlanTracker.StepStatus.RUNNING -> "▸" to palette.cyan
+                            AgentPlanTracker.StepStatus.FAILED -> "✕" to palette.error
+                            AgentPlanTracker.StepStatus.WAITING -> "○" to palette.secondary
+                        }
+                        Text(
+                            text = "$icon ${step.label}",
+                            style = JarvisTypography.bodySmall.copy(fontSize = 12.sp),
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            if (!focusActiveLabel.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.success.copy(alpha = 0.14f))
+                        .border(1.dp, palette.success.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Focus Active: $focusActiveLabel",
+                        style = JarvisTypography.statusMono,
+                        color = palette.success
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             // Rounded live transcript / idle prompt card.

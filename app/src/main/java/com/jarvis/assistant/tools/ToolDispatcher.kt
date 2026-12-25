@@ -4,9 +4,11 @@ import android.content.Context
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.jarvis.assistant.audio.ChimePlayer
+import com.jarvis.assistant.data.AgentPlanTracker
 import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.data.JarvisMemoryStore
+import com.jarvis.assistant.data.JarvisModeStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.data.JarvisSkillScheduleStore
@@ -14,6 +16,7 @@ import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
+import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
@@ -25,8 +28,8 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 59 tools with safety guards, 25-step budget, 3-repeat stuck check,
- * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
+ * Dispatches all 72 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * timeout protection, cancel flag, live HUD step tracking, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
     context: Context,
@@ -37,6 +40,7 @@ class ToolDispatcher(
     private val skillStore: JarvisSkillStore,
     private val skillScheduleStore: JarvisSkillScheduleStore,
     private val contactStore: JarvisContactStore,
+    private val modeStore: JarvisModeStore,
     private val onVoiceSwitched: (String) -> Unit
 ) {
 
@@ -109,14 +113,28 @@ class ToolDispatcher(
             stepsUsed++
         }
 
+        val timeoutSec = if (name == "see_camera") CAMERA_TIMEOUT_SECONDS else TOOL_TIMEOUT_SECONDS
+        if (name != "task_done" && name != "set_hud_plan") {
+            AgentPlanTracker.recordToolStep(name, name.replace('_', ' '), AgentPlanTracker.StepStatus.RUNNING)
+        }
+
         val future = executor.submit(Callable { executeTool(name, args) })
         val result = try {
-            future.get(TOOL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            future.get(timeoutSec, TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
             future.cancel(true)
-            fail("timeout", "Tool '$name' timed out after 5 seconds.")
+            fail("timeout", "Tool '$name' timed out after $timeoutSec seconds.")
         } catch (t: Throwable) {
             fail("tool_error", t.message ?: "Tool execution failed.")
+        }
+
+        if (name != "task_done" && name != "set_hud_plan") {
+            val ok = result.get("ok")?.asBoolean ?: false
+            AgentPlanTracker.recordToolStep(
+                name,
+                name.replace('_', ' '),
+                if (ok) AgentPlanTracker.StepStatus.DONE else AgentPlanTracker.StepStatus.FAILED
+            )
         }
 
         return recordAndReturn(name, result)
@@ -253,6 +271,23 @@ class ToolDispatcher(
                 video = args.bool("video", false),
                 userConfirmed = args.bool("user_confirmed", false)
             )
+            "see_camera" -> handleSeeCamera(args.str("question"))
+            "schedule_callback" -> handleScheduleCallback(args)
+            "save_mode" -> handleSaveMode(args)
+            "list_modes" -> handleListModes()
+            "activate_mode" -> handleActivateMode(args.str("name"))
+            "delete_mode" -> handleDeleteMode(args.str("name"))
+            "start_focus_mode" -> FocusCoachHelper.startFocus(
+                prefs = prefs,
+                minutes = args.int("minutes", 45),
+                label = args.str("label", "Deep Focus")
+            )
+            "stop_focus_mode" -> FocusCoachHelper.stopFocus(prefs)
+            "check_focus_status" -> FocusCoachHelper.checkFocusStatus(appContext, prefs)
+            "run_diagnostics" -> DiagnosticsHelper.runDiagnostics(appContext)
+            "set_hud_plan" -> handleSetHudPlan(args)
+            "capture_brain_dump" -> handleCaptureBrainDump(args)
+            "save_research_note" -> handleSaveResearchNote(args)
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -963,6 +998,199 @@ class ToolDispatcher(
         }
     }
 
+    private fun handleSeeCamera(question: String): JsonObject {
+        val sender = imageSender
+            ?: return fail("session_inactive", "Live voice vision stream is not active right now.")
+        val result = runBlocking { CameraSnapshotActivity.captureJpeg(appContext) }
+        return result.fold(
+            onSuccess = { jpegBytes ->
+                sender(jpegBytes)
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("bytes_sent", jpegBytes.size)
+                    if (question.isNotBlank()) addProperty("focus", question.trim())
+                    addProperty("message", "Camera snapshot captured and streamed. Describe what you see clearly.")
+                }
+            },
+            onFailure = { err ->
+                fail("camera_failed", err.message ?: "Could not capture camera snapshot.")
+            }
+        )
+    }
+
+    private fun handleScheduleCallback(args: JsonObject): JsonObject {
+        val rawContact = args.str("contact").trim()
+        if (rawContact.isEmpty()) return fail("invalid_arg", "Provide a contact name or alias to call back.")
+        val resolved = contactStore.resolveAlias(rawContact)
+        val reason = args.str("reason").trim()
+        val label = if (reason.isNotEmpty()) "Call back $resolved — $reason" else "Call back $resolved"
+        val res = handleSetReminder(
+            text = label,
+            minutesFromNow = args.optInt("minutes_from_now") ?: if (args.optInt("hour") == null) 30 else null,
+            hour = args.optInt("hour"),
+            minute = args.optInt("minute"),
+            daysFromNow = args.optInt("days_from_now")
+        )
+        if (res.get("ok")?.asBoolean == true && resolved != rawContact) {
+            res.addProperty("resolved_alias", resolved)
+        }
+        return res
+    }
+
+    private fun handleSaveMode(args: JsonObject): JsonObject {
+        return modeStore.saveMode(
+            rawName = args.str("name"),
+            rawWifiSsid = args.str("wifi_ssid"),
+            rawSkillName = args.str("skill_name"),
+            focusEnabled = args.bool("focus_enabled", false)
+        ).fold(
+            onSuccess = { mode ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("name", mode.name)
+                    if (mode.wifiSsid.isNotEmpty()) addProperty("wifi_ssid", mode.wifiSsid)
+                    if (mode.skillName.isNotEmpty()) addProperty("skill_name", mode.skillName)
+                    addProperty("focus_enabled", mode.focusEnabled)
+                    addProperty("message", "Saved mode '${mode.name}'.")
+                }
+            },
+            onFailure = { err -> fail("mode_error", err.message ?: "Could not save mode.") }
+        )
+    }
+
+    private fun handleListModes(): JsonObject {
+        val modes = modeStore.getModes()
+        val active = modeStore.getActiveMode()
+        val arr = JsonArray()
+        for (m in modes) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("name", m.name)
+                    if (m.wifiSsid.isNotEmpty()) addProperty("wifi_ssid", m.wifiSsid)
+                    if (m.skillName.isNotEmpty()) addProperty("skill_name", m.skillName)
+                    addProperty("focus_enabled", m.focusEnabled)
+                    addProperty("active", active.equals(m.name, ignoreCase = true))
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("active_mode", active)
+            addProperty("count", modes.size)
+            add("modes", arr)
+        }
+    }
+
+    private fun handleActivateMode(rawName: String): JsonObject {
+        val mode = modeStore.findMode(rawName)
+            ?: return fail("mode_not_found", "No saved mode matched '$rawName'. Use list_modes to see modes.")
+        modeStore.setActiveMode(mode.name)
+        var skillMsg = ""
+        if (mode.skillName.isNotBlank()) {
+            val sr = handleRunSkill(mode.skillName)
+            skillMsg = if (sr.get("ok")?.asBoolean == true) "Ran skill '${mode.skillName}'." else "Skill '${mode.skillName}' had an issue."
+        }
+        var focusMsg = ""
+        if (mode.focusEnabled) {
+            FocusCoachHelper.startFocus(prefs, 45, mode.name)
+            focusMsg = "Started 45-min focus session."
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("mode", mode.name)
+            addProperty("message", listOf("Activated ${mode.name} mode.", skillMsg, focusMsg).filter { it.isNotBlank() }.joinToString(" "))
+        }
+    }
+
+    private fun handleDeleteMode(rawName: String): JsonObject {
+        if (rawName.isBlank()) return fail("invalid_arg", "Provide mode name to delete.")
+        return if (modeStore.deleteMode(rawName)) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Deleted mode '$rawName'.")
+            }
+        } else {
+            fail("mode_not_found", "No saved mode named '$rawName'.")
+        }
+    }
+
+    private fun handleSetHudPlan(args: JsonObject): JsonObject {
+        val title = args.str("title", "Multi-Step Plan")
+        val steps = args.stringList("steps")
+        if (steps.isEmpty()) return fail("invalid_arg", "Provide at least 1 step for the HUD plan.")
+        AgentPlanTracker.startPlan(title, steps)
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("title", title)
+            addProperty("steps", steps.size)
+            addProperty("message", "HUD plan displayed with ${steps.size} step(s).")
+        }
+    }
+
+    private fun handleCaptureBrainDump(args: JsonObject): JsonObject {
+        val facts = args.stringList("facts")
+        val tasks = args.stringList("tasks")
+        val notes = args.stringList("notes")
+        val remText = args.str("reminder_text").trim()
+        val remMin = args.optInt("reminder_minutes")
+
+        var savedFacts = 0
+        var savedTasks = 0
+        var savedNotes = 0
+        var savedReminder = false
+
+        facts.forEach { if (memoryStore.rememberFact(it, "general").isSuccess) savedFacts++ }
+        tasks.forEach { if (taskStore.addTask(it, "Brain Dump").isSuccess) savedTasks++ }
+        notes.forEach { if (memoryStore.saveNote(it).isSuccess) savedNotes++ }
+        if (remText.isNotEmpty()) {
+            val r = handleSetReminder(remText, remMin ?: 60, null, null, null)
+            savedReminder = r.get("ok")?.asBoolean == true
+        }
+
+        val total = savedFacts + savedTasks + savedNotes + if (savedReminder) 1 else 0
+        if (total == 0) {
+            return fail("empty_dump", "Provide at least one fact, task, note, or reminder to organize.")
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("facts_saved", savedFacts)
+            addProperty("tasks_saved", savedTasks)
+            addProperty("notes_saved", savedNotes)
+            addProperty("reminder_saved", savedReminder)
+            addProperty(
+                "message",
+                "Organized brain dump: $savedFacts fact(s), $savedTasks task(s), $savedNotes note(s)" +
+                    if (savedReminder) ", and 1 reminder." else "."
+            )
+        }
+    }
+
+    private fun handleSaveResearchNote(args: JsonObject): JsonObject {
+        val title = args.str("title").trim()
+        val summary = args.str("summary").trim()
+        if (title.isEmpty() || summary.isEmpty()) {
+            return fail("invalid_arg", "Both title and summary are required.")
+        }
+        val formatted = "[Research: $title]\n$summary".take(1_200)
+        val noteRes = memoryStore.saveNote(formatted)
+        if (noteRes.isFailure) {
+            return fail("note_error", noteRes.exceptionOrNull()?.message ?: "Could not save research sheet.")
+        }
+        val actionTasks = args.stringList("action_tasks")
+        var taskCount = 0
+        actionTasks.forEach { if (taskStore.addTask(it, title.take(40)).isSuccess) taskCount++ }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("note_id", noteRes.getOrThrow().id)
+            addProperty("tasks_added", taskCount)
+            addProperty(
+                "message",
+                "Saved research sheet '$title' as note #${noteRes.getOrThrow().id}" +
+                    if (taskCount > 0) " with $taskCount follow-up task(s)." else "."
+            )
+        }
+    }
+
     private fun handleSetVoice(rawName: String): JsonObject {
         val matched = JarvisConstants.ALL_VOICES.firstOrNull {
             it.equals(rawName.trim(), ignoreCase = true)
@@ -1032,9 +1260,17 @@ class ToolDispatcher(
         return if (el.isJsonNull) default else runCatching { el.asBoolean }.getOrDefault(default)
     }
 
+    private fun JsonObject.stringList(key: String): List<String> {
+        val arr = runCatching { getAsJsonArray(key) }.getOrNull() ?: return emptyList()
+        return arr.mapNotNull { el ->
+            runCatching { el.asString.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        }
+    }
+
     companion object {
         private const val MAX_STEPS = 25
         private const val TOOL_TIMEOUT_SECONDS = 5L
+        private const val CAMERA_TIMEOUT_SECONDS = 35L
         private const val MAX_AUDIT_ENTRIES = 50
     }
 }

@@ -91,6 +91,40 @@ class MainActivity : ComponentActivity() {
         maybeShowBatteryPrompt()
     }
 
+    private var backupDialogMode by mutableStateOf<String?>(null)
+    private var backupPassphrase by mutableStateOf("")
+    private var pendingImportUri by mutableStateOf<Uri?>(null)
+    private var backupStatusMessage by mutableStateOf<String?>(null)
+
+    private val backupExportLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val pass = backupPassphrase
+        backupPassphrase = ""
+        if (uri == null) return@registerForActivityResult
+        controller.exportBrainBackup(pass).onSuccess { encrypted ->
+            runCatching {
+                contentResolver.openOutputStream(uri)?.use { it.write(encrypted.toByteArray(Charsets.UTF_8)) }
+            }.onSuccess {
+                backupStatusMessage = "Encrypted backup exported successfully."
+            }.onFailure { err ->
+                backupStatusMessage = err.message ?: "Failed to write backup file."
+            }
+        }.onFailure { err ->
+            backupStatusMessage = err.message ?: "Backup encryption failed."
+        }
+    }
+
+    private val backupImportLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            pendingImportUri = uri
+            backupPassphrase = ""
+            backupDialogMode = "import"
+        }
+    }
+
     private val docsFolderLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -131,8 +165,11 @@ class MainActivity : ComponentActivity() {
             val skillSchedules by controller.skillScheduleStore.schedulesFlow.collectAsState()
             val vipContacts by controller.contactStore.vipFlow.collectAsState()
             val contactAliases by controller.contactStore.aliasesFlow.collectAsState()
+            val savedModes by controller.modeStore.modesFlow.collectAsState()
+            val activeModeName by controller.modeStore.activeModeFlow.collectAsState()
             val docsFolderUri by controller.prefs.docsFolderUriFlow.collectAsState()
             val sharedItem by controller.sharedItem.collectAsState()
+            val hudPlan by controller.hudPlan.collectAsState()
             val liveCaption by controller.liveCaption.collectAsState()
             val activeToolLabel by controller.activeToolLabel.collectAsState()
             val transcriptEntries by controller.transcriptEntries.collectAsState()
@@ -144,12 +181,21 @@ class MainActivity : ComponentActivity() {
             val proactiveUrgentBurst by controller.prefs.proactiveUrgentBurstFlow.collectAsState()
             val proactiveQuietHours by controller.prefs.proactiveQuietHoursFlow.collectAsState()
             val callBriefingEnabled by controller.prefs.callBriefingEnabledFlow.collectAsState()
+            val commuteModeEnabled by controller.prefs.commuteModeEnabledFlow.collectAsState()
+            val focusActive by controller.prefs.focusActiveFlow.collectAsState()
+            val focusLabel by controller.prefs.focusLabelFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
             val (pendingTasksCount, completedTodayCount) = remember(savedTasks) {
                 controller.taskStore.getTodayStats()
             }
-            val proactiveOnCount = listOf(proactiveLowBattery, proactiveMorning, proactiveUrgentBurst, callBriefingEnabled).count { it }
+            val proactiveOnCount = listOf(
+                proactiveLowBattery,
+                proactiveMorning,
+                proactiveUrgentBurst,
+                callBriefingEnabled,
+                commuteModeEnabled
+            ).count { it }
             val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
             var route by remember { mutableStateOf(Route.HOME) }
@@ -196,6 +242,8 @@ class MainActivity : ComponentActivity() {
                                 liveCaption = liveCaption,
                                 activeToolLabel = activeToolLabel,
                                 sharedItem = sharedItem,
+                                hudPlan = hudPlan,
+                                focusActiveLabel = if (focusActive) focusLabel.ifBlank { "Deep Focus" } else null,
                                 onOrbTap = { controller.toggleManualSession() },
                                 onToggleMute = { controller.toggleMicMute() },
                                 onToggleSpeaker = { controller.toggleSpeaker() },
@@ -205,6 +253,7 @@ class MainActivity : ComponentActivity() {
                                 onSaveSharedNote = { controller.saveSharedAsNote() },
                                 onSaveSharedTask = { controller.saveSharedAsTask() },
                                 onDismissShared = { controller.clearSharedItem() },
+                                onDismissHudPlan = { controller.clearHudPlan() },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.HOME
                                     route = Route.HISTORY
@@ -312,6 +361,13 @@ class MainActivity : ComponentActivity() {
                                 onClearCompletedTasks = { controller.taskStore.clearCompleted() },
                                 onForgetFact = { fact -> controller.memoryStore.forgetFact(fact) },
                                 onDeleteNote = { id -> controller.memoryStore.deleteNote(id) },
+                                onExportBackup = {
+                                    backupPassphrase = ""
+                                    backupDialogMode = "export"
+                                },
+                                onImportBackup = {
+                                    runCatching { backupImportLauncher.launch(arrayOf("application/json", "text/*")) }
+                                },
                                 onClearAll = { controller.memoryStore.clearAll() },
                                 onBack = { route = Route.HOME },
                                 onSelectNavTab = navigateTab
@@ -355,6 +411,11 @@ class MainActivity : ComponentActivity() {
                                 urgentBurstEnabled = proactiveUrgentBurst,
                                 quietHoursEnabled = proactiveQuietHours,
                                 callBriefingEnabled = callBriefingEnabled,
+                                commuteModeEnabled = commuteModeEnabled,
+                                focusActive = focusActive,
+                                focusLabel = focusLabel,
+                                savedModes = savedModes,
+                                activeModeName = activeModeName,
                                 vipContacts = vipContacts,
                                 contactAliases = contactAliases,
                                 onToggleLowBattery = { controller.prefs.setProactiveLowBatteryEnabled(it) },
@@ -373,6 +434,20 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 },
+                                onToggleCommuteMode = { enabled ->
+                                    controller.prefs.setCommuteModeEnabled(enabled)
+                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        permissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
+                                    }
+                                },
+                                onToggleFocusSession = {
+                                    if (focusActive) {
+                                        com.jarvis.assistant.tools.FocusCoachHelper.stopFocus(controller.prefs)
+                                    } else {
+                                        com.jarvis.assistant.tools.FocusCoachHelper.startFocus(controller.prefs, 45, "Deep Focus")
+                                    }
+                                },
+                                onDeleteMode = { name -> controller.modeStore.deleteMode(name) },
                                 onRemoveVip = { name -> controller.contactStore.removeVip(name) },
                                 onRemoveAlias = { alias -> controller.contactStore.deleteAlias(alias) },
                                 onBack = { route = Route.HOME },
@@ -384,6 +459,7 @@ class MainActivity : ComponentActivity() {
                                 docsFolderUri = docsFolderUri,
                                 onPickDocsFolder = { runCatching { docsFolderLauncher.launch(null) } },
                                 onClearDocsFolder = { controller.prefs.setDocsFolderUri(null) },
+                                onRunDiagnostics = { controller.runDiagnosticsSummary() },
                                 onBack = { route = Route.SETTINGS }
                             )
 
@@ -404,6 +480,47 @@ class MainActivity : ComponentActivity() {
                                 controller.prefs.markBatteryPromptShown()
                                 showBatteryPrompt = false
                             }
+                        )
+                    }
+
+                    val activeBackupMode = backupDialogMode
+                    if (activeBackupMode != null) {
+                        BackupPassphraseOverlay(
+                            isExport = activeBackupMode == "export",
+                            passphrase = backupPassphrase,
+                            onPassphraseChange = { backupPassphrase = it },
+                            onConfirm = {
+                                val pass = backupPassphrase
+                                backupDialogMode = null
+                                if (activeBackupMode == "export") {
+                                    runCatching { backupExportLauncher.launch("friday-brain-backup.json") }
+                                } else {
+                                    val uri = pendingImportUri
+                                    pendingImportUri = null
+                                    backupPassphrase = ""
+                                    if (uri != null) {
+                                        val content = runCatching {
+                                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                        }.getOrNull().orEmpty()
+                                        controller.importBrainBackup(content, pass)
+                                            .onSuccess { msg -> backupStatusMessage = msg }
+                                            .onFailure { err -> backupStatusMessage = err.message ?: "Restore failed." }
+                                    }
+                                }
+                            },
+                            onDismiss = {
+                                backupDialogMode = null
+                                backupPassphrase = ""
+                                pendingImportUri = null
+                            }
+                        )
+                    }
+
+                    val activeBackupMsg = backupStatusMessage
+                    if (activeBackupMsg != null) {
+                        BackupStatusOverlay(
+                            message = activeBackupMsg,
+                            onDismiss = { backupStatusMessage = null }
                         )
                     }
                 }
@@ -551,6 +668,152 @@ private fun BatteryExemptionOverlay(
                 ) {
                     Text(
                         text = "Allow",
+                        style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupPassphraseOverlay(
+    isExport: Boolean,
+    passphrase: String,
+    onPassphraseChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalJarvisPalette.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.surfaceVariant)
+                .border(1.dp, palette.divider, RoundedCornerShape(20.dp))
+                .padding(22.dp)
+        ) {
+            Text(
+                text = if (isExport) "Export Encrypted Backup" else "Restore Encrypted Backup",
+                style = JarvisTypography.titleLight,
+                color = palette.primary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Enter a passphrase (min 6 chars) to encrypt/decrypt your memories, notes, tasks, aliases, VIPs, and modes with AES-256-GCM.",
+                style = JarvisTypography.bodySmall,
+                color = palette.secondary
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.background)
+                    .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                if (passphrase.isEmpty()) {
+                    Text(
+                        text = "Passphrase",
+                        style = JarvisTypography.bodyLight,
+                        color = palette.secondary
+                    )
+                }
+                androidx.compose.foundation.text.BasicTextField(
+                    value = passphrase,
+                    onValueChange = onPassphraseChange,
+                    singleLine = true,
+                    textStyle = JarvisTypography.bodyLight.copy(color = palette.primary),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(palette.cyan),
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.background)
+                        .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Text(text = "Cancel", style = JarvisTypography.labelLarge, color = palette.secondary)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.accentBlue)
+                        .clickable(onClick = onConfirm)
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = if (isExport) "Choose File" else "Restore",
+                        style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupStatusOverlay(
+    message: String,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalJarvisPalette.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(palette.surfaceVariant)
+                .border(1.dp, palette.divider, RoundedCornerShape(20.dp))
+                .padding(22.dp)
+        ) {
+            Text(text = "Encrypted Backup", style = JarvisTypography.titleLight, color = palette.primary)
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = message, style = JarvisTypography.bodyLight, color = palette.secondary)
+            Spacer(modifier = Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.accentBlue)
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        text = "OK",
                         style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = Color.White
                     )

@@ -6,8 +6,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.audio.ChimePlayer
+import com.jarvis.assistant.data.AgentPlanTracker
+import com.jarvis.assistant.data.BrainBackupManager
 import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.data.JarvisMemoryStore
+import com.jarvis.assistant.data.JarvisModeStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.data.JarvisSkillScheduleStore
@@ -16,6 +19,7 @@ import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.live.LiveVoiceSession
 import com.jarvis.assistant.tools.ClipboardHelper
+import com.jarvis.assistant.tools.DiagnosticsHelper
 import com.jarvis.assistant.tools.OfflineCommandRouter
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -44,6 +48,7 @@ class JarvisController private constructor(context: Context) {
     val skillStore = JarvisSkillStore(appContext)
     val skillScheduleStore = JarvisSkillScheduleStore(appContext)
     val contactStore = JarvisContactStore(appContext)
+    val modeStore = JarvisModeStore(appContext)
     private val transcriptBuffer = TranscriptBuffer()
 
     init {
@@ -63,6 +68,7 @@ class JarvisController private constructor(context: Context) {
         skillStore = skillStore,
         skillScheduleStore = skillScheduleStore,
         contactStore = contactStore,
+        modeStore = modeStore,
         onVoiceSwitched = {
             activeSession?.requestVoiceReconnect()
         }
@@ -290,6 +296,38 @@ class JarvisController private constructor(context: Context) {
         }.onFailure {
             showTransientError(it.message ?: "could not add task")
         }
+    }
+
+    val hudPlan: StateFlow<AgentPlanTracker.PlanSnapshot?> = AgentPlanTracker.planFlow
+
+    fun clearHudPlan() {
+        AgentPlanTracker.clear()
+    }
+
+    fun runDiagnosticsSummary(): String {
+        val report = DiagnosticsHelper.runDiagnostics(appContext)
+        return report.get("summary")?.asString ?: "Diagnostics complete."
+    }
+
+    fun exportBrainBackup(passphrase: String): Result<String> {
+        return BrainBackupManager.exportEncrypted(
+            passphrase = passphrase,
+            memoryStore = memoryStore,
+            taskStore = taskStore,
+            contactStore = contactStore,
+            modeStore = modeStore
+        )
+    }
+
+    fun importBrainBackup(envelopeJson: String, passphrase: String): Result<String> {
+        return BrainBackupManager.importEncrypted(
+            envelopeJson = envelopeJson,
+            passphrase = passphrase,
+            memoryStore = memoryStore,
+            taskStore = taskStore,
+            contactStore = contactStore,
+            modeStore = modeStore
+        )
     }
 
     fun setSoundFxEnabled(enabled: Boolean) {

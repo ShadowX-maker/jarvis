@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 59 screen, vision, memory, planning, skill, calendar, file, clipboard, contact, and call tools.
+ * Builds Gemini Live functionDeclarations for all 72 screen, vision, camera, memory, planning, skill, mode, focus, diagnostics, HUD, brain-dump, research, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -652,6 +652,140 @@ object ToolDeclarations {
 
             add(
                 decl(
+                    "see_camera",
+                    "Capture an on-demand photo snapshot from the phone camera and stream it to vision so you can inspect circuits, math problems, medicine strips, books, or real-world objects.",
+                    props = mapOf("question" to prop("string", "Optional focus question about what to look for"))
+                )
+            )
+
+            add(
+                decl(
+                    "schedule_callback",
+                    "Schedule a callback reminder for a contact name or relationship alias (e.g. Mom, Boss) with optional reason and time.",
+                    props = mapOf(
+                        "contact" to prop("string", "Contact name, alias, or phone number"),
+                        "minutes_from_now" to prop("integer", "Relative minutes from now (e.g. 30)"),
+                        "hour" to prop("integer", "24-hour clock hour (0..23)"),
+                        "minute" to prop("integer", "Minute (0..59)"),
+                        "days_from_now" to prop("integer", "Days offset (0=today, 1=tomorrow)"),
+                        "reason" to prop("string", "Optional callback reason")
+                    ),
+                    required = listOf("contact")
+                )
+            )
+
+            add(
+                decl(
+                    "save_mode",
+                    "Save a Place/Wi-Fi Mode (e.g. Home, College, Gym, Work) optionally linked to a Wi-Fi SSID, saved custom skill, and focus mode.",
+                    props = mapOf(
+                        "name" to prop("string", "Mode name"),
+                        "wifi_ssid" to prop("string", "Optional Wi-Fi network name"),
+                        "skill_name" to prop("string", "Optional saved custom skill to run when activated"),
+                        "focus_enabled" to prop("boolean", "True to start a 45-min focus session on activation")
+                    ),
+                    required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "list_modes",
+                    "List all saved Place/Wi-Fi modes and show which mode is active."
+                )
+            )
+
+            add(
+                decl(
+                    "activate_mode",
+                    "Activate a saved Place/Wi-Fi mode (runs its linked safe custom skill and starts focus mode if configured).",
+                    props = mapOf("name" to prop("string", "Mode name to activate")),
+                    required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "delete_mode",
+                    "Delete a saved Place/Wi-Fi mode.",
+                    props = mapOf("name" to prop("string", "Mode name to delete")),
+                    required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "start_focus_mode",
+                    "Start a Focus & Distraction Coach session (Tokna Engine) for a given number of minutes.",
+                    props = mapOf(
+                        "minutes" to prop("integer", "Duration in minutes (5..240, default 45)"),
+                        "label" to prop("string", "Session label, e.g. DSA Study")
+                    )
+                )
+            )
+
+            add(
+                decl(
+                    "stop_focus_mode",
+                    "Stop the currently active Focus Coach session."
+                )
+            )
+
+            add(
+                decl(
+                    "check_focus_status",
+                    "Check active Focus Coach session time left and opt-in UsageStats distraction alerts."
+                )
+            )
+
+            add(
+                decl(
+                    "run_diagnostics",
+                    "Run a suit-style phone diagnostics check: battery temp/health/voltage, RAM, storage, network, permissions, and noisy alert apps."
+                )
+            )
+
+            add(
+                decl(
+                    "set_hud_plan",
+                    "Show a live multi-step execution checklist card on the Home screen HUD for complex requests.",
+                    props = mapOf(
+                        "title" to prop("string", "Short plan title, e.g. Trip Prep"),
+                        "steps" to stringArrayProp("Ordered list of 1..8 step descriptions")
+                    ),
+                    required = listOf("title", "steps")
+                )
+            )
+
+            add(
+                decl(
+                    "capture_brain_dump",
+                    "Organize a rambling brain dump in one call by saving structured facts, tasks, notes, and optional reminder.",
+                    props = mapOf(
+                        "facts" to stringArrayProp("Short personal/project facts to remember"),
+                        "tasks" to stringArrayProp("Actionable tasks to add"),
+                        "notes" to stringArrayProp("Quick notes to save"),
+                        "reminder_text" to prop("string", "Optional single reminder text"),
+                        "reminder_minutes" to prop("integer", "Optional reminder minutes from now")
+                    )
+                )
+            )
+
+            add(
+                decl(
+                    "save_research_note",
+                    "Compile and save a crisp titled research or study sheet into Quick Notes (and optionally save action items as tasks).",
+                    props = mapOf(
+                        "title" to prop("string", "Topic or sheet title"),
+                        "summary" to prop("string", "Compiled crisp key points / comparison"),
+                        "action_tasks" to stringArrayProp("Optional follow-up tasks from the research")
+                    ),
+                    required = listOf("title", "summary")
+                )
+            )
+
+            add(
+                decl(
                     "task_done",
                     "Mark the multi-step phone task complete and reset the step budget.",
                     props = mapOf("summary" to prop("string", "Short plain-English summary")),
@@ -700,6 +834,14 @@ object ToolDeclarations {
                 enumValues.forEach { arr.add(it) }
                 add("enum", arr)
             }
+        }
+    }
+
+    private fun stringArrayProp(description: String): JsonObject {
+        return JsonObject().apply {
+            addProperty("type", "array")
+            addProperty("description", description)
+            add("items", JsonObject().apply { addProperty("type", "string") })
         }
     }
 }

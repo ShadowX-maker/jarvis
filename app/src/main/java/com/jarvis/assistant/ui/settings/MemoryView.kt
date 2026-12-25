@@ -56,6 +56,8 @@ fun MemoryView(
     onClearCompletedTasks: () -> Unit,
     onForgetFact: (String) -> Unit,
     onDeleteNote: (Int) -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
     onClearAll: () -> Unit,
     onBack: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
@@ -342,6 +344,51 @@ fun MemoryView(
                         if (idx < notes.lastIndex) {
                             HairlineDivider(Modifier.padding(start = 16.dp))
                         }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            JarvisSectionHeader("Encrypted Brain Backup")
+            JarvisCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.accentBlue)
+                            .clickable(onClick = onExportBackup)
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Export Backup",
+                            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.background)
+                            .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                            .clickable(onClick = onImportBackup)
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Restore Backup",
+                            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.cyan
+                        )
                     }
                 }
             }

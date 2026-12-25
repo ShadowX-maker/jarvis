@@ -79,6 +79,15 @@ class JarvisPreferences(context: Context) {
     private val _callBriefingEnabledFlow = MutableStateFlow(isCallBriefingEnabled())
     val callBriefingEnabledFlow: StateFlow<Boolean> = _callBriefingEnabledFlow.asStateFlow()
 
+    private val _commuteModeEnabledFlow = MutableStateFlow(isCommuteModeEnabled())
+    val commuteModeEnabledFlow: StateFlow<Boolean> = _commuteModeEnabledFlow.asStateFlow()
+
+    private val _focusActiveFlow = MutableStateFlow(isFocusActive() && getFocusEndMs() > System.currentTimeMillis())
+    val focusActiveFlow: StateFlow<Boolean> = _focusActiveFlow.asStateFlow()
+
+    private val _focusLabelFlow = MutableStateFlow(getFocusLabel())
+    val focusLabelFlow: StateFlow<String> = _focusLabelFlow.asStateFlow()
+
     fun getApiKey(): String? = securePrefs.getString(KEY_API_KEY, null)?.trim()?.ifBlank { null }
 
     fun setApiKey(rawKey: String) {
@@ -240,6 +249,29 @@ class JarvisPreferences(context: Context) {
         _callBriefingEnabledFlow.value = enabled
     }
 
+    fun isCommuteModeEnabled(): Boolean = prefs.getBoolean(KEY_COMMUTE_MODE, false)
+
+    fun setCommuteModeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_COMMUTE_MODE, enabled).apply()
+        _commuteModeEnabledFlow.value = enabled
+    }
+
+    fun isFocusActive(): Boolean = prefs.getBoolean(KEY_FOCUS_ACTIVE, false)
+
+    fun getFocusLabel(): String = prefs.getString(KEY_FOCUS_LABEL, "").orEmpty()
+
+    fun getFocusEndMs(): Long = prefs.getLong(KEY_FOCUS_END_MS, 0L)
+
+    fun setFocusSession(active: Boolean, label: String, endMs: Long) {
+        prefs.edit()
+            .putBoolean(KEY_FOCUS_ACTIVE, active)
+            .putString(KEY_FOCUS_LABEL, label)
+            .putLong(KEY_FOCUS_END_MS, endMs)
+            .apply()
+        _focusActiveFlow.value = active && endMs > System.currentTimeMillis()
+        _focusLabelFlow.value = label
+    }
+
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
 
     fun markBatteryPromptShown() {
@@ -278,6 +310,10 @@ class JarvisPreferences(context: Context) {
         private const val KEY_PROACTIVE_QUIET_HOURS = "proactive_quiet_hours"
         private const val KEY_DOCS_FOLDER_URI = "docs_folder_uri"
         private const val KEY_CALL_BRIEFING = "call_briefing_enabled"
+        private const val KEY_COMMUTE_MODE = "commute_mode_enabled"
+        private const val KEY_FOCUS_ACTIVE = "focus_active"
+        private const val KEY_FOCUS_LABEL = "focus_label"
+        private const val KEY_FOCUS_END_MS = "focus_end_ms"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
     }
 }
