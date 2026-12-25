@@ -47,6 +47,7 @@ class GeminiLiveClient(
         systemInstruction: String,
         includeTools: Boolean,
         enableGoogleSearch: Boolean = true,
+        modelId: String = JarvisConstants.GEMINI_MODEL,
         listener: Listener
     ) {
         val url = "${JarvisConstants.GEMINI_WS_ENDPOINT}?key=$apiKey"
@@ -58,7 +59,8 @@ class GeminiLiveClient(
                     voiceName = voiceName,
                     systemInstructionText = systemInstruction,
                     includeTools = includeTools,
-                    enableGoogleSearch = enableGoogleSearch
+                    enableGoogleSearch = enableGoogleSearch,
+                    modelId = modelId
                 )
                 ws.send(gson.toJson(setupPayload))
             }
@@ -245,7 +247,8 @@ class GeminiLiveClient(
         voiceName: String,
         systemInstructionText: String,
         includeTools: Boolean,
-        enableGoogleSearch: Boolean
+        enableGoogleSearch: Boolean,
+        modelId: String
     ): JsonObject {
         val prebuilt = JsonObject().apply { addProperty("voiceName", voiceName) }
         val voiceConfig = JsonObject().apply { add("prebuiltVoiceConfig", prebuilt) }
@@ -257,7 +260,7 @@ class GeminiLiveClient(
         }
 
         val setup = JsonObject().apply {
-            addProperty("model", JarvisConstants.GEMINI_MODEL)
+            addProperty("model", modelId)
             add("generationConfig", generationConfig)
             if (systemInstructionText.isNotBlank()) {
                 val sysParts = JsonArray().apply {
@@ -299,7 +302,10 @@ class GeminiLiveClient(
             .pingInterval(20, TimeUnit.SECONDS)
             .build()
 
-        suspend fun testConnection(apiKey: String): Boolean {
+        suspend fun testConnection(
+            apiKey: String,
+            modelId: String = JarvisConstants.GEMINI_MODEL
+        ): Boolean {
             val trimmed = apiKey.trim()
             if (trimmed.isEmpty()) return false
             val result = CompletableDeferred<Boolean>()
@@ -309,6 +315,7 @@ class GeminiLiveClient(
                 voiceName = JarvisConstants.DEFAULT_VOICE,
                 systemInstruction = "",
                 includeTools = false,
+                modelId = modelId,
                 listener = object : Listener {
                     override fun onSetupComplete() {
                         result.complete(true)

@@ -379,10 +379,14 @@ class MainActivity : ComponentActivity() {
                                 initialGeminiKey = controller.prefs.getApiKey().orEmpty(),
                                 initialGroqKey = controller.prefs.getGroqApiKey().orEmpty(),
                                 initialTavilyKey = controller.prefs.getTavilyApiKey().orEmpty(),
-                                onSaveAll = { gemini, groq, tavily ->
+                                initialSelectedModel = controller.prefs.getGeminiLiveModel(),
+                                initialAutoFallback = controller.prefs.isAutoModelFallbackEnabled(),
+                                onSaveAll = { gemini, groq, tavily, selectedModel, autoFallback ->
                                     controller.prefs.setApiKey(gemini)
                                     controller.prefs.setGroqApiKey(groq)
                                     controller.prefs.setTavilyApiKey(tavily)
+                                    controller.prefs.setGeminiLiveModel(selectedModel)
+                                    controller.prefs.setAutoModelFallbackEnabled(autoFallback)
                                     route = Route.SETTINGS
                                 },
                                 onClearGemini = { controller.prefs.clearApiKey() },

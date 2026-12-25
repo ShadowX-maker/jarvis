@@ -8,6 +8,7 @@ import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.audio.MicRecorder
 import com.jarvis.assistant.audio.PcmPlayer
 import com.jarvis.assistant.data.AutoMemoryExtractor
+import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisSkillStore
@@ -86,6 +87,9 @@ class LiveVoiceSession(
     private var triedSearchFallback = false
     @Volatile
     private var sharedContext: String? = null
+    @Volatile
+    private var currentModelId: String = JarvisConstants.GEMINI_MODEL
+    private val exhaustedModels = HashSet<String>()
 
     private var client: GeminiLiveClient? = null
     private var silenceWatchJob: Job? = null
@@ -105,6 +109,10 @@ class LiveVoiceSession(
         micMuted.set(initialMicMuted)
         speakerEnabled = initialSpeakerEnabled
         sharedContext = initialSharedContext?.trim()?.ifBlank { null }
+        synchronized(exhaustedModels) { exhaustedModels.clear() }
+        currentModelId = JarvisConstants.resolveInitialLiveModel(prefs.getGeminiLiveModel())
+        googleSearchEnabled = true
+        triedSearchFallback = false
         val apiKey = prefs.getApiKey()
         if (apiKey.isNullOrBlank()) {
             onError("add your api key in settings")
@@ -204,6 +212,7 @@ class LiveVoiceSession(
             systemInstruction = prompt,
             includeTools = true,
             enableGoogleSearch = googleSearchEnabled,
+            modelId = currentModelId,
             listener = object : GeminiLiveClient.Listener {
                 override fun onSetupComplete() {
                     setupCompleted = true
@@ -272,9 +281,12 @@ class LiveVoiceSession(
 
                 override fun onClosed(code: Int, reason: String) {
                     if (!active.get()) return
+                    if (JarvisConstants.shouldSwitchModelOnError(code, reason) && trySwitchFallbackModel()) {
+                        return
+                    }
                     val lowerReason = reason.lowercase()
-                    val isQuotaOrSearchError = code == 1011 || lowerReason.contains("quota") || lowerReason.contains("search")
-                    if (googleSearchEnabled && !triedSearchFallback && code != 1000 && (!setupCompleted || isQuotaOrSearchError)) {
+                    val isSearchError = lowerReason.contains("search")
+                    if (googleSearchEnabled && !triedSearchFallback && code != 1000 && (!setupCompleted || isSearchError)) {
                         googleSearchEnabled = false
                         triedSearchFallback = true
                         scope.launch {
@@ -291,6 +303,9 @@ class LiveVoiceSession(
 
                 override fun onFailure(errorSummary: String, isTransient: Boolean) {
                     if (!active.get()) return
+                    if (JarvisConstants.shouldSwitchModelOnError(0, errorSummary) && trySwitchFallbackModel()) {
+                        return
+                    }
                     if (!setupCompleted && googleSearchEnabled && !triedSearchFallback) {
                         googleSearchEnabled = false
                         triedSearchFallback = true
@@ -315,13 +330,36 @@ class LiveVoiceSession(
         )
     }
 
+    private fun trySwitchFallbackModel(): Boolean {
+        val nextModel = synchronized(exhaustedModels) {
+            exhaustedModels.add(currentModelId)
+            JarvisConstants.nextFallbackModel(
+                currentModel = currentModelId,
+                exhaustedModels = exhaustedModels,
+                autoFallbackEnabled = prefs.isAutoModelFallbackEnabled()
+            )
+        } ?: return false
+        currentModelId = nextModel
+        googleSearchEnabled = true
+        triedSearchFallback = false
+        reconnectCount = 0
+        onError("limit hit · switched to ${JarvisConstants.shortLabelForModel(nextModel)}")
+        scope.launch {
+            delay(250L)
+            if (active.get()) reconnectQuietly()
+        }
+        return true
+    }
+
     private fun formatCloseError(code: Int, reason: String): String {
         val lower = reason.lowercase()
+        val label = JarvisConstants.shortLabelForModel(currentModelId)
         return when {
             lower.contains("quota") || lower.contains("billing") || lower.contains("resource has been exhausted") ->
-                "api quota exceeded · check ai studio"
+                if (prefs.isAutoModelFallbackEnabled()) "all voice models hit quota limit"
+                else "$label quota exceeded · check settings"
             lower.contains("api key") || lower.contains("unauthorized") || code == 1008 ->
-                "invalid api key or model access"
+                "invalid api key or model access ($label)"
             reason.isNotBlank() ->
                 "ws $code ${reason.take(48).lowercase().trim()}"
             else ->

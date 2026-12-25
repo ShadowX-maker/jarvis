@@ -148,6 +148,24 @@ class JarvisPreferences(context: Context) {
         _hasTavilyApiKeyFlow.value = false
     }
 
+    fun getGeminiLiveModel(): String {
+        val saved = prefs.getString(KEY_GEMINI_LIVE_MODEL, JarvisConstants.GEMINI_LIVE_MODEL_AUTO)
+        val validIds = JarvisConstants.GEMINI_LIVE_MODELS.map { it.id }
+        return if (saved != null && saved in validIds) saved else JarvisConstants.GEMINI_LIVE_MODEL_AUTO
+    }
+
+    fun setGeminiLiveModel(modelId: String) {
+        val validIds = JarvisConstants.GEMINI_LIVE_MODELS.map { it.id }
+        val normalized = if (modelId in validIds) modelId else JarvisConstants.GEMINI_LIVE_MODEL_AUTO
+        prefs.edit().putString(KEY_GEMINI_LIVE_MODEL, normalized).apply()
+    }
+
+    fun isAutoModelFallbackEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_MODEL_FALLBACK, true)
+
+    fun setAutoModelFallbackEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_MODEL_FALLBACK, enabled).apply()
+    }
+
     fun getVoice(): String {
         val saved = prefs.getString(KEY_VOICE, JarvisConstants.DEFAULT_VOICE)
         return if (saved != null && saved in JarvisConstants.ALL_VOICES) {
@@ -348,6 +366,8 @@ class JarvisPreferences(context: Context) {
         private const val KEY_API_KEY = "gemini_api_key"
         private const val KEY_GROQ_API_KEY = "groq_api_key"
         private const val KEY_TAVILY_API_KEY = "tavily_api_key"
+        private const val KEY_GEMINI_LIVE_MODEL = "gemini_live_model"
+        private const val KEY_AUTO_MODEL_FALLBACK = "auto_model_fallback"
         private const val KEY_VOICE = "selected_voice"
         private const val KEY_WAKE_WORD = "wake_word_enabled"
         private const val KEY_DARK_THEME = "dark_theme"

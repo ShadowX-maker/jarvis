@@ -3,6 +3,7 @@ package com.jarvis.assistant.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,13 +35,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.live.GeminiLiveClient
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.launch
 
 /**
- * Hardware-backed encrypted API Keys entry view for Gemini (live voice),
+ * Hardware-backed encrypted API Keys entry view for Gemini (live voice + model selector),
  * Groq (optional), and Tavily (live search & verified image/market data).
  */
 @Composable
@@ -48,7 +50,9 @@ fun ApiKeyEntryView(
     initialGeminiKey: String,
     initialGroqKey: String,
     initialTavilyKey: String,
-    onSaveAll: (gemini: String, groq: String, tavily: String) -> Unit,
+    initialSelectedModel: String = JarvisConstants.GEMINI_LIVE_MODEL_AUTO,
+    initialAutoFallback: Boolean = true,
+    onSaveAll: (gemini: String, groq: String, tavily: String, selectedModel: String, autoFallback: Boolean) -> Unit,
     onClearGemini: () -> Unit,
     onClearGroq: () -> Unit,
     onClearTavily: () -> Unit,
@@ -61,6 +65,8 @@ fun ApiKeyEntryView(
     var geminiDraft by remember { mutableStateOf(initialGeminiKey) }
     var groqDraft by remember { mutableStateOf(initialGroqKey) }
     var tavilyDraft by remember { mutableStateOf(initialTavilyKey) }
+    var selectedModelDraft by remember { mutableStateOf(initialSelectedModel) }
+    var autoFallbackDraft by remember { mutableStateOf(initialAutoFallback) }
 
     var geminiStatus by remember { mutableStateOf<String?>(null) }
     var geminiOk by remember { mutableStateOf<Boolean?>(null) }
@@ -124,9 +130,11 @@ fun ApiKeyEntryView(
                     }
                     testingGemini = true
                     geminiStatus = null
+                    val testModel = JarvisConstants.resolveInitialLiveModel(selectedModelDraft)
                     scope.launch {
-                        val ok = GeminiLiveClient.testConnection(geminiDraft)
-                        geminiStatus = if (ok) "Connected" else "Failed"
+                        val ok = GeminiLiveClient.testConnection(geminiDraft, testModel)
+                        val label = JarvisConstants.shortLabelForModel(testModel)
+                        geminiStatus = if (ok) "Connected ($label)" else "Failed ($label)"
                         geminiOk = ok
                         testingGemini = false
                     }
@@ -134,6 +142,104 @@ fun ApiKeyEntryView(
                 statusText = geminiStatus,
                 statusOk = geminiOk
             )
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 1b. Google Live Voice Model Selector + Auto-Fallback Toggle
+            Text(
+                text = "Google Voice Model",
+                style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                color = palette.cyan
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                JarvisConstants.GEMINI_LIVE_MODELS.forEach { option ->
+                    val selected = selectedModelDraft == option.id
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (selected) palette.accent else palette.surfaceVariant)
+                            .border(
+                                1.dp,
+                                if (selected) palette.accent else palette.divider,
+                                RoundedCornerShape(999.dp)
+                            )
+                            .clickable {
+                                selectedModelDraft = option.id
+                                geminiStatus = null
+                                geminiOk = null
+                            }
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = option.shortLabel,
+                            style = JarvisTypography.labelMedium.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                            ),
+                            color = if (selected) Color.White else palette.primary
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            val activeModelDesc = JarvisConstants.GEMINI_LIVE_MODELS
+                .firstOrNull { it.id == selectedModelDraft }?.label ?: selectedModelDraft
+            Text(
+                text = if (selectedModelDraft == JarvisConstants.GEMINI_LIVE_MODEL_AUTO) {
+                    "Active: $activeModelDesc — automatically switches when Live 1 hits quota."
+                } else {
+                    "Selected: $activeModelDesc ($selectedModelDraft)"
+                },
+                style = JarvisTypography.bodySmall,
+                color = palette.secondary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                    .clickable { autoFallbackDraft = !autoFallbackDraft }
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Auto-switch on quota limit",
+                        style = JarvisTypography.labelLarge.copy(fontSize = 13.sp),
+                        color = palette.primary
+                    )
+                    Text(
+                        text = "Fallback order: Live 1 → 3.1 Live → 2.5 Audio",
+                        style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+                        color = palette.secondary
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (autoFallbackDraft) palette.accent else palette.background)
+                        .border(
+                            1.dp,
+                            if (autoFallbackDraft) palette.accent else palette.divider,
+                            RoundedCornerShape(999.dp)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = if (autoFallbackDraft) "ON" else "OFF",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (autoFallbackDraft) Color.White else palette.secondary
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
 
@@ -208,7 +314,7 @@ fun ApiKeyEntryView(
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
                     .background(palette.accent)
-                    .clickable { onSaveAll(geminiDraft, groqDraft, tavilyDraft) }
+                    .clickable { onSaveAll(geminiDraft, groqDraft, tavilyDraft, selectedModelDraft, autoFallbackDraft) }
                     .padding(vertical = 14.dp)
             ) {
                 Text(
