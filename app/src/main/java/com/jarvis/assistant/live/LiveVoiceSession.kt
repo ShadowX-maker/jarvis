@@ -81,14 +81,21 @@ class LiveVoiceSession(
     private var googleSearchEnabled = true
     @Volatile
     private var triedSearchFallback = false
+    @Volatile
+    private var sharedContext: String? = null
 
     private var client: GeminiLiveClient? = null
     private var silenceWatchJob: Job? = null
 
-    fun start(initialMicMuted: Boolean = false, initialSpeakerEnabled: Boolean = true) {
+    fun start(
+        initialMicMuted: Boolean = false,
+        initialSpeakerEnabled: Boolean = true,
+        initialSharedContext: String? = null
+    ) {
         if (!active.compareAndSet(false, true)) return
         micMuted.set(initialMicMuted)
         speakerEnabled = initialSpeakerEnabled
+        sharedContext = initialSharedContext?.trim()?.ifBlank { null }
         val apiKey = prefs.getApiKey()
         if (apiKey.isNullOrBlank()) {
             onError("add your api key in settings")
@@ -176,7 +183,8 @@ class LiveVoiceSession(
             rememberedFacts = memoryStore.getFormattedFactsForPrompt(),
             noteCount = memoryStore.getNotes().size,
             persona = prefs.getPersona(),
-            savedSkills = skillStore.getSkills().map { it.name }
+            savedSkills = skillStore.getSkills().map { it.name },
+            sharedContext = sharedContext
         )
 
         newClient.connect(

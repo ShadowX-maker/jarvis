@@ -1,6 +1,7 @@
 package com.jarvis.assistant.tools
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -20,17 +21,22 @@ import android.os.SystemClock
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.telecom.TelecomManager
 import android.view.KeyEvent
 import androidx.core.content.ContextCompat
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.jarvis.assistant.data.JarvisContactStore
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
 
 /**
  * Direct system/app tools that bypass UI tapping whenever possible.
  */
-class DirectTools(private val context: Context) {
+class DirectTools(
+    private val context: Context,
+    private val contactStore: JarvisContactStore = JarvisContactStore(context)
+) {
 
     private val calledContacts = HashSet<String>()
 
@@ -188,7 +194,8 @@ class DirectTools(private val context: Context) {
         }
     }
 
-    fun callContact(name: String, userConfirmed: Boolean): JsonObject {
+    @SuppressLint("MissingPermission")
+    fun callContact(name: String, userConfirmed: Boolean, simSlot: Int? = null): JsonObject {
         val query = name.trim()
         if (query.isEmpty()) return fail("invalid_arg", "Contact name or number is required.")
 
@@ -202,18 +209,20 @@ class DirectTools(private val context: Context) {
             return fail("permission_denied", "Contacts or call permission was denied.")
         }
 
-        val resolvedNumber = when (val lookup = resolveContactLookup(query)) {
-            is ContactLookupResult.Found -> lookup.match.number
+        val effectiveQuery = contactStore.resolveAlias(query)
+        val matched = when (val lookup = resolveContactLookup(effectiveQuery)) {
+            is ContactLookupResult.Found -> lookup.match
             is ContactLookupResult.Ambiguous -> return ambiguousContactError(query, lookup.matches)
-            ContactLookupResult.NotFound -> query.takeIf { looksLikePhoneNumber(it) }
+            ContactLookupResult.NotFound -> effectiveQuery.takeIf { looksLikePhoneNumber(it) }
+                ?.let { ContactMatch(query, it) }
                 ?: return fail("contact_not_found", "No contact found matching '$query'.")
         }
 
-        val key = resolvedNumber.filter { it.isDigit() || it == '+' }
+        val key = matched.number.filter { it.isDigit() || it == '+' }
         if (key !in calledContacts && !userConfirmed) {
             return fail(
                 "needs_confirmation",
-                "Ask the user to confirm calling $query before passing user_confirmed=true."
+                "Ask the user to confirm calling ${matched.displayName} before passing user_confirmed=true."
             )
         }
         calledContacts.add(key)
@@ -225,13 +234,29 @@ class DirectTools(private val context: Context) {
 
         val intent = Intent(
             if (hasCallPermission) Intent.ACTION_CALL else Intent.ACTION_DIAL,
-            Uri.parse("tel:$resolvedNumber")
+            Uri.parse("tel:${matched.number}")
         ).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (simSlot != null && simSlot in 1..2 && hasCallPermission) {
+                runCatching {
+                    val tm = context.getSystemService(Context.TELECOM_SERVICE) as TelecomManager
+                    val accounts = tm.callCapablePhoneAccounts
+                    if (accounts.size >= simSlot) {
+                        putExtra(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, accounts[simSlot - 1])
+                    }
+                }
+            }
         }
         return runCatching {
             context.startActivity(intent)
-            ok("Calling $query")
+            ok(
+                message = "Calling ${matched.displayName}",
+                extras = mapOf(
+                    "resolved_name" to matched.displayName,
+                    "resolved_number" to matched.number,
+                    "vip" to contactStore.isVip(matched.displayName, matched.number).toString()
+                )
+            )
         }.getOrElse {
             fail("call_failed", it.message ?: "Could not place call.")
         }
@@ -459,6 +484,86 @@ class DirectTools(private val context: Context) {
         }
     }
 
+    fun lookupContactDetails(rawQuery: String): JsonObject {
+        val query = rawQuery.trim()
+        if (query.isEmpty()) return fail("invalid_arg", "Contact name, alias, or number is required.")
+
+        val hasReadContacts = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_CONTACTS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!hasReadContacts) {
+            val granted = runBlocking {
+                PermissionProxyActivity.ensurePermissions(
+                    context,
+                    arrayOf(Manifest.permission.READ_CONTACTS)
+                )
+            }
+            if (!granted) return fail("permission_denied", "Contacts permission was denied.")
+        }
+
+        val resolvedQuery = contactStore.resolveAlias(query)
+        val matched = when (val res = resolveContactLookup(resolvedQuery)) {
+            is ContactLookupResult.Found -> listOf(res.match)
+            is ContactLookupResult.Ambiguous -> res.matches
+            ContactLookupResult.NotFound -> return fail("contact_not_found", "No contact matched '$query'.")
+        }
+
+        val arr = JsonArray()
+        for (m in matched) {
+            val obj = JsonObject().apply {
+                addProperty("name", m.displayName)
+                addProperty("number", m.number)
+                addProperty("vip", contactStore.isVip(m.displayName, m.number))
+            }
+            lookupEmailForName(m.displayName)?.let { obj.addProperty("email", it) }
+            arr.add(obj)
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            if (resolvedQuery != query) addProperty("resolved_alias", resolvedQuery)
+            addProperty("count", matched.size)
+            add("contacts", arr)
+        }
+    }
+
+    fun whatsappCall(recipient: String, video: Boolean, userConfirmed: Boolean): JsonObject {
+        val target = recipient.trim()
+        if (target.isEmpty()) return fail("invalid_arg", "Recipient name or number is required.")
+        if (!userConfirmed) {
+            return fail(
+                "needs_confirmation",
+                "Ask the user to confirm starting a WhatsApp ${if (video) "video" else "voice"} call to $target before passing user_confirmed=true."
+            )
+        }
+        val effective = contactStore.resolveAlias(target)
+        val number = when (val lookup = resolveMessageContact(effective)) {
+            is ContactLookupResult.Found -> lookup.match.number
+            is ContactLookupResult.Ambiguous -> return ambiguousContactError(target, lookup.matches)
+            ContactLookupResult.NotFound -> effective.takeIf { looksLikePhoneNumber(it) }
+                ?: return fail("contact_not_found", "No contact matched '$target'.")
+        }
+        val digits = normalizeWhatsappDigits(number)
+        val url = "https://api.whatsapp.com/send?phone=$digits"
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            setPackage("com.whatsapp")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val started = runCatching { context.startActivity(intent) }.isSuccess
+        if (!started) {
+            val fallback = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            return runCatching {
+                context.startActivity(fallback)
+                ok("Opened WhatsApp chat for $target to start the ${if (video) "video" else "voice"} call.")
+            }.getOrElse {
+                fail("whatsapp_failed", "WhatsApp is not installed or could not open.")
+            }
+        }
+        return ok("Opened WhatsApp for $target. Tap the ${if (video) "video" else "voice"} call icon to dial.")
+    }
+
     private data class ContactMatch(val displayName: String, val number: String)
 
     private sealed class ContactLookupResult {
@@ -472,8 +577,9 @@ class DirectTools(private val context: Context) {
     }
 
     private fun resolveMessageContact(query: String): ContactLookupResult {
-        if (looksLikePhoneNumber(query)) {
-            return ContactLookupResult.Found(ContactMatch(query, query))
+        val effective = contactStore.resolveAlias(query)
+        if (looksLikePhoneNumber(effective)) {
+            return ContactLookupResult.Found(ContactMatch(query, effective))
         }
         val hasReadContacts = ContextCompat.checkSelfPermission(
             context,
@@ -488,7 +594,7 @@ class DirectTools(private val context: Context) {
             }
             if (!granted) return ContactLookupResult.NotFound
         }
-        return resolveContactLookup(query)
+        return resolveContactLookup(effective)
     }
 
     private fun normalizeWhatsappDigits(phone: String): String {
@@ -502,7 +608,8 @@ class DirectTools(private val context: Context) {
     }
 
     private fun resolveContactLookup(query: String): ContactLookupResult {
-        val cursor = context.contentResolver.query(
+        val matches = LinkedHashMap<String, ContactMatch>()
+        context.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             arrayOf(
                 ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
@@ -511,10 +618,7 @@ class DirectTools(private val context: Context) {
             "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
             arrayOf("%$query%"),
             null
-        ) ?: return ContactLookupResult.NotFound
-
-        val matches = LinkedHashMap<String, ContactMatch>()
-        cursor.use { c ->
+        )?.use { c ->
             while (c.moveToNext()) {
                 val name = c.getString(0)?.trim().orEmpty()
                 val number = c.getString(1)?.trim().orEmpty()
@@ -522,6 +626,34 @@ class DirectTools(private val context: Context) {
                 val keyDigits = number.filter(Char::isDigit).takeLast(10).ifEmpty { number }
                 if (keyDigits !in matches) {
                     matches[keyDigits] = ContactMatch(displayName = name, number = number)
+                }
+            }
+        }
+
+        // Fuzzy/phonetic fallback for Indian names (e.g. Aarav/Arav, Shubham/Subham, Priya/Pria).
+        if (matches.isEmpty()) {
+            runCatching {
+                context.contentResolver.query(
+                    ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                    arrayOf(
+                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                        ContactsContract.CommonDataKinds.Phone.NUMBER
+                    ),
+                    null,
+                    null,
+                    null
+                )?.use { c ->
+                    while (c.moveToNext() && matches.size < 10) {
+                        val name = c.getString(0)?.trim().orEmpty()
+                        val number = c.getString(1)?.trim().orEmpty()
+                        if (name.isEmpty() || number.isEmpty()) continue
+                        if (JarvisContactStore.isFuzzyMatch(query, name)) {
+                            val keyDigits = number.filter(Char::isDigit).takeLast(10).ifEmpty { number }
+                            if (keyDigits !in matches) {
+                                matches[keyDigits] = ContactMatch(displayName = name, number = number)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -535,6 +667,20 @@ class DirectTools(private val context: Context) {
             all.size == 1 -> ContactLookupResult.Found(all.first())
             else -> ContactLookupResult.Ambiguous(all.take(5))
         }
+    }
+
+    private fun lookupEmailForName(displayName: String): String? {
+        return runCatching {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Email.ADDRESS),
+                "${ContactsContract.CommonDataKinds.Email.DISPLAY_NAME} = ?",
+                arrayOf(displayName),
+                null
+            )?.use { c ->
+                if (c.moveToFirst()) c.getString(0)?.trim()?.ifBlank { null } else null
+            }
+        }.getOrNull()
     }
 
     private fun ambiguousContactError(query: String, matches: List<ContactMatch>): JsonObject {

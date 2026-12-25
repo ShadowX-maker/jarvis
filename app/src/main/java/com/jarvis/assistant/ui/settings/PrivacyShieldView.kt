@@ -80,6 +80,8 @@ fun PrivacyShieldView(
     val callGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.CALL_PHONE) }
     val locationGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.ACCESS_COARSE_LOCATION) }
     val calendarGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CALENDAR) }
+    val callLogGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_CALL_LOG) }
+    val phoneStateGranted = remember(refreshTick) { hasPerm(context, Manifest.permission.READ_PHONE_STATE) }
     val accessibilityOn = remember(refreshTick) { JarvisAccessibilityService.isEnabled(context) }
     val notificationsOn = remember(refreshTick) { JarvisNotificationListener.isEnabled(context) }
     val exactAlarmsOn = remember(refreshTick) {
@@ -186,6 +188,10 @@ fun PrivacyShieldView(
             ShieldRow("Notification reader", if (notificationsOn) "On" else "Off", positive = notificationsOn)
             HairlineDivider(Modifier.padding(start = 16.dp))
             ShieldRow("Calendar (read-only)", if (calendarGranted) "Granted" else "Ask on use", positive = calendarGranted)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Call log (missed calls)", if (callLogGranted) "Granted" else "Ask on use", positive = callLogGranted)
+            HairlineDivider(Modifier.padding(start = 16.dp))
+            ShieldRow("Call state (briefings)", if (phoneStateGranted) "Granted" else "Optional", positive = phoneStateGranted)
             HairlineDivider(Modifier.padding(start = 16.dp))
             ShieldRow("Location (weather)", if (locationGranted) "Granted" else "Ask on use", positive = locationGranted)
             HairlineDivider(Modifier.padding(start = 16.dp))

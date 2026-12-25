@@ -76,6 +76,9 @@ class JarvisPreferences(context: Context) {
     private val _docsFolderUriFlow = MutableStateFlow(getDocsFolderUri())
     val docsFolderUriFlow: StateFlow<String?> = _docsFolderUriFlow.asStateFlow()
 
+    private val _callBriefingEnabledFlow = MutableStateFlow(isCallBriefingEnabled())
+    val callBriefingEnabledFlow: StateFlow<Boolean> = _callBriefingEnabledFlow.asStateFlow()
+
     fun getApiKey(): String? = securePrefs.getString(KEY_API_KEY, null)?.trim()?.ifBlank { null }
 
     fun setApiKey(rawKey: String) {
@@ -230,6 +233,13 @@ class JarvisPreferences(context: Context) {
         _docsFolderUriFlow.value = cleaned
     }
 
+    fun isCallBriefingEnabled(): Boolean = prefs.getBoolean(KEY_CALL_BRIEFING, false)
+
+    fun setCallBriefingEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CALL_BRIEFING, enabled).apply()
+        _callBriefingEnabledFlow.value = enabled
+    }
+
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
 
     fun markBatteryPromptShown() {
@@ -267,6 +277,7 @@ class JarvisPreferences(context: Context) {
         private const val KEY_PROACTIVE_URGENT_BURST = "proactive_urgent_burst"
         private const val KEY_PROACTIVE_QUIET_HOURS = "proactive_quiet_hours"
         private const val KEY_DOCS_FOLDER_URI = "docs_folder_uri"
+        private const val KEY_CALL_BRIEFING = "call_briefing_enabled"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
     }
 }

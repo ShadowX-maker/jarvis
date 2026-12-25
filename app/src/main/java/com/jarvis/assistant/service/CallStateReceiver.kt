@@ -1,0 +1,184 @@
+package com.jarvis.assistant.service
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.ContactsContract
+import android.telephony.TelephonyManager
+import androidx.core.app.NotificationCompat
+import com.jarvis.assistant.MainActivity
+import com.jarvis.assistant.R
+import com.jarvis.assistant.data.JarvisContactStore
+import com.jarvis.assistant.data.JarvisMemoryStore
+import com.jarvis.assistant.data.JarvisPreferences
+import com.jarvis.assistant.data.JarvisTaskStore
+import java.util.Calendar
+
+/**
+ * Opt-in phone state listener providing:
+ * 1) Incoming Caller Briefing (local people memory + pending tasks + VIP quiet-hours alert)
+ * 2) Post-Call Quick Capture prompt after hangup (zero call recording).
+ */
+class CallStateReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
+        val prefs = JarvisPreferences(context)
+        if (!prefs.isCallBriefingEnabled()) return
+
+        val stateStr = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: return
+        @Suppress("DEPRECATION")
+        val incomingNumber = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER).orEmpty()
+
+        val statePrefs = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+        val lastState = statePrefs.getString(KEY_LAST_STATE, TelephonyManager.EXTRA_STATE_IDLE)
+        val lastCaller = statePrefs.getString(KEY_LAST_CALLER, "").orEmpty()
+
+        when (stateStr) {
+            TelephonyManager.EXTRA_STATE_RINGING -> {
+                if (incomingNumber.isBlank()) {
+                    statePrefs.edit().putString(KEY_LAST_STATE, stateStr).apply()
+                    return
+                }
+                val displayName = lookupDisplayName(context, incomingNumber).ifBlank { incomingNumber }
+                val contactStore = JarvisContactStore(context)
+                val isVip = contactStore.isVip(displayName, incomingNumber)
+                val quiet = prefs.isProactiveQuietHoursEnabled() && isQuietHour()
+                if (quiet && !isVip) {
+                    statePrefs.edit()
+                        .putString(KEY_LAST_STATE, stateStr)
+                        .putString(KEY_LAST_CALLER, displayName)
+                        .apply()
+                    return
+                }
+
+                val briefing = buildCallerBriefing(context, displayName)
+                postBriefing(
+                    context = context,
+                    notifId = NOTIF_INCOMING_ID,
+                    title = if (isVip) "VIP Call: $displayName" else "Caller Briefing: $displayName",
+                    body = briefing,
+                    highPriority = isVip
+                )
+                statePrefs.edit()
+                    .putString(KEY_LAST_STATE, stateStr)
+                    .putString(KEY_LAST_CALLER, displayName)
+                    .apply()
+            }
+
+            TelephonyManager.EXTRA_STATE_OFFHOOK -> {
+                statePrefs.edit().putString(KEY_LAST_STATE, stateStr).apply()
+            }
+
+            TelephonyManager.EXTRA_STATE_IDLE -> {
+                if (lastState == TelephonyManager.EXTRA_STATE_OFFHOOK && lastCaller.isNotBlank()) {
+                    postBriefing(
+                        context = context,
+                        notifId = NOTIF_POSTCALL_ID,
+                        title = "Call ended: $lastCaller",
+                        body = "Tap Friday to save a quick note, task, or follow-up reminder.",
+                        highPriority = false
+                    )
+                }
+                statePrefs.edit()
+                    .putString(KEY_LAST_STATE, stateStr)
+                    .remove(KEY_LAST_CALLER)
+                    .apply()
+            }
+        }
+    }
+
+    private fun buildCallerBriefing(context: Context, callerName: String): String {
+        val memMatches = JarvisMemoryStore(context).searchMemory(callerName)
+        val taskMatches = JarvisTaskStore(context).getTasks(includeDone = false)
+            .filter { it.title.contains(callerName, ignoreCase = true) || it.goal.contains(callerName, ignoreCase = true) }
+
+        val parts = mutableListOf<String>()
+        memMatches.firstOrNull()?.let { parts.add("Memory: ${it.text}") }
+        taskMatches.firstOrNull()?.let { parts.add("Pending task: ${it.title}") }
+        return if (parts.isEmpty()) {
+            "No saved notes or pending tasks for $callerName."
+        } else {
+            parts.joinToString(" · ")
+        }
+    }
+
+    private fun lookupDisplayName(context: Context, phone: String): String {
+        val digits = phone.filter(Char::isDigit).takeLast(10)
+        if (digits.length < 7) return ""
+        return runCatching {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                null,
+                null,
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(0)?.trim().orEmpty()
+                    val num = c.getString(1)?.filter(Char::isDigit)?.takeLast(10).orEmpty()
+                    if (num == digits && name.isNotEmpty()) return@use name
+                }
+                ""
+            }.orEmpty()
+        }.getOrDefault("")
+    }
+
+    private fun postBriefing(
+        context: Context,
+        notifId: Int,
+        title: String,
+        body: String,
+        highPriority: Boolean
+    ) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = if (highPriority) VIP_CHANNEL_ID else CHANNEL_ID
+        if (nm.getNotificationChannel(channelId) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    channelId,
+                    if (highPriority) "Friday VIP Call Alerts" else "Friday Call Briefings",
+                    if (highPriority) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Optional pre-call briefings and post-call quick capture prompts"
+                }
+            )
+        }
+        val openApp = PendingIntent.getActivity(
+            context,
+            notifId,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(openApp)
+            .setAutoCancel(true)
+            .setPriority(if (highPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        runCatching { nm.notify(notifId, notification) }
+    }
+
+    private fun isQuietHour(): Boolean {
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return h >= 22 || h < 7
+    }
+
+    companion object {
+        private const val STATE_PREFS = "jarvis_call_state"
+        private const val KEY_LAST_STATE = "last_state"
+        private const val KEY_LAST_CALLER = "last_caller"
+        private const val CHANNEL_ID = "friday_call_briefings_channel"
+        private const val VIP_CHANNEL_ID = "friday_vip_calls_channel"
+        private const val NOTIF_INCOMING_ID = 6101
+        private const val NOTIF_POSTCALL_ID = 6102
+    }
+}

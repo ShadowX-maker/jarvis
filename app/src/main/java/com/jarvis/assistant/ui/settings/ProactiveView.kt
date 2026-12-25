@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -22,16 +23,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Modern card-based opt-in settings screen for Jarvis Proactive Context Triggers.
+ * Modern card-based opt-in settings screen for Friday Proactive Triggers,
+ * Call Briefings, VIP Priority Callers, and Relationship Aliases.
  */
 @Composable
 fun ProactiveView(
@@ -39,10 +43,16 @@ fun ProactiveView(
     morningEnabled: Boolean,
     urgentBurstEnabled: Boolean,
     quietHoursEnabled: Boolean,
+    callBriefingEnabled: Boolean,
+    vipContacts: List<String>,
+    contactAliases: List<JarvisContactStore.ContactAlias>,
     onToggleLowBattery: (Boolean) -> Unit,
     onToggleMorning: (Boolean) -> Unit,
     onToggleUrgentBurst: (Boolean) -> Unit,
     onToggleQuietHours: (Boolean) -> Unit,
+    onToggleCallBriefing: (Boolean) -> Unit,
+    onRemoveVip: (String) -> Unit,
+    onRemoveAlias: (String) -> Unit,
     onBack: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
 ) {
@@ -68,7 +78,7 @@ fun ProactiveView(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Opt-in suggestions only. Friday never auto-sends messages or places calls.",
+                text = "Opt-in suggestions only. Friday never auto-sends messages, auto-calls, or records calls.",
                 style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
                 color = palette.secondary
             )
@@ -100,6 +110,14 @@ fun ProactiveView(
                     checked = urgentBurstEnabled,
                     onToggle = onToggleUrgentBurst
                 )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                ProactiveToggleRow(
+                    icon = JarvisIcons.PhoneControl,
+                    label = "Call Briefings",
+                    subtitle = "Incoming caller context & post-call quick note",
+                    checked = callBriefingEnabled,
+                    onToggle = onToggleCallBriefing
+                )
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -109,10 +127,101 @@ fun ProactiveView(
                 ProactiveToggleRow(
                     icon = JarvisIcons.Moon,
                     label = "Quiet Hours",
-                    subtitle = "Silence battery & burst alerts 10 PM – 7 AM",
+                    subtitle = "Silence non-VIP alerts 10 PM – 7 AM",
                     checked = quietHoursEnabled,
                     onToggle = onToggleQuietHours
                 )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            JarvisSectionHeader("VIP Priority Callers (${vipContacts.size})")
+            JarvisCard {
+                if (vipContacts.isEmpty()) {
+                    Text(
+                        text = "Say \"Add Mom to VIP callers\" — VIP calls bypass Quiet Hours.",
+                        style = JarvisTypography.bodySmall,
+                        color = palette.secondary,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                } else {
+                    vipContacts.forEachIndexed { idx, name ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = name,
+                                style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                                color = palette.primary
+                            )
+                            Text(
+                                text = "Remove",
+                                style = JarvisTypography.labelMedium,
+                                color = palette.error,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onRemoveVip(name) }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (idx < vipContacts.lastIndex) {
+                            HairlineDivider(Modifier.padding(start = 16.dp))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            JarvisSectionHeader("Relationship Aliases (${contactAliases.size})")
+            JarvisCard {
+                if (contactAliases.isEmpty()) {
+                    Text(
+                        text = "Say \"Save alias Mom as Sunita Sharma\" to call naturally.",
+                        style = JarvisTypography.bodySmall,
+                        color = palette.secondary,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                } else {
+                    contactAliases.forEachIndexed { idx, entry ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 13.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = entry.alias,
+                                    style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                                    color = palette.primary
+                                )
+                                Text(
+                                    text = "→ ${entry.target}",
+                                    style = JarvisTypography.bodySmall,
+                                    color = palette.cyan
+                                )
+                            }
+                            Text(
+                                text = "Remove",
+                                style = JarvisTypography.labelMedium,
+                                color = palette.error,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onRemoveAlias(entry.alias) }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        if (idx < contactAliases.lastIndex) {
+                            HairlineDivider(Modifier.padding(start = 16.dp))
+                        }
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(22.dp))

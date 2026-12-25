@@ -48,6 +48,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.jarvis.assistant.tools.ClipboardHelper
 import com.jarvis.assistant.ui.orb.JarvisOrb
 import com.jarvis.assistant.ui.orb.OrbState
 import com.jarvis.assistant.ui.settings.JarvisBottomNav
@@ -58,9 +59,9 @@ import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Modern Jarvis v2.1 Home Screen: privacy pill, glowing 3D Fibonacci Orb, active tool chip,
- * live transcript card, quick-action pills, Mute / Mic-or-Stop / Speaker voice controls,
- * hidden debug drawer on status long-press, and persistent 5-tab bottom navigation bar.
+ * Modern Friday Home Screen: privacy pill, glowing 3D Fibonacci Orb, active tool chip,
+ * interactive Co-Pilot card (Share / Clipboard), live transcript card, quick-action pills,
+ * Mute / Mic-or-Stop / Speaker voice controls, hidden debug drawer, and 5-tab bottom nav bar.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -74,11 +75,16 @@ fun HomeScreen(
     transientError: String?,
     liveCaption: String,
     activeToolLabel: String?,
+    sharedItem: ClipboardHelper.SharedItem?,
     onOrbTap: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleSpeaker: () -> Unit,
     onQuickRoutine: (String) -> Unit,
     onRunOfflineCommand: (String) -> Unit,
+    onPullClipboard: () -> Unit,
+    onSaveSharedNote: () -> Unit,
+    onSaveSharedTask: () -> Unit,
+    onDismissShared: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
@@ -254,6 +260,54 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(10.dp))
             }
 
+            // Interactive Co-Pilot Card for Shared / Clipboard items.
+            if (sharedItem != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.accentContainer)
+                        .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${sharedItem.sourceLabel} Co-Pilot",
+                            style = JarvisTypography.statusMono,
+                            color = palette.cyan
+                        )
+                        Text(
+                            text = "Dismiss",
+                            style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                            color = palette.secondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onDismissShared)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = sharedItem.text,
+                        style = JarvisTypography.bodyLight.copy(fontSize = 13.sp),
+                        color = palette.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MiniCardChip("Save Note", palette.accentBlue, onSaveSharedNote)
+                        MiniCardChip("Add Task", palette.teal, onSaveSharedTask)
+                        MiniCardChip("Ask Voice", palette.cyan, onOrbTap)
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             // Rounded live transcript / idle prompt card.
             Box(
                 modifier = Modifier
@@ -307,23 +361,39 @@ fun HomeScreen(
                         ) {
                             Text(
                                 text = "Tap mic or say \"Hey Friday\"",
-                                style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
+                                style = JarvisTypography.bodyLight.copy(fontSize = 13.sp),
                                 color = palette.secondary,
                                 modifier = Modifier.weight(1f)
                             )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(palette.background)
-                                    .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
-                                    .clickable { offlineOpen = true }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Offline",
-                                    style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
-                                    color = palette.cyan
-                                )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.background)
+                                        .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                                        .clickable(onClick = onPullClipboard)
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Clip",
+                                        style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                                        color = palette.accent
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(palette.background)
+                                        .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                                        .clickable { offlineOpen = true }
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Offline",
+                                        style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                                        color = palette.cyan
+                                    )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -729,6 +799,29 @@ private fun RoundVoiceButton(
             text = label,
             style = JarvisTypography.bodySmall.copy(fontSize = 10.sp),
             color = fg
+        )
+    }
+}
+
+@Composable
+private fun MiniCardChip(
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    val palette = LocalJarvisPalette.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(palette.background)
+            .border(1.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text = label,
+            style = JarvisTypography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            color = tint
         )
     }
 }

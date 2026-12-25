@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         controller = JarvisController.getInstance(applicationContext)
+        handleIncomingShare(intent)
         requestStartupPermissions()
 
         setContent {
@@ -128,7 +129,10 @@ class MainActivity : ComponentActivity() {
             val savedTasks by controller.taskStore.tasksFlow.collectAsState()
             val savedSkills by controller.skillStore.skillsFlow.collectAsState()
             val skillSchedules by controller.skillScheduleStore.schedulesFlow.collectAsState()
+            val vipContacts by controller.contactStore.vipFlow.collectAsState()
+            val contactAliases by controller.contactStore.aliasesFlow.collectAsState()
             val docsFolderUri by controller.prefs.docsFolderUriFlow.collectAsState()
+            val sharedItem by controller.sharedItem.collectAsState()
             val liveCaption by controller.liveCaption.collectAsState()
             val activeToolLabel by controller.activeToolLabel.collectAsState()
             val transcriptEntries by controller.transcriptEntries.collectAsState()
@@ -139,12 +143,13 @@ class MainActivity : ComponentActivity() {
             val proactiveMorning by controller.prefs.proactiveMorningFlow.collectAsState()
             val proactiveUrgentBurst by controller.prefs.proactiveUrgentBurstFlow.collectAsState()
             val proactiveQuietHours by controller.prefs.proactiveQuietHoursFlow.collectAsState()
+            val callBriefingEnabled by controller.prefs.callBriefingEnabledFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
             val (pendingTasksCount, completedTodayCount) = remember(savedTasks) {
                 controller.taskStore.getTodayStats()
             }
-            val proactiveOnCount = listOf(proactiveLowBattery, proactiveMorning, proactiveUrgentBurst).count { it }
+            val proactiveOnCount = listOf(proactiveLowBattery, proactiveMorning, proactiveUrgentBurst, callBriefingEnabled).count { it }
             val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
             var route by remember { mutableStateOf(Route.HOME) }
@@ -190,11 +195,16 @@ class MainActivity : ComponentActivity() {
                                 transientError = transientError,
                                 liveCaption = liveCaption,
                                 activeToolLabel = activeToolLabel,
+                                sharedItem = sharedItem,
                                 onOrbTap = { controller.toggleManualSession() },
                                 onToggleMute = { controller.toggleMicMute() },
                                 onToggleSpeaker = { controller.toggleSpeaker() },
                                 onQuickRoutine = { key -> controller.runQuickRoutine(key) },
                                 onRunOfflineCommand = { text -> controller.runOfflineCommand(text) },
+                                onPullClipboard = { controller.pullClipboardToCard() },
+                                onSaveSharedNote = { controller.saveSharedAsNote() },
+                                onSaveSharedTask = { controller.saveSharedAsTask() },
+                                onDismissShared = { controller.clearSharedItem() },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.HOME
                                     route = Route.HISTORY
@@ -344,10 +354,27 @@ class MainActivity : ComponentActivity() {
                                 morningEnabled = proactiveMorning,
                                 urgentBurstEnabled = proactiveUrgentBurst,
                                 quietHoursEnabled = proactiveQuietHours,
+                                callBriefingEnabled = callBriefingEnabled,
+                                vipContacts = vipContacts,
+                                contactAliases = contactAliases,
                                 onToggleLowBattery = { controller.prefs.setProactiveLowBatteryEnabled(it) },
                                 onToggleMorning = { controller.prefs.setProactiveMorningEnabled(it) },
                                 onToggleUrgentBurst = { controller.prefs.setProactiveUrgentBurstEnabled(it) },
                                 onToggleQuietHours = { controller.prefs.setProactiveQuietHoursEnabled(it) },
+                                onToggleCallBriefing = { enabled ->
+                                    controller.prefs.setCallBriefingEnabled(enabled)
+                                    if (enabled) {
+                                        permissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.READ_PHONE_STATE,
+                                                Manifest.permission.READ_CALL_LOG,
+                                                Manifest.permission.READ_CONTACTS
+                                            )
+                                        )
+                                    }
+                                },
+                                onRemoveVip = { name -> controller.contactStore.removeVip(name) },
+                                onRemoveAlias = { alias -> controller.contactStore.deleteAlias(alias) },
                                 onBack = { route = Route.HOME },
                                 onSelectNavTab = navigateTab
                             )
@@ -379,6 +406,36 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingShare(intent)
+    }
+
+    private fun handleIncomingShare(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val type = intent.type.orEmpty()
+        when {
+            type.startsWith("text/") -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                if (text.isNotBlank()) {
+                    controller.setSharedItem(rawText = text, sourceLabel = "Shared")
+                }
+            }
+            type.startsWith("image/") -> {
+                @Suppress("DEPRECATION")
+                val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                if (uri != null) {
+                    controller.setSharedItem(
+                        rawText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty(),
+                        imageUri = uri.toString(),
+                        sourceLabel = "Shared Image"
+                    )
                 }
             }
         }

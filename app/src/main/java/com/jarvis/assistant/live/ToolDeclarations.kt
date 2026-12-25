@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 49 screen, vision, memory, planning, skill, calendar, file, and phone-control tools.
+ * Builds Gemini Live functionDeclarations for all 59 screen, vision, memory, planning, skill, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -166,10 +166,11 @@ object ToolDeclarations {
             add(
                 decl(
                     "call_contact",
-                    "Call a contact by name or phone number.",
+                    "Call a contact by name, relationship alias (e.g. Mom, Boss), fuzzy Indian spelling, or phone number.",
                     props = mapOf(
-                        "name" to prop("string", "Contact name or phone number"),
-                        "user_confirmed" to prop("boolean", "True after user confirms an uncalled contact")
+                        "name" to prop("string", "Contact name, alias, or phone number"),
+                        "user_confirmed" to prop("boolean", "True after user confirms an uncalled contact"),
+                        "sim_slot" to prop("integer", "Optional dual-SIM slot (1 or 2)")
                     ),
                     required = listOf("name")
                 )
@@ -553,6 +554,99 @@ object ToolDeclarations {
                     "search_files",
                     "Search files inside the user-selected Documents folder (SAF, privacy-safe). Returns matching filenames, sizes, and short text snippets for small text/markdown files.",
                     props = mapOf("query" to prop("string", "Filename keyword to search (empty lists files)"))
+                )
+            )
+
+            add(
+                decl(
+                    "get_clipboard_text",
+                    "Read the current clipboard text on demand (automatically scrubs OTPs and payment card numbers)."
+                )
+            )
+
+            add(
+                decl(
+                    "lookup_contact",
+                    "Read-only contact lookup with relationship aliases (Mom, Dad, Boss) and fuzzy Indian-name matching. Returns matching names, phone numbers, email, and VIP flag.",
+                    props = mapOf("query" to prop("string", "Contact name, alias, or number")),
+                    required = listOf("query")
+                )
+            )
+
+            add(
+                decl(
+                    "set_contact_alias",
+                    "Save a relationship alias like Mom, Dad, Boss, or Bro pointing to a real contact name or phone number.",
+                    props = mapOf(
+                        "alias" to prop("string", "Short nickname or relationship, e.g. Mom"),
+                        "contact_name" to prop("string", "Actual saved contact name or phone number")
+                    ),
+                    required = listOf("alias", "contact_name")
+                )
+            )
+
+            add(
+                decl(
+                    "list_contact_aliases",
+                    "List all saved relationship aliases."
+                )
+            )
+
+            add(
+                decl(
+                    "delete_contact_alias",
+                    "Remove a saved relationship alias.",
+                    props = mapOf("alias" to prop("string", "Alias to remove")),
+                    required = listOf("alias")
+                )
+            )
+
+            add(
+                decl(
+                    "set_vip_contact",
+                    "Mark a contact name or number as a VIP priority caller (bypasses quiet-hours silence for incoming call alerts).",
+                    props = mapOf("name" to prop("string", "Contact name or phone number")),
+                    required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "remove_vip_contact",
+                    "Remove a contact from the VIP priority caller list.",
+                    props = mapOf("name" to prop("string", "Contact name or phone number")),
+                    required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "list_vip_contacts",
+                    "List all VIP priority callers."
+                )
+            )
+
+            add(
+                decl(
+                    "get_call_log",
+                    "Read recent Android call log entries (opt-in READ_CALL_LOG) and detect repeated missed callers today.",
+                    props = mapOf(
+                        "limit" to prop("integer", "Maximum entries (1..30, default 10)"),
+                        "filter" to prop("string", "Filter type", listOf("all", "missed", "incoming", "outgoing"))
+                    )
+                )
+            )
+
+            add(
+                decl(
+                    "whatsapp_call",
+                    "Open WhatsApp for a confirmed voice or video call to a contact name, alias, or number. Requires explicit user confirmation.",
+                    props = mapOf(
+                        "recipient" to prop("string", "Contact name, alias, or phone number"),
+                        "video" to prop("boolean", "True for video call, false for voice call"),
+                        "user_confirmed" to prop("boolean", "True only after user confirms the call")
+                    ),
+                    required = listOf("recipient")
                 )
             )
 

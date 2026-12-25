@@ -5,6 +5,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.data.JarvisConstants
+import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
@@ -24,7 +25,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 49 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 59 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * 5s timeout, cancel flag, and a 50-entry in-memory audit log (never logging typed text or keys).
  */
 class ToolDispatcher(
@@ -35,6 +36,7 @@ class ToolDispatcher(
     private val taskStore: JarvisTaskStore,
     private val skillStore: JarvisSkillStore,
     private val skillScheduleStore: JarvisSkillScheduleStore,
+    private val contactStore: JarvisContactStore,
     private val onVoiceSwitched: (String) -> Unit
 ) {
 
@@ -42,7 +44,7 @@ class ToolDispatcher(
 
     private val appContext = context.applicationContext
     private val screenInspector = ScreenInspector(appContext)
-    private val directTools = DirectTools(appContext)
+    private val directTools = DirectTools(appContext, contactStore)
     private val executor = Executors.newSingleThreadExecutor()
 
     private val cancelled = AtomicBoolean(false)
@@ -167,9 +169,10 @@ class ToolDispatcher(
                 seconds = args.int("seconds", -1),
                 label = args.str("label").ifBlank { null }
             )
-            "call_contact" -> directTools.callContact(
+            "call_contact" -> handleCallContact(
                 name = args.str("name"),
-                userConfirmed = args.bool("user_confirmed", false)
+                userConfirmed = args.bool("user_confirmed", false),
+                simSlot = args.optInt("sim_slot")
             )
             "get_device_status" -> directTools.getDeviceStatus()
             "open_settings_panel" -> directTools.openSettingsPanel(args.str("panel"))
@@ -232,6 +235,24 @@ class ToolDispatcher(
             "cancel_skill_schedule" -> handleCancelSkillSchedule(args.int("id", -1))
             "get_calendar_events" -> CalendarHelper.getUpcomingEvents(appContext, args.int("days_ahead", 1))
             "search_files" -> DocumentHelper.searchFiles(appContext, prefs, args.str("query"))
+            "get_clipboard_text" -> ClipboardHelper.readClipboard(appContext)
+            "lookup_contact" -> directTools.lookupContactDetails(args.str("query"))
+            "set_contact_alias" -> handleSetContactAlias(args.str("alias"), args.str("contact_name"))
+            "list_contact_aliases" -> handleListContactAliases()
+            "delete_contact_alias" -> handleDeleteContactAlias(args.str("alias"))
+            "set_vip_contact" -> handleSetVipContact(args.str("name"))
+            "remove_vip_contact" -> handleRemoveVipContact(args.str("name"))
+            "list_vip_contacts" -> handleListVipContacts()
+            "get_call_log" -> CallLogHelper.getCallLogSummary(
+                context = appContext,
+                limit = args.int("limit", 10),
+                filter = args.str("filter", "all")
+            )
+            "whatsapp_call" -> directTools.whatsappCall(
+                recipient = args.str("recipient"),
+                video = args.bool("video", false),
+                userConfirmed = args.bool("user_confirmed", false)
+            )
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -468,6 +489,7 @@ class ToolDispatcher(
                 val reminders = handleListReminders()
                 val notesCount = memoryStore.getNotes().size
                 val factsCount = memoryStore.getMemoryItems().size
+                val missedCallsToday = CallLogHelper.countMissedToday(appContext)
                 JsonObject().apply {
                     addProperty("ok", true)
                     addProperty("routine", "morning_briefing")
@@ -478,9 +500,10 @@ class ToolDispatcher(
                     addProperty("facts_count", factsCount)
                     addProperty("pending_tasks", pendingTasks)
                     addProperty("completed_today", completedToday)
+                    if (missedCallsToday >= 0) addProperty("missed_calls_today", missedCallsToday)
                     addProperty(
                         "hint",
-                        "Deliver a short friendly briefing covering battery, storage, reminders, pending tasks, and filtered notifications. Mention weather if helpful."
+                        "Deliver a short friendly briefing covering battery, storage, reminders, pending tasks, missed calls if any, and filtered notifications."
                     )
                 }
             }
@@ -684,8 +707,10 @@ class ToolDispatcher(
         } else {
             -1
         }
+        val missedCalls = CallLogHelper.countMissedToday(appContext)
         val summary = buildString {
             append("Done today: $completedToday task(s), $pendingTasks pending, $upcomingReminders reminder(s), $notesCount note(s)")
+            if (missedCalls >= 0) append(", $missedCalls missed call(s)")
             if (notifCount >= 0) append(", $notifCount alert(s)")
             append(".")
         }
@@ -697,6 +722,7 @@ class ToolDispatcher(
             addProperty("notes_count", notesCount)
             addProperty("memories_count", memoriesCount)
             addProperty("notifications_count", notifCount)
+            if (missedCalls >= 0) addProperty("missed_calls_today", missedCalls)
             addProperty("summary", summary)
         }
     }
@@ -829,6 +855,111 @@ class ToolDispatcher(
             }
         } else {
             fail("schedule_not_found", "No skill schedule found with id #$id.")
+        }
+    }
+
+    private fun handleCallContact(name: String, userConfirmed: Boolean, simSlot: Int?): JsonObject {
+        val result = directTools.callContact(name, userConfirmed, simSlot)
+        if (result.get("ok")?.asBoolean == true) {
+            val resolvedName = result.get("resolved_name")?.asString ?: name
+            val resolvedNum = result.get("resolved_number")?.asString.orEmpty()
+            val ctxParts = mutableListOf<String>()
+            memoryStore.searchMemory(resolvedName).firstOrNull()?.let {
+                ctxParts.add("Memory: ${it.text}")
+            }
+            taskStore.getTasks(includeDone = false)
+                .firstOrNull {
+                    it.title.contains(resolvedName, ignoreCase = true) ||
+                        it.goal.contains(resolvedName, ignoreCase = true)
+                }?.let { ctxParts.add("Pending task: ${it.title}") }
+            val recentMissed = CallLogHelper.countRecentMissedForCaller(appContext, resolvedName, resolvedNum)
+            if (recentMissed > 0) {
+                ctxParts.add("$recentMissed missed call(s) in last 48h")
+            }
+            if (ctxParts.isNotEmpty()) {
+                result.addProperty("pre_call_context", ctxParts.joinToString(" · "))
+            }
+        }
+        return result
+    }
+
+    private fun handleSetContactAlias(alias: String, contactName: String): JsonObject {
+        return contactStore.setAlias(alias, contactName).fold(
+            onSuccess = { entry ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("alias", entry.alias)
+                    addProperty("contact", entry.target)
+                    addProperty("message", "Saved alias '${entry.alias}' -> '${entry.target}'.")
+                }
+            },
+            onFailure = { err -> fail("alias_error", err.message ?: "Could not save alias.") }
+        )
+    }
+
+    private fun handleListContactAliases(): JsonObject {
+        val list = contactStore.getAliases()
+        val arr = JsonArray()
+        for (a in list) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("alias", a.alias)
+                    addProperty("contact", a.target)
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", list.size)
+            add("aliases", arr)
+        }
+    }
+
+    private fun handleDeleteContactAlias(alias: String): JsonObject {
+        if (alias.isBlank()) return fail("invalid_arg", "Provide the alias to remove.")
+        return if (contactStore.deleteAlias(alias)) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Removed alias '$alias'.")
+            }
+        } else {
+            fail("alias_not_found", "No saved alias named '$alias'.")
+        }
+    }
+
+    private fun handleSetVipContact(name: String): JsonObject {
+        return contactStore.addVip(name).fold(
+            onSuccess = { saved ->
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("name", saved)
+                    addProperty("message", "Added '$saved' to VIP callers.")
+                }
+            },
+            onFailure = { err -> fail("vip_error", err.message ?: "Could not add VIP caller.") }
+        )
+    }
+
+    private fun handleRemoveVipContact(name: String): JsonObject {
+        if (name.isBlank()) return fail("invalid_arg", "Provide the VIP contact name or number.")
+        return if (contactStore.removeVip(name)) {
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Removed '$name' from VIP callers.")
+            }
+        } else {
+            fail("vip_not_found", "No VIP caller matched '$name'.")
+        }
+    }
+
+    private fun handleListVipContacts(): JsonObject {
+        val vips = contactStore.getVips()
+        val arr = JsonArray()
+        vips.forEach { arr.add(it) }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", vips.size)
+            add("vip_contacts", arr)
         }
     }
 

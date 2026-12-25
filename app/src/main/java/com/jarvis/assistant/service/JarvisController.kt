@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.audio.ChimePlayer
+import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisReminderStore
@@ -14,6 +15,7 @@ import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.live.LiveVoiceSession
+import com.jarvis.assistant.tools.ClipboardHelper
 import com.jarvis.assistant.tools.OfflineCommandRouter
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -41,6 +43,7 @@ class JarvisController private constructor(context: Context) {
     val taskStore = JarvisTaskStore(appContext)
     val skillStore = JarvisSkillStore(appContext)
     val skillScheduleStore = JarvisSkillScheduleStore(appContext)
+    val contactStore = JarvisContactStore(appContext)
     private val transcriptBuffer = TranscriptBuffer()
 
     init {
@@ -59,6 +62,7 @@ class JarvisController private constructor(context: Context) {
         taskStore = taskStore,
         skillStore = skillStore,
         skillScheduleStore = skillScheduleStore,
+        contactStore = contactStore,
         onVoiceSwitched = {
             activeSession?.requestVoiceReconnect()
         }
@@ -93,6 +97,9 @@ class JarvisController private constructor(context: Context) {
 
     private val _speakerEnabled = MutableStateFlow(true)
     val speakerEnabled: StateFlow<Boolean> = _speakerEnabled.asStateFlow()
+
+    private val _sharedItem = MutableStateFlow<ClipboardHelper.SharedItem?>(null)
+    val sharedItem: StateFlow<ClipboardHelper.SharedItem?> = _sharedItem.asStateFlow()
 
     @Volatile
     private var activeSession: LiveVoiceSession? = null
@@ -238,6 +245,53 @@ class JarvisController private constructor(context: Context) {
         }
     }
 
+    fun setSharedItem(rawText: String, imageUri: String? = null, sourceLabel: String = "Shared") {
+        val scrubbed = ClipboardHelper.scrubSharedText(rawText)
+        if (scrubbed.isEmpty() && imageUri.isNullOrBlank()) return
+        _sharedItem.value = ClipboardHelper.SharedItem(
+            text = scrubbed.ifEmpty { "Shared image attached — open live voice or save a note." },
+            imageUri = imageUri,
+            sourceLabel = sourceLabel
+        )
+    }
+
+    fun pullClipboardToCard() {
+        val res = ClipboardHelper.readClipboard(appContext)
+        val ok = res.get("ok")?.asBoolean ?: false
+        if (!ok) {
+            showTransientError(res.get("hint")?.asString ?: "clipboard unavailable")
+            return
+        }
+        val text = res.get("text")?.asString.orEmpty()
+        setSharedItem(text, sourceLabel = "Clipboard")
+    }
+
+    fun clearSharedItem() {
+        _sharedItem.value = null
+    }
+
+    fun saveSharedAsNote() {
+        val item = _sharedItem.value ?: return
+        memoryStore.saveNote(item.text).onSuccess {
+            ChimePlayer.playDoneChime()
+            _liveCaption.value = "Saved shared item as note #${it.id}."
+            _sharedItem.value = null
+        }.onFailure {
+            showTransientError(it.message ?: "could not save note")
+        }
+    }
+
+    fun saveSharedAsTask() {
+        val item = _sharedItem.value ?: return
+        taskStore.addTask(item.text.take(160), goal = "Shared").onSuccess {
+            ChimePlayer.playDoneChime()
+            _liveCaption.value = "Added task #${it.id} from shared item."
+            _sharedItem.value = null
+        }.onFailure {
+            showTransientError(it.message ?: "could not add task")
+        }
+    }
+
     fun setSoundFxEnabled(enabled: Boolean) {
         prefs.setSoundFxEnabled(enabled)
         ChimePlayer.enabled = enabled
@@ -314,7 +368,8 @@ class JarvisController private constructor(context: Context) {
         _sessionActive.value = true
         session.start(
             initialMicMuted = _micMuted.value,
-            initialSpeakerEnabled = _speakerEnabled.value
+            initialSpeakerEnabled = _speakerEnabled.value,
+            initialSharedContext = _sharedItem.value?.text
         )
     }
 

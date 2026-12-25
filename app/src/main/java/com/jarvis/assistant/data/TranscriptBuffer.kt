@@ -139,6 +139,16 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "cancel_skill_schedule" -> "cancelling schedule"
                 "get_calendar_events" -> "checking calendar"
                 "search_files" -> "searching files"
+                "get_clipboard_text" -> "reading clipboard"
+                "lookup_contact" -> "looking up contact"
+                "set_contact_alias" -> "saving alias"
+                "list_contact_aliases" -> "listing aliases"
+                "delete_contact_alias" -> "removing alias"
+                "set_vip_contact" -> "adding vip caller"
+                "remove_vip_contact" -> "removing vip caller"
+                "list_vip_contacts" -> "listing vip callers"
+                "get_call_log" -> "checking call log"
+                "whatsapp_call" -> "whatsapp call"
                 "task_done" -> "finishing"
                 else -> toolName.replace('_', ' ')
             }
