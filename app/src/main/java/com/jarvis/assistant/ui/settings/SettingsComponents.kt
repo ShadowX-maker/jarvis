@@ -311,77 +311,115 @@ private fun SegmentTabItem(
 fun JarvisBottomNav(
     selectedTab: JarvisNavTab,
     onSelectTab: (JarvisNavTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onCenterMicTap: (() -> Unit)? = null,
+    centerMicActive: Boolean = false
 ) {
     val palette = LocalJarvisPalette.current
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.surfaceVariant)
             .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        HairlineDivider()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 7.dp),
+                .height(60.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(palette.surfaceVariant)
+                .border(
+                    1.dp,
+                    palette.accent.copy(alpha = if (palette.isDark) 0.28f else 0.18f),
+                    RoundedCornerShape(28.dp)
+                )
+                .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            JarvisNavTab.entries.forEach { tab ->
-                val selected = tab == selectedTab
-                val tint = if (selected) palette.accent else palette.secondary
-                val icon = when (tab) {
-                    JarvisNavTab.HOME -> JarvisIcons.Home
-                    JarvisNavTab.SKILLS -> JarvisIcons.Skills
-                    JarvisNavTab.MEMORY -> JarvisIcons.Memory
-                    JarvisNavTab.PROACTIVE -> JarvisIcons.Proactive
-                    JarvisNavTab.SETTINGS -> JarvisIcons.Settings
-                }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onSelectTab(tab) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(18.dp)
-                            .height(2.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) palette.accent else Color.Transparent)
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) palette.accent.copy(alpha = 0.16f) else Color.Transparent)
-                            .padding(horizontal = 10.dp, vertical = 3.dp)
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = tab.label,
-                        style = JarvisTypography.labelMedium.copy(
-                            fontSize = 10.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                        ),
-                        color = tint
-                    )
+            if (onCenterMicTap != null) {
+                PillNavItem(JarvisNavTab.HOME, selectedTab == JarvisNavTab.HOME, onSelectTab)
+                PillNavItem(JarvisNavTab.SKILLS, selectedTab == JarvisNavTab.SKILLS, onSelectTab)
+                Spacer(modifier = Modifier.width(62.dp))
+                PillNavItem(JarvisNavTab.MEMORY, selectedTab == JarvisNavTab.MEMORY, onSelectTab)
+                PillNavItem(JarvisNavTab.SETTINGS, selectedTab == JarvisNavTab.SETTINGS, onSelectTab)
+            } else {
+                JarvisNavTab.entries.forEach { tab ->
+                    PillNavItem(tab, tab == selectedTab, onSelectTab)
                 }
             }
         }
+
+        if (onCenterMicTap != null) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(if (centerMicActive) palette.stopBg else palette.accent)
+                    .border(
+                        2.dp,
+                        if (centerMicActive) palette.stopFg else palette.cyan.copy(alpha = 0.7f),
+                        CircleShape
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onCenterMicTap
+                    )
+            ) {
+                Icon(
+                    imageVector = if (centerMicActive) JarvisIcons.StopSquare else JarvisIcons.Mic,
+                    contentDescription = if (centerMicActive) "Stop voice" else "Start voice",
+                    tint = if (centerMicActive) palette.stopFg else Color.White,
+                    modifier = Modifier.size(if (centerMicActive) 20.dp else 25.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PillNavItem(
+    tab: JarvisNavTab,
+    selected: Boolean,
+    onSelectTab: (JarvisNavTab) -> Unit
+) {
+    val palette = LocalJarvisPalette.current
+    val tint = if (selected) palette.accent else palette.secondary
+    val icon = when (tab) {
+        JarvisNavTab.HOME -> JarvisIcons.Home
+        JarvisNavTab.SKILLS -> JarvisIcons.Skills
+        JarvisNavTab.MEMORY -> JarvisIcons.Memory
+        JarvisNavTab.PROACTIVE -> JarvisIcons.Proactive
+        JarvisNavTab.SETTINGS -> JarvisIcons.Settings
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { onSelectTab(tab) }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(18.dp)
+                .height(2.dp)
+                .clip(CircleShape)
+                .background(if (selected) palette.accent else Color.Transparent)
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = tab.label,
+            tint = tint,
+            modifier = Modifier.size(21.dp)
+        )
     }
 }
 

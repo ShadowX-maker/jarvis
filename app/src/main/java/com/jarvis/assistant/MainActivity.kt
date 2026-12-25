@@ -238,6 +238,7 @@ class MainActivity : ComponentActivity() {
                     ) { currentRoute ->
                         when (currentRoute) {
                             Route.HOME -> HomeScreen(
+                                userName = userName,
                                 orbState = orbState,
                                 audioLevel = audioLevel,
                                 sessionActive = sessionActive,
@@ -250,6 +251,10 @@ class MainActivity : ComponentActivity() {
                                 sharedItem = sharedItem,
                                 hudPlan = hudPlan,
                                 focusActiveLabel = if (focusActive) focusLabel.ifBlank { "Deep Focus" } else null,
+                                activeModeName = activeModeName,
+                                pendingTasksCount = pendingTasksCount,
+                                completedTodayCount = completedTodayCount,
+                                upcomingRemindersCount = controller.reminderStore.listUpcoming().size,
                                 onOrbTap = { controller.toggleManualSession() },
                                 onToggleMute = { controller.toggleMicMute() },
                                 onToggleSpeaker = { controller.toggleSpeaker() },
@@ -260,7 +265,16 @@ class MainActivity : ComponentActivity() {
                                 onSaveSharedTask = { controller.saveSharedAsTask() },
                                 onDismissShared = { controller.clearSharedItem() },
                                 onDismissHudPlan = { controller.clearHudPlan() },
+                                onToggleFocusQuick = {
+                                    if (focusActive) {
+                                        com.jarvis.assistant.tools.FocusCoachHelper.stopFocus(controller.prefs)
+                                    } else {
+                                        com.jarvis.assistant.tools.FocusCoachHelper.startFocus(controller.prefs, 45, "Deep Focus")
+                                    }
+                                },
                                 onOpenSchedule = { route = Route.SCHEDULE },
+                                onOpenKnowledgeGraph = { route = Route.KNOWLEDGE },
+                                onOpenProactive = { route = Route.PROACTIVE },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.HOME
                                     route = Route.HISTORY
