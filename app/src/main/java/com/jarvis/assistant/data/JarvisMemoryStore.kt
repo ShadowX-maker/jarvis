@@ -66,26 +66,34 @@ class JarvisMemoryStore(context: Context) {
     fun getFacts(): List<String> = _factsFlow.value
 
     @Synchronized
-    fun getFormattedFactsForPrompt(): List<String> = _memoryItemsFlow.value.map { item ->
-        if (item.category == MemoryCategory.GENERAL) item.text else "[${item.category.key}] ${item.text}"
-    }
+    fun getFormattedFactsForPrompt(maxItems: Int = 80): List<String> = _memoryItemsFlow.value
+        .sortedByDescending { it.updatedAtMs }
+        .take(maxItems)
+        .map { item ->
+            if (item.category == MemoryCategory.GENERAL) item.text else "[${item.category.key}] ${item.text}"
+        }
 
     @Synchronized
     fun getNotes(): List<NoteEntry> = _notesFlow.value
 
     @Synchronized
     fun rememberFact(rawFact: String, rawCategory: String? = null): Result<String> {
-        val fact = rawFact.trim()
-        if (fact.isEmpty()) return Result.failure(IllegalArgumentException("Fact cannot be empty."))
-        if (fact.length > MAX_FACT_LENGTH) {
-            return Result.failure(IllegalArgumentException("Keep remembered facts short (max $MAX_FACT_LENGTH chars)."))
+        val normalized = rawFact.replace(Regex("\\s+"), " ").trim()
+        if (normalized.isEmpty()) return Result.failure(IllegalArgumentException("Fact cannot be empty."))
+        val fact = if (normalized.length > MAX_FACT_LENGTH) {
+            normalized.take(MAX_FACT_LENGTH).trimEnd()
+        } else {
+            normalized
         }
         if (BlockedApps.isSensitiveTextInput(false, "", fact)) {
             return Result.failure(IllegalArgumentException("Refusing to store payment card numbers in memory."))
         }
         val category = MemoryCategory.fromRaw(rawCategory)
         val current = _memoryItemsFlow.value.toMutableList()
-        val existingIdx = current.indexOfFirst { it.text.equals(fact, ignoreCase = true) }
+        val existingIdx = current.indexOfFirst {
+            it.text.equals(fact, ignoreCase = true) ||
+                it.text.replace(Regex("\\s+"), " ").equals(fact, ignoreCase = true)
+        }
         val now = System.currentTimeMillis()
         if (existingIdx >= 0) {
             val existing = current[existingIdx]
@@ -99,7 +107,9 @@ class JarvisMemoryStore(context: Context) {
         val nextId = prefs.getInt(KEY_NEXT_MEMORY_ID, 1)
         prefs.edit().putInt(KEY_NEXT_MEMORY_ID, nextId + 1).apply()
         if (current.size >= MAX_FACTS) {
-            current.removeAt(0)
+            // Drop least-recently updated item rather than blindly deleting index 0.
+            val oldestIdx = current.indices.minByOrNull { current[it].updatedAtMs } ?: 0
+            current.removeAt(oldestIdx)
         }
         current.add(MemoryItem(id = nextId, text = fact, category = category, updatedAtMs = now))
         persistMemoryItems(current)
@@ -272,9 +282,9 @@ class JarvisMemoryStore(context: Context) {
         private const val KEY_NEXT_MEMORY_ID = "next_memory_id"
         private const val KEY_NOTES = "notes_json"
         private const val KEY_NEXT_NOTE_ID = "next_note_id"
-        private const val MAX_FACTS = 60
+        private const val MAX_FACTS = 200
         private const val MAX_NOTES = 100
-        private const val MAX_FACT_LENGTH = 220
+        private const val MAX_FACT_LENGTH = 320
         private const val MAX_NOTE_LENGTH = 1000
     }
 }

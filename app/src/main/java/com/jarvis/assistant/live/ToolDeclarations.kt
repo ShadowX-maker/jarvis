@@ -336,13 +336,13 @@ object ToolDeclarations {
             add(
                 decl(
                     "remember_fact",
-                    "Save a short categorized personal fact or preference across future voice sessions.",
+                    "Save a short categorized personal fact, preference, goal, project, person, or stock watchlist item across future voice sessions. MUST be called whenever Boss says 'yaad rakh' / 'remember' / 'bhulna mat' or shares anything important. NEVER verbally claim you remembered something unless this tool returned ok=true.",
                     props = mapOf(
                         "fact" to prop("string", "Short plain-English or Hinglish fact to remember"),
                         "category" to prop(
                             "string",
                             "Optional memory category",
-                            listOf("project", "people", "goal", "habit", "preference", "general")
+                            listOf("project", "people", "goal", "habit", "preference", "watchlist", "general")
                         )
                     ),
                     required = listOf("fact")

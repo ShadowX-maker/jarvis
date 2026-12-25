@@ -7,6 +7,7 @@ import com.jarvis.assistant.audio.AudioSessionRouter
 import com.jarvis.assistant.audio.ChimePlayer
 import com.jarvis.assistant.audio.MicRecorder
 import com.jarvis.assistant.audio.PcmPlayer
+import com.jarvis.assistant.data.AutoMemoryExtractor
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisSkillStore
@@ -86,6 +87,12 @@ class LiveVoiceSession(
 
     private var client: GeminiLiveClient? = null
     private var silenceWatchJob: Job? = null
+
+    private val memoryLock = Any()
+    private var currentUserTurnText = ""
+    private var currentAssistantTurnText = ""
+    private var memorySavedThisTurn = false
+    private val pendingMemoryTurns = ArrayList<AutoMemoryExtractor.TurnRecord>()
 
     fun start(
         initialMicMuted: Boolean = false,
@@ -212,6 +219,7 @@ class LiveVoiceSession(
 
                 override fun onInterrupted() {
                     markActivity()
+                    finalizeTurnForMemory(forceFlush = false)
                     onTurnFinished()
                     pcmPlayer.interrupt()
                     if (pendingVoiceReconnect.getAndSet(false)) {
@@ -225,6 +233,7 @@ class LiveVoiceSession(
 
                 override fun onTurnComplete() {
                     markActivity()
+                    finalizeTurnForMemory(forceFlush = false)
                     onTurnFinished()
                     if (pendingVoiceReconnect.getAndSet(false)) {
                         scope.launch {
@@ -236,11 +245,17 @@ class LiveVoiceSession(
 
                 override fun onInputTranscription(text: String) {
                     markActivity()
+                    synchronized(memoryLock) {
+                        currentUserTurnText = AutoMemoryExtractor.mergeTranscriptChunk(currentUserTurnText, text)
+                    }
                     onTranscriptChunk(TranscriptBuffer.Speaker.USER, text)
                 }
 
                 override fun onOutputTranscription(text: String) {
                     markActivity()
+                    synchronized(memoryLock) {
+                        currentAssistantTurnText = AutoMemoryExtractor.mergeTranscriptChunk(currentAssistantTurnText, text)
+                    }
                     onTranscriptChunk(TranscriptBuffer.Speaker.JARVIS, text)
                 }
 
@@ -328,6 +343,11 @@ class LiveVoiceSession(
                     if (!active.get()) break
                     onActiveToolChanged(TranscriptBuffer.formatToolLabel(call.name))
                     val result = toolDispatcher.dispatch(call.name, call.args)
+                    if ((call.name == "remember_fact" || call.name == "save_note") &&
+                        result.get("ok")?.asBoolean == true
+                    ) {
+                        synchronized(memoryLock) { memorySavedThisTurn = true }
+                    }
                     responses.add(call to result)
                     markActivity()
                 }
@@ -349,6 +369,7 @@ class LiveVoiceSession(
     }
 
     private fun reconnectQuietly() {
+        finalizeTurnForMemory(forceFlush = true)
         val apiKey = prefs.getApiKey() ?: return
         client?.close(1000, "reconnect")
         client = null
@@ -375,6 +396,7 @@ class LiveVoiceSession(
 
     private fun stopInternal(notify: Boolean) {
         if (!active.getAndSet(false)) return
+        finalizeTurnForMemory(forceFlush = true)
         toolDispatcher.setImageSender(null)
         onActiveToolChanged(null)
         onTurnFinished()
@@ -392,6 +414,55 @@ class LiveVoiceSession(
         }
     }
 
+    private fun finalizeTurnForMemory(forceFlush: Boolean) {
+        val batchToExtract: List<AutoMemoryExtractor.TurnRecord>?
+        val explicitUserText: String?
+        synchronized(memoryLock) {
+            val uText = currentUserTurnText.trim()
+            val aText = currentAssistantTurnText.trim()
+            val alreadySaved = memorySavedThisTurn
+            currentUserTurnText = ""
+            currentAssistantTurnText = ""
+            memorySavedThisTurn = false
+
+            if (uText.isNotEmpty()) {
+                explicitUserText = if (!alreadySaved) uText else null
+                pendingMemoryTurns.add(AutoMemoryExtractor.TurnRecord(uText, aText))
+            } else {
+                explicitUserText = null
+            }
+
+            batchToExtract = if (pendingMemoryTurns.isNotEmpty() &&
+                (forceFlush || pendingMemoryTurns.size >= AUTO_EXTRACT_TURN_BATCH)
+            ) {
+                ArrayList(pendingMemoryTurns).also { pendingMemoryTurns.clear() }
+            } else {
+                null
+            }
+        }
+
+        if (explicitUserText != null) {
+            runCatching { AutoMemoryExtractor.trySaveExplicitFallback(explicitUserText, memoryStore) }
+        }
+
+        if (batchToExtract != null) {
+            val geminiKey = prefs.getApiKey()
+            val groqKey = prefs.getGroqApiKey()
+            val existingFacts = memoryStore.getFacts()
+            scope.launch {
+                runCatching {
+                    AutoMemoryExtractor.extractAndPersist(
+                        turns = batchToExtract,
+                        existingFacts = existingFacts,
+                        geminiApiKey = geminiKey,
+                        groqApiKey = groqKey,
+                        memoryStore = memoryStore
+                    )
+                }
+            }
+        }
+    }
+
     private fun markActivity() {
         lastActivityMs = SystemClock.elapsedRealtime()
     }
@@ -405,5 +476,6 @@ class LiveVoiceSession(
         private const val SILENCE_TIMEOUT_MS = 10_000L
         private const val SPEECH_ACTIVITY_THRESHOLD = 0.06f
         private const val MAX_RECONNECTS = 2
+        private const val AUTO_EXTRACT_TURN_BATCH = 3
     }
 }
