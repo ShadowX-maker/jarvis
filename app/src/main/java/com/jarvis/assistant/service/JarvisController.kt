@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.audio.ChimePlayer
-import com.jarvis.assistant.data.AgentPlanTracker
 import com.jarvis.assistant.data.BrainBackupManager
 import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.data.JarvisMemoryStore
@@ -298,24 +297,11 @@ class JarvisController private constructor(context: Context) {
         }
     }
 
-    val hudPlan: StateFlow<AgentPlanTracker.PlanSnapshot?> = AgentPlanTracker.planFlow
-
-    fun clearHudPlan() {
-        AgentPlanTracker.clear()
-    }
-
-    val visualCard: StateFlow<com.jarvis.assistant.data.VisualCardStore.VisualCard?> =
-        com.jarvis.assistant.data.VisualCardStore.cardFlow
-
-    fun dismissVisualCard() {
-        com.jarvis.assistant.data.VisualCardStore.dismiss()
-    }
-
     fun toggleDrivingMode() {
         val next = !prefs.isDrivingModeEnabled()
         prefs.setDrivingModeEnabled(next)
         _liveCaption.value = if (next) {
-            "Driving Mode ON — hands-free, visual cards suppressed."
+            "Driving Mode ON — hands-free mode active."
         } else {
             "Driving Mode OFF."
         }

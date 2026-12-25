@@ -161,8 +161,6 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "run_diagnostics" -> "running diagnostics"
                 "capture_brain_dump" -> "organizing brain dump"
                 "save_research_note" -> "saving research sheet"
-                "set_hud_plan" -> "updating plan hud"
-                "show_visual_card" -> "showing visual card"
                 "set_driving_mode" -> "toggling driving mode"
                 "check_scam_risk" -> "scanning for scam risk"
                 "tavily_search" -> "searching tavily"

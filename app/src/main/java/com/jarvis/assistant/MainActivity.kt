@@ -173,7 +173,6 @@ class MainActivity : ComponentActivity() {
             val activeModeName by controller.modeStore.activeModeFlow.collectAsState()
             val docsFolderUri by controller.prefs.docsFolderUriFlow.collectAsState()
             val sharedItem by controller.sharedItem.collectAsState()
-            val hudPlan by controller.hudPlan.collectAsState()
             val liveCaption by controller.liveCaption.collectAsState()
             val activeToolLabel by controller.activeToolLabel.collectAsState()
             val transcriptEntries by controller.transcriptEntries.collectAsState()
@@ -188,7 +187,6 @@ class MainActivity : ComponentActivity() {
             val commuteModeEnabled by controller.prefs.commuteModeEnabledFlow.collectAsState()
             val focusActive by controller.prefs.focusActiveFlow.collectAsState()
             val focusLabel by controller.prefs.focusLabelFlow.collectAsState()
-            val visualCard by controller.visualCard.collectAsState()
             val drivingModeEnabled by controller.prefs.drivingModeEnabledFlow.collectAsState()
             val hasGroqKey by controller.prefs.hasGroqApiKeyFlow.collectAsState()
             val hasTavilyKey by controller.prefs.hasTavilyApiKeyFlow.collectAsState()
@@ -253,8 +251,6 @@ class MainActivity : ComponentActivity() {
                                 liveCaption = liveCaption,
                                 activeToolLabel = activeToolLabel,
                                 sharedItem = sharedItem,
-                                hudPlan = hudPlan,
-                                visualCard = visualCard,
                                 drivingModeEnabled = drivingModeEnabled,
                                 focusActiveLabel = if (focusActive) focusLabel.ifBlank { "Deep Focus" } else null,
                                 activeModeName = activeModeName,
@@ -270,8 +266,6 @@ class MainActivity : ComponentActivity() {
                                 onSaveSharedNote = { controller.saveSharedAsNote() },
                                 onSaveSharedTask = { controller.saveSharedAsTask() },
                                 onDismissShared = { controller.clearSharedItem() },
-                                onDismissHudPlan = { controller.clearHudPlan() },
-                                onDismissVisualCard = { controller.dismissVisualCard() },
                                 onToggleDrivingMode = { controller.toggleDrivingMode() },
                                 onToggleFocusQuick = {
                                     if (focusActive) {

@@ -30,7 +30,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,8 +57,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.jarvis.assistant.data.AgentPlanTracker
-import com.jarvis.assistant.data.VisualCardStore
 import com.jarvis.assistant.tools.CalendarHelper
 import com.jarvis.assistant.tools.ClipboardHelper
 import com.jarvis.assistant.ui.orb.JarvisOrb
@@ -69,18 +66,17 @@ import com.jarvis.assistant.ui.settings.JarvisNavTab
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
- * F.R.I.D.A.Y. v3.5 Home Screen dashboard:
+ * F.R.I.D.A.Y. v3.7 Home Screen dashboard:
  * Greeting header with arc-ring badge, Bell & Settings buttons, "Hey Friday..." hero title,
- * radar-ring mesh waveform orb, glowing crimson waveform CTA, auto-dismissing Visual Card,
- * Driving Mode safety override banner, live Today's Briefing card, Start My Day Routine / HUD card,
- * horizontal Quick Actions, Floating Suggestions, and floating pill bottom nav with center Mic button.
+ * radar-ring mesh waveform orb, glowing crimson waveform CTA, Driving Mode safety banner,
+ * live Today's Briefing card, Start My Day Routine card, horizontal Quick Actions,
+ * Floating Suggestions, and floating pill bottom nav with center Mic button.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -96,8 +92,6 @@ fun HomeScreen(
     liveCaption: String,
     activeToolLabel: String?,
     sharedItem: ClipboardHelper.SharedItem?,
-    hudPlan: AgentPlanTracker.PlanSnapshot?,
-    visualCard: VisualCardStore.VisualCard?,
     drivingModeEnabled: Boolean,
     focusActiveLabel: String?,
     activeModeName: String,
@@ -113,8 +107,6 @@ fun HomeScreen(
     onSaveSharedNote: () -> Unit,
     onSaveSharedTask: () -> Unit,
     onDismissShared: () -> Unit,
-    onDismissHudPlan: () -> Unit,
-    onDismissVisualCard: () -> Unit,
     onToggleDrivingMode: () -> Unit,
     onToggleFocusQuick: () -> Unit,
     onOpenSchedule: () -> Unit,
@@ -136,12 +128,6 @@ fun HomeScreen(
 
     val effectiveState = debugState ?: orbState
     val effectiveAudio = if (debugVisible) debugAudio else audioLevel
-
-    LaunchedEffect(visualCard?.createdAtMs) {
-        val card = visualCard ?: return@LaunchedEffect
-        delay(card.autoDismissSeconds * 1000L)
-        onDismissVisualCard()
-    }
 
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val greetingPrefix = when (hour) {
@@ -460,7 +446,7 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "DRIVING MODE · Hands-Free (Visual Cards Off)",
+                        text = "DRIVING MODE · Hands-Free Active",
                         style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
                         color = palette.cyan
                     )
@@ -469,72 +455,6 @@ fun HomeScreen(
                         style = JarvisTypography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                         color = palette.accent
                     )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            // Structured Visual Card (suppressed during Driving Mode)
-            if (!drivingModeEnabled && visualCard != null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-                        .padding(horizontal = 16.dp, vertical = 13.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = visualCard.type.uppercase(),
-                            style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                            color = palette.cyan
-                        )
-                        Text(
-                            text = "Dismiss",
-                            style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
-                            color = palette.secondary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = onDismissVisualCard)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = visualCard.title,
-                        style = JarvisTypography.titleLight.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
-                        color = palette.primary
-                    )
-                    if (visualCard.subtitle.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = visualCard.subtitle,
-                            style = JarvisTypography.bodySmall,
-                            color = palette.cyan
-                        )
-                    }
-                    if (visualCard.keyPoints.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        visualCard.keyPoints.forEach { pt ->
-                            Text(
-                                text = "• $pt",
-                                style = JarvisTypography.bodyLight.copy(fontSize = 13.sp),
-                                color = palette.primary
-                            )
-                        }
-                    }
-                    if (visualCard.sourceName.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Source: ${visualCard.sourceName}",
-                            style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                            color = palette.secondary
-                        )
-                    }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
@@ -642,7 +562,7 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Crimson-glow START MY DAY ROUTINE / Execution HUD card
+            // Crimson-glow START MY DAY ROUTINE card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -655,69 +575,37 @@ fun HomeScreen(
                     .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = "START MY DAY ROUTINE",
+                    style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                    color = palette.secondary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Morning Briefing · Ready",
+                    style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+                    color = palette.primary
+                )
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = "✓ Battery & status · ✓ $upcomingRemindersCount reminders · ✓ $pendingTasksCount tasks",
+                    style = JarvisTypography.bodySmall,
+                    color = palette.secondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                        .clickable { onQuickRoutine("morning_briefing") }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
                 ) {
                     Text(
-                        text = if (hudPlan != null && hudPlan.steps.isNotEmpty()) hudPlan.title.uppercase() else "START MY DAY ROUTINE",
-                        style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                        color = palette.secondary
-                    )
-                    if (hudPlan != null && hudPlan.steps.isNotEmpty()) {
-                        Text(
-                            text = "Clear",
-                            style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
-                            color = palette.cyan,
-                            modifier = Modifier.clickable(onClick = onDismissHudPlan)
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                if (hudPlan != null && hudPlan.steps.isNotEmpty()) {
-                    hudPlan.steps.take(4).forEach { step ->
-                        val (mark, tint) = when (step.status) {
-                            AgentPlanTracker.StepStatus.DONE -> "✓" to palette.success
-                            AgentPlanTracker.StepStatus.RUNNING -> "▸" to palette.cyan
-                            AgentPlanTracker.StepStatus.FAILED -> "✕" to palette.error
-                            AgentPlanTracker.StepStatus.WAITING -> "○" to palette.secondary
-                        }
-                        Text(
-                            text = "$mark ${step.label}",
-                            style = JarvisTypography.bodySmall.copy(fontSize = 12.sp),
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "Morning Briefing · Ready",
-                        style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+                        text = "Run Briefing",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.primary
                     )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "✓ Battery & status · ✓ $upcomingRemindersCount reminders · ✓ $pendingTasksCount tasks",
-                        style = JarvisTypography.bodySmall,
-                        color = palette.secondary
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(palette.surfaceVariant)
-                            .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                            .clickable { onQuickRoutine("morning_briefing") }
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = "Run Briefing",
-                            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.primary
-                        )
-                    }
                 }
             }
 

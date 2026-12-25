@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 76 screen, vision, camera, tavily-search, visual-card, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, HUD, brain-dump, research, calendar, file, clipboard, contact, and call tools.
+ * Builds Gemini Live functionDeclarations for all 74 screen, vision, camera, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -747,18 +747,6 @@ object ToolDeclarations {
 
             add(
                 decl(
-                    "set_hud_plan",
-                    "Show a live multi-step execution checklist card on the Home screen HUD for complex requests.",
-                    props = mapOf(
-                        "title" to prop("string", "Short plan title, e.g. Trip Prep"),
-                        "steps" to stringArrayProp("Ordered list of 1..8 step descriptions")
-                    ),
-                    required = listOf("title", "steps")
-                )
-            )
-
-            add(
-                decl(
                     "capture_brain_dump",
                     "Organize a rambling brain dump in one call by saving structured facts, tasks, notes, and optional reminder.",
                     props = mapOf(
@@ -781,22 +769,6 @@ object ToolDeclarations {
                         "action_tasks" to stringArrayProp("Optional follow-up tasks from the research")
                     ),
                     required = listOf("title", "summary")
-                )
-            )
-
-            add(
-                decl(
-                    "show_visual_card",
-                    "Display a clean structured visual card on the phone screen alongside your spoken reply (for people, products, facts, comparisons, timelines, or market/stock snapshots). Automatically suppressed in Driving Mode.",
-                    props = mapOf(
-                        "type" to prop("string", "Card category", listOf("person", "product", "fact", "comparison", "timeline", "market", "none")),
-                        "title" to prop("string", "Short clean title (e.g. NIFTY 50 Snapshot, RTX 5060 Ti)"),
-                        "subtitle" to prop("string", "Optional 1-line category, price, or date"),
-                        "key_points" to stringArrayProp("3..5 short factual points (max 10 words each)"),
-                        "source_name" to prop("string", "Domain or source name (e.g. nseindia.com)"),
-                        "auto_dismiss_seconds" to prop("integer", "Seconds before auto-dismiss (5..60, default 12)")
-                    ),
-                    required = listOf("type", "title")
                 )
             )
 

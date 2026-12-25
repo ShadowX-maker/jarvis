@@ -4,7 +4,6 @@ import android.content.Context
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.jarvis.assistant.audio.ChimePlayer
-import com.jarvis.assistant.data.AgentPlanTracker
 import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.data.JarvisContactStore
 import com.jarvis.assistant.data.JarvisMemoryStore
@@ -14,7 +13,6 @@ import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
-import com.jarvis.assistant.data.VisualCardStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import kotlinx.coroutines.runBlocking
@@ -29,8 +27,8 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 76 tools with safety guards, 25-step budget, 3-repeat stuck check,
- * timeout protection, cancel flag, live HUD step tracking, and a 50-entry in-memory audit log.
+ * Dispatches all 74 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
     context: Context,
@@ -115,9 +113,6 @@ class ToolDispatcher(
         }
 
         val timeoutSec = if (name == "see_camera") CAMERA_TIMEOUT_SECONDS else TOOL_TIMEOUT_SECONDS
-        if (name != "task_done" && name != "set_hud_plan") {
-            AgentPlanTracker.recordToolStep(name, name.replace('_', ' '), AgentPlanTracker.StepStatus.RUNNING)
-        }
 
         val future = executor.submit(Callable { executeTool(name, args) })
         val result = try {
@@ -127,15 +122,6 @@ class ToolDispatcher(
             fail("timeout", "Tool '$name' timed out after $timeoutSec seconds.")
         } catch (t: Throwable) {
             fail("tool_error", t.message ?: "Tool execution failed.")
-        }
-
-        if (name != "task_done" && name != "set_hud_plan") {
-            val ok = result.get("ok")?.asBoolean ?: false
-            AgentPlanTracker.recordToolStep(
-                name,
-                name.replace('_', ' '),
-                if (ok) AgentPlanTracker.StepStatus.DONE else AgentPlanTracker.StepStatus.FAILED
-            )
         }
 
         return recordAndReturn(name, result)
@@ -286,10 +272,8 @@ class ToolDispatcher(
             "stop_focus_mode" -> FocusCoachHelper.stopFocus(prefs)
             "check_focus_status" -> FocusCoachHelper.checkFocusStatus(appContext, prefs)
             "run_diagnostics" -> DiagnosticsHelper.runDiagnostics(appContext)
-            "set_hud_plan" -> handleSetHudPlan(args)
             "capture_brain_dump" -> handleCaptureBrainDump(args)
             "save_research_note" -> handleSaveResearchNote(args)
-            "show_visual_card" -> handleShowVisualCard(args)
             "set_driving_mode" -> handleSetDrivingMode(args.bool("enabled", false))
             "check_scam_risk" -> CyberGuardianHelper.checkScamRisk(args.str("text"))
             "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
@@ -1119,19 +1103,6 @@ class ToolDispatcher(
         }
     }
 
-    private fun handleSetHudPlan(args: JsonObject): JsonObject {
-        val title = args.str("title", "Multi-Step Plan")
-        val steps = args.stringList("steps")
-        if (steps.isEmpty()) return fail("invalid_arg", "Provide at least 1 step for the HUD plan.")
-        AgentPlanTracker.startPlan(title, steps)
-        return JsonObject().apply {
-            addProperty("ok", true)
-            addProperty("title", title)
-            addProperty("steps", steps.size)
-            addProperty("message", "HUD plan displayed with ${steps.size} step(s).")
-        }
-    }
-
     private fun handleCaptureBrainDump(args: JsonObject): JsonObject {
         val facts = args.stringList("facts")
         val tasks = args.stringList("tasks")
@@ -1196,35 +1167,6 @@ class ToolDispatcher(
         }
     }
 
-    private fun handleShowVisualCard(args: JsonObject): JsonObject {
-        val driving = prefs.isDrivingModeEnabled()
-        val type = args.str("type", "fact")
-        val title = args.str("title")
-        if (driving) {
-            VisualCardStore.dismiss()
-            return JsonObject().apply {
-                addProperty("ok", true)
-                addProperty("shown", false)
-                addProperty("reason", "driving_mode_active")
-                addProperty("message", "Visual card suppressed because Driving Mode is active. Deliver a crisp spoken reply.")
-            }
-        }
-        val shown = VisualCardStore.showCard(
-            rawType = type,
-            rawTitle = title,
-            rawSubtitle = args.str("subtitle"),
-            rawKeyPoints = args.stringList("key_points"),
-            rawSourceName = args.str("source_name"),
-            autoDismissSeconds = args.int("auto_dismiss_seconds", 12),
-            drivingModeActive = false
-        )
-        return JsonObject().apply {
-            addProperty("ok", true)
-            addProperty("shown", shown)
-            addProperty("message", if (shown) "Visual card displayed on screen." else "Visual card hidden.")
-        }
-    }
-
     private fun handleSetDrivingMode(enabled: Boolean): JsonObject {
         prefs.setDrivingModeEnabled(enabled)
         return JsonObject().apply {
@@ -1233,9 +1175,9 @@ class ToolDispatcher(
             addProperty(
                 "message",
                 if (enabled) {
-                    "Smart Driving Mode ON. Visual cards suppressed; keeping replies ultra-short and hands-free."
+                    "Smart Driving Mode ON. Keeping replies ultra-short and hands-free."
                 } else {
-                    "Smart Driving Mode OFF. Visual cards and normal replies restored."
+                    "Smart Driving Mode OFF. Normal replies restored."
                 }
             )
         }

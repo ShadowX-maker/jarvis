@@ -1,14 +1,11 @@
 package com.jarvis.assistant
 
-import com.jarvis.assistant.data.AgentPlanTracker
 import com.jarvis.assistant.data.BrainBackupManager
 import com.jarvis.assistant.data.JarvisModeStore
 import com.jarvis.assistant.tools.DiagnosticsHelper
 import com.jarvis.assistant.tools.FocusCoachHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,23 +42,6 @@ class AllRemainingFeaturesTest {
         assertEquals("healthy", DiagnosticsHelper.classifyStorage(40.0, 100.0))
         assertEquals("low", DiagnosticsHelper.classifyStorage(6.0, 100.0))
         assertEquals("critical", DiagnosticsHelper.classifyStorage(1.5, 100.0))
-    }
-
-    @Test
-    fun agentPlanTrackerTransitionsStepsCleanly() {
-        AgentPlanTracker.clear()
-        AgentPlanTracker.startPlan("Trip Prep", listOf("Check weather", "Save reminder"))
-        val snap = AgentPlanTracker.planFlow.value
-        assertNotNull(snap)
-        assertEquals("Trip Prep", snap?.title)
-        assertEquals(AgentPlanTracker.StepStatus.RUNNING, snap?.steps?.get(0)?.status)
-        assertEquals(AgentPlanTracker.StepStatus.WAITING, snap?.steps?.get(1)?.status)
-
-        AgentPlanTracker.recordToolStep("get_weather", "Check weather", AgentPlanTracker.StepStatus.DONE)
-        assertEquals(AgentPlanTracker.StepStatus.DONE, AgentPlanTracker.planFlow.value?.steps?.get(0)?.status)
-
-        AgentPlanTracker.clear()
-        assertNull(AgentPlanTracker.planFlow.value)
     }
 
     @Test

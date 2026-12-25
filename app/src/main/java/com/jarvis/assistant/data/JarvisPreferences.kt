@@ -320,9 +320,6 @@ class JarvisPreferences(context: Context) {
     fun setDrivingModeEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_DRIVING_MODE, enabled).apply()
         _drivingModeEnabledFlow.value = enabled
-        if (enabled) {
-            VisualCardStore.dismiss()
-        }
     }
 
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
