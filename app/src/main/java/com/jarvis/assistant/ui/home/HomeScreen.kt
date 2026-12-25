@@ -30,6 +30,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.jarvis.assistant.data.AgentPlanTracker
+import com.jarvis.assistant.data.VisualCardStore
 import com.jarvis.assistant.tools.CalendarHelper
 import com.jarvis.assistant.tools.ClipboardHelper
 import com.jarvis.assistant.ui.orb.JarvisOrb
@@ -67,17 +69,18 @@ import com.jarvis.assistant.ui.settings.JarvisNavTab
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 /**
- * F.R.I.D.A.Y. v3.4 Home Screen dashboard:
+ * F.R.I.D.A.Y. v3.5 Home Screen dashboard:
  * Greeting header with arc-ring badge, Bell & Settings buttons, "Hey Friday..." hero title,
- * radar-ring mesh waveform orb, glowing crimson waveform CTA, live Today's Briefing card,
- * Start My Day Routine / Execution HUD card, horizontal Quick Actions, Floating Suggestions,
- * and floating pill bottom navigation bar with elevated center crimson Mic button.
+ * radar-ring mesh waveform orb, glowing crimson waveform CTA, auto-dismissing Visual Card,
+ * Driving Mode safety override banner, live Today's Briefing card, Start My Day Routine / HUD card,
+ * horizontal Quick Actions, Floating Suggestions, and floating pill bottom nav with center Mic button.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -94,6 +97,8 @@ fun HomeScreen(
     activeToolLabel: String?,
     sharedItem: ClipboardHelper.SharedItem?,
     hudPlan: AgentPlanTracker.PlanSnapshot?,
+    visualCard: VisualCardStore.VisualCard?,
+    drivingModeEnabled: Boolean,
     focusActiveLabel: String?,
     activeModeName: String,
     pendingTasksCount: Int,
@@ -109,6 +114,8 @@ fun HomeScreen(
     onSaveSharedTask: () -> Unit,
     onDismissShared: () -> Unit,
     onDismissHudPlan: () -> Unit,
+    onDismissVisualCard: () -> Unit,
+    onToggleDrivingMode: () -> Unit,
     onToggleFocusQuick: () -> Unit,
     onOpenSchedule: () -> Unit,
     onOpenKnowledgeGraph: () -> Unit,
@@ -129,6 +136,12 @@ fun HomeScreen(
 
     val effectiveState = debugState ?: orbState
     val effectiveAudio = if (debugVisible) debugAudio else audioLevel
+
+    LaunchedEffect(visualCard?.createdAtMs) {
+        val card = visualCard ?: return@LaunchedEffect
+        delay(card.autoDismissSeconds * 1000L)
+        onDismissVisualCard()
+    }
 
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val greetingPrefix = when (hour) {
@@ -151,6 +164,7 @@ fun HomeScreen(
     val statusSubtitle = when {
         transientError != null -> transientError
         !hasApiKey -> "Add API key in Settings"
+        drivingModeEnabled -> "Friday AI • Driving Mode (Hands-Free)"
         effectiveState == OrbState.LISTENING && micMuted -> "Friday AI • Mic Muted"
         effectiveState == OrbState.LISTENING -> "Friday AI • Active & Listening"
         effectiveState == OrbState.THINKING -> "Friday AI • Thinking..."
@@ -432,6 +446,99 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Smart Driving Mode safety override banner (Module #8)
+            if (drivingModeEnabled) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.accentContainer)
+                        .border(1.dp, palette.accent.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                        .clickable(onClick = onToggleDrivingMode)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "DRIVING MODE · Hands-Free (Visual Cards Off)",
+                        style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                        color = palette.cyan
+                    )
+                    Text(
+                        text = "Exit",
+                        style = JarvisTypography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                        color = palette.accent
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Structured Visual Card (suppressed during Driving Mode)
+            if (!drivingModeEnabled && visualCard != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.accent.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 16.dp, vertical = 13.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = visualCard.type.uppercase(),
+                            style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                            color = palette.cyan
+                        )
+                        Text(
+                            text = "Dismiss",
+                            style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                            color = palette.secondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onDismissVisualCard)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = visualCard.title,
+                        style = JarvisTypography.titleLight.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold),
+                        color = palette.primary
+                    )
+                    if (visualCard.subtitle.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = visualCard.subtitle,
+                            style = JarvisTypography.bodySmall,
+                            color = palette.cyan
+                        )
+                    }
+                    if (visualCard.keyPoints.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        visualCard.keyPoints.forEach { pt ->
+                            Text(
+                                text = "• $pt",
+                                style = JarvisTypography.bodyLight.copy(fontSize = 13.sp),
+                                color = palette.primary
+                            )
+                        }
+                    }
+                    if (visualCard.sourceName.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Source: ${visualCard.sourceName}",
+                            style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                            color = palette.secondary
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
             // Interactive Co-Pilot Card for Shared / Clipboard items
             if (sharedItem != null) {
                 Column(
@@ -633,6 +740,11 @@ fun HomeScreen(
             ) {
                 QuickSquareCard(JarvisIcons.Sun, "Morning\nBriefing") { onQuickRoutine("morning_briefing") }
                 QuickSquareCard(JarvisIcons.History, "Today's\nSchedule", onOpenSchedule)
+                QuickSquareCard(
+                    JarvisIcons.PhoneControl,
+                    if (drivingModeEnabled) "Exit\nDriving" else "Driving\nMode",
+                    onToggleDrivingMode
+                )
                 QuickSquareCard(JarvisIcons.Skills, if (!focusActiveLabel.isNullOrBlank()) "Stop\nFocus" else "Focus\n45 Min", onToggleFocusQuick)
                 QuickSquareCard(JarvisIcons.Memory, "Read\nClipboard", onPullClipboard)
                 QuickSquareCard(JarvisIcons.Shield, "Offline\nControl") { offlineOpen = true }

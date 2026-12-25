@@ -184,7 +184,8 @@ class LiveVoiceSession(
             noteCount = memoryStore.getNotes().size,
             persona = prefs.getPersona(),
             savedSkills = skillStore.getSkills().map { it.name },
-            sharedContext = sharedContext
+            sharedContext = sharedContext,
+            drivingMode = prefs.isDrivingModeEnabled()
         )
 
         newClient.connect(

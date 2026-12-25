@@ -304,6 +304,23 @@ class JarvisController private constructor(context: Context) {
         AgentPlanTracker.clear()
     }
 
+    val visualCard: StateFlow<com.jarvis.assistant.data.VisualCardStore.VisualCard?> =
+        com.jarvis.assistant.data.VisualCardStore.cardFlow
+
+    fun dismissVisualCard() {
+        com.jarvis.assistant.data.VisualCardStore.dismiss()
+    }
+
+    fun toggleDrivingMode() {
+        val next = !prefs.isDrivingModeEnabled()
+        prefs.setDrivingModeEnabled(next)
+        _liveCaption.value = if (next) {
+            "Driving Mode ON — hands-free, visual cards suppressed."
+        } else {
+            "Driving Mode OFF."
+        }
+    }
+
     fun runDiagnosticsSummary(): String {
         val report = DiagnosticsHelper.runDiagnostics(appContext)
         return report.get("summary")?.asString ?: "Diagnostics complete."

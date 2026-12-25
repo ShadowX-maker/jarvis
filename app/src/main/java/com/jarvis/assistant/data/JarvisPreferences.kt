@@ -88,6 +88,9 @@ class JarvisPreferences(context: Context) {
     private val _focusLabelFlow = MutableStateFlow(getFocusLabel())
     val focusLabelFlow: StateFlow<String> = _focusLabelFlow.asStateFlow()
 
+    private val _drivingModeEnabledFlow = MutableStateFlow(isDrivingModeEnabled())
+    val drivingModeEnabledFlow: StateFlow<Boolean> = _drivingModeEnabledFlow.asStateFlow()
+
     fun getApiKey(): String? = securePrefs.getString(KEY_API_KEY, null)?.trim()?.ifBlank { null }
 
     fun setApiKey(rawKey: String) {
@@ -272,6 +275,16 @@ class JarvisPreferences(context: Context) {
         _focusLabelFlow.value = label
     }
 
+    fun isDrivingModeEnabled(): Boolean = prefs.getBoolean(KEY_DRIVING_MODE, false)
+
+    fun setDrivingModeEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DRIVING_MODE, enabled).apply()
+        _drivingModeEnabledFlow.value = enabled
+        if (enabled) {
+            VisualCardStore.dismiss()
+        }
+    }
+
     fun hasShownBatteryPrompt(): Boolean = prefs.getBoolean(KEY_BATTERY_PROMPT_SHOWN, false)
 
     fun markBatteryPromptShown() {
@@ -314,6 +327,7 @@ class JarvisPreferences(context: Context) {
         private const val KEY_FOCUS_ACTIVE = "focus_active"
         private const val KEY_FOCUS_LABEL = "focus_label"
         private const val KEY_FOCUS_END_MS = "focus_end_ms"
+        private const val KEY_DRIVING_MODE = "driving_mode_enabled"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
     }
 }

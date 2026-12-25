@@ -188,6 +188,8 @@ class MainActivity : ComponentActivity() {
             val commuteModeEnabled by controller.prefs.commuteModeEnabledFlow.collectAsState()
             val focusActive by controller.prefs.focusActiveFlow.collectAsState()
             val focusLabel by controller.prefs.focusLabelFlow.collectAsState()
+            val visualCard by controller.visualCard.collectAsState()
+            val drivingModeEnabled by controller.prefs.drivingModeEnabledFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
             val (pendingTasksCount, completedTodayCount) = remember(savedTasks) {
@@ -250,6 +252,8 @@ class MainActivity : ComponentActivity() {
                                 activeToolLabel = activeToolLabel,
                                 sharedItem = sharedItem,
                                 hudPlan = hudPlan,
+                                visualCard = visualCard,
+                                drivingModeEnabled = drivingModeEnabled,
                                 focusActiveLabel = if (focusActive) focusLabel.ifBlank { "Deep Focus" } else null,
                                 activeModeName = activeModeName,
                                 pendingTasksCount = pendingTasksCount,
@@ -265,6 +269,8 @@ class MainActivity : ComponentActivity() {
                                 onSaveSharedTask = { controller.saveSharedAsTask() },
                                 onDismissShared = { controller.clearSharedItem() },
                                 onDismissHudPlan = { controller.clearHudPlan() },
+                                onDismissVisualCard = { controller.dismissVisualCard() },
+                                onToggleDrivingMode = { controller.toggleDrivingMode() },
                                 onToggleFocusQuick = {
                                     if (focusActive) {
                                         com.jarvis.assistant.tools.FocusCoachHelper.stopFocus(controller.prefs)

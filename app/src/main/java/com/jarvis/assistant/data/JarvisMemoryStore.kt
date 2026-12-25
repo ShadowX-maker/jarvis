@@ -22,6 +22,7 @@ class JarvisMemoryStore(context: Context) {
         GOAL("goal", "Goal"),
         HABIT("habit", "Habit"),
         PREFERENCE("preference", "Preference"),
+        WATCHLIST("watchlist", "Watchlist"),
         GENERAL("general", "General");
 
         companion object {

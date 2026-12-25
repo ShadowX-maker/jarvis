@@ -14,6 +14,7 @@ import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
+import com.jarvis.assistant.data.VisualCardStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import kotlinx.coroutines.runBlocking
@@ -28,7 +29,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 72 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 75 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * timeout protection, cancel flag, live HUD step tracking, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -288,6 +289,9 @@ class ToolDispatcher(
             "set_hud_plan" -> handleSetHudPlan(args)
             "capture_brain_dump" -> handleCaptureBrainDump(args)
             "save_research_note" -> handleSaveResearchNote(args)
+            "show_visual_card" -> handleShowVisualCard(args)
+            "set_driving_mode" -> handleSetDrivingMode(args.bool("enabled", false))
+            "check_scam_risk" -> CyberGuardianHelper.checkScamRisk(args.str("text"))
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -1187,6 +1191,51 @@ class ToolDispatcher(
                 "message",
                 "Saved research sheet '$title' as note #${noteRes.getOrThrow().id}" +
                     if (taskCount > 0) " with $taskCount follow-up task(s)." else "."
+            )
+        }
+    }
+
+    private fun handleShowVisualCard(args: JsonObject): JsonObject {
+        val driving = prefs.isDrivingModeEnabled()
+        val type = args.str("type", "fact")
+        val title = args.str("title")
+        if (driving) {
+            VisualCardStore.dismiss()
+            return JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("shown", false)
+                addProperty("reason", "driving_mode_active")
+                addProperty("message", "Visual card suppressed because Driving Mode is active. Deliver a crisp spoken reply.")
+            }
+        }
+        val shown = VisualCardStore.showCard(
+            rawType = type,
+            rawTitle = title,
+            rawSubtitle = args.str("subtitle"),
+            rawKeyPoints = args.stringList("key_points"),
+            rawSourceName = args.str("source_name"),
+            autoDismissSeconds = args.int("auto_dismiss_seconds", 12),
+            drivingModeActive = false
+        )
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("shown", shown)
+            addProperty("message", if (shown) "Visual card displayed on screen." else "Visual card hidden.")
+        }
+    }
+
+    private fun handleSetDrivingMode(enabled: Boolean): JsonObject {
+        prefs.setDrivingModeEnabled(enabled)
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("driving_mode", enabled)
+            addProperty(
+                "message",
+                if (enabled) {
+                    "Smart Driving Mode ON. Visual cards suppressed; keeping replies ultra-short and hands-free."
+                } else {
+                    "Smart Driving Mode OFF. Visual cards and normal replies restored."
+                }
             )
         }
     }
