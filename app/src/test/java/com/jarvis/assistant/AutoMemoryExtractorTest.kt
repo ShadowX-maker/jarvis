@@ -53,7 +53,7 @@ class AutoMemoryExtractorTest {
         assertEquals(2, parsed.size)
         assertEquals("watchlist", parsed[0].category)
         assertEquals("Boss tracks TCS and INFY for long-term swing", parsed[0].fact)
-        assertEquals("general", parsed[1].category)
+        assertEquals("preference", parsed[1].category)
     }
 
     @Test

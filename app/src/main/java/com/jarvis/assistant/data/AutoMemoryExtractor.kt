@@ -270,7 +270,7 @@ object AutoMemoryExtractor {
         val lower = text.lowercase(Locale.US)
         return when {
             listOf("stock", "nifty", "sensex", "share", "watchlist", "sip", "ipo", "etf", "buy ", "entry ").any { lower.contains(it) } -> "watchlist"
-            listOf("mom", "dad", "bhai", "dost", "friend", "boss", "birthday", "sir", "sister", "brother", "family").any { lower.contains(it) } -> "people"
+            listOf("mom", "dad", "bhai", "dost", "friend", "birthday", "sir", "sister", "brother", "family", "colleague", "manager").any { lower.contains(it) } -> "people"
             listOf("project", "app", "code", "friday", "jarvis", "startup", "client", "exam", "college").any { lower.contains(it) } -> "project"
             listOf("goal", "target", "plan", "want to", "banega", "banana hai", "achieve", "dream").any { lower.contains(it) } -> "goal"
             listOf("every day", "daily", "subah", "gym", "habit", "roz", "usually", "sleep", "wake up").any { lower.contains(it) } -> "habit"
