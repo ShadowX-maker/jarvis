@@ -37,6 +37,12 @@ class JarvisPreferences(context: Context) {
     private val _hasApiKeyFlow = MutableStateFlow(!getApiKey().isNullOrBlank())
     val hasApiKeyFlow: StateFlow<Boolean> = _hasApiKeyFlow.asStateFlow()
 
+    private val _hasGroqApiKeyFlow = MutableStateFlow(!getGroqApiKey().isNullOrBlank())
+    val hasGroqApiKeyFlow: StateFlow<Boolean> = _hasGroqApiKeyFlow.asStateFlow()
+
+    private val _hasTavilyApiKeyFlow = MutableStateFlow(!getTavilyApiKey().isNullOrBlank())
+    val hasTavilyApiKeyFlow: StateFlow<Boolean> = _hasTavilyApiKeyFlow.asStateFlow()
+
     private val _voiceFlow = MutableStateFlow(getVoice())
     val voiceFlow: StateFlow<String> = _voiceFlow.asStateFlow()
 
@@ -106,6 +112,40 @@ class JarvisPreferences(context: Context) {
     fun clearApiKey() {
         securePrefs.edit().remove(KEY_API_KEY).apply()
         refreshKeyFlows()
+    }
+
+    fun getGroqApiKey(): String? = securePrefs.getString(KEY_GROQ_API_KEY, null)?.trim()?.ifBlank { null }
+
+    fun setGroqApiKey(rawKey: String) {
+        val cleaned = rawKey.trim()
+        if (cleaned.isEmpty()) {
+            clearGroqApiKey()
+            return
+        }
+        securePrefs.edit().putString(KEY_GROQ_API_KEY, cleaned).apply()
+        _hasGroqApiKeyFlow.value = true
+    }
+
+    fun clearGroqApiKey() {
+        securePrefs.edit().remove(KEY_GROQ_API_KEY).apply()
+        _hasGroqApiKeyFlow.value = false
+    }
+
+    fun getTavilyApiKey(): String? = securePrefs.getString(KEY_TAVILY_API_KEY, null)?.trim()?.ifBlank { null }
+
+    fun setTavilyApiKey(rawKey: String) {
+        val cleaned = rawKey.trim()
+        if (cleaned.isEmpty()) {
+            clearTavilyApiKey()
+            return
+        }
+        securePrefs.edit().putString(KEY_TAVILY_API_KEY, cleaned).apply()
+        _hasTavilyApiKeyFlow.value = true
+    }
+
+    fun clearTavilyApiKey() {
+        securePrefs.edit().remove(KEY_TAVILY_API_KEY).apply()
+        _hasTavilyApiKeyFlow.value = false
     }
 
     fun getVoice(): String {
@@ -309,6 +349,8 @@ class JarvisPreferences(context: Context) {
         private const val SECURE_PREFS_NAME = "jarvis_secure_prefs"
         private const val SETTINGS_PREFS_NAME = "jarvis_settings"
         private const val KEY_API_KEY = "gemini_api_key"
+        private const val KEY_GROQ_API_KEY = "groq_api_key"
+        private const val KEY_TAVILY_API_KEY = "tavily_api_key"
         private const val KEY_VOICE = "selected_voice"
         private const val KEY_WAKE_WORD = "wake_word_enabled"
         private const val KEY_DARK_THEME = "dark_theme"

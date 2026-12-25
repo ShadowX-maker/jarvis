@@ -165,6 +165,7 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "show_visual_card" -> "showing visual card"
                 "set_driving_mode" -> "toggling driving mode"
                 "check_scam_risk" -> "scanning for scam risk"
+                "tavily_search" -> "searching tavily"
                 "task_done" -> "finishing"
                 else -> toolName.replace('_', ' ')
             }

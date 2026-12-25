@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,23 +40,31 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.launch
 
 /**
- * Modern Gemini API key entry view with paste, clear, live WebSocket test, save, and cancel.
+ * Hardware-backed encrypted API Keys entry view for Gemini (live voice),
+ * Groq (optional), and Tavily (live search & verified image/market data).
  */
 @Composable
 fun ApiKeyEntryView(
-    initialKey: String,
-    onSave: (String) -> Unit,
-    onClear: () -> Unit,
+    initialGeminiKey: String,
+    initialGroqKey: String,
+    initialTavilyKey: String,
+    onSaveAll: (gemini: String, groq: String, tavily: String) -> Unit,
+    onClearGemini: () -> Unit,
+    onClearGroq: () -> Unit,
+    onClearTavily: () -> Unit,
     onCancel: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    var draft by remember { mutableStateOf(initialKey) }
-    var testStatus by remember { mutableStateOf<String?>(null) }
-    var testOk by remember { mutableStateOf<Boolean?>(null) }
-    var testing by remember { mutableStateOf(false) }
+    var geminiDraft by remember { mutableStateOf(initialGeminiKey) }
+    var groqDraft by remember { mutableStateOf(initialGroqKey) }
+    var tavilyDraft by remember { mutableStateOf(initialTavilyKey) }
+
+    var geminiStatus by remember { mutableStateOf<String?>(null) }
+    var geminiOk by remember { mutableStateOf<Boolean?>(null) }
+    var testingGemini by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -63,99 +73,112 @@ fun ApiKeyEntryView(
             .safeDrawingPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        SettingsTopBar(title = "API Key", backLabel = "cancel", onBack = onCancel)
+        SettingsTopBar(title = "API Keys", backLabel = "cancel", onBack = onCancel)
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = "Stored locally with hardware-backed AES-256 encryption.",
-            style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
-            color = palette.secondary
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(palette.surfaceVariant)
-                .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
-                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
         ) {
-            if (draft.isEmpty()) {
-                Text(
-                    text = "Paste Gemini API key",
-                    style = JarvisTypography.bodyLight,
-                    color = palette.secondary
-                )
-            }
-            BasicTextField(
-                value = draft,
-                onValueChange = {
-                    draft = it.trim()
-                    testStatus = null
-                    testOk = null
-                },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                textStyle = JarvisTypography.bodyLight.copy(color = palette.primary),
-                cursorBrush = SolidColor(palette.accentBlue),
-                modifier = Modifier.fillMaxWidth()
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "All keys are stored locally with hardware-backed AES-256 encryption.",
+                style = JarvisTypography.bodyLight.copy(fontSize = 13.sp),
+                color = palette.secondary
             )
-        }
 
-        Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PillSecondaryButton("Paste") {
-                val clipText = clipboard.getText()?.text?.trim()
-                if (!clipText.isNullOrEmpty()) {
-                    draft = clipText
-                    testStatus = null
-                    testOk = null
-                }
-            }
-
-            PillSecondaryButton("Clear") {
-                draft = ""
-                testStatus = null
-                testOk = null
-                onClear()
-            }
-
-            PillSecondaryButton(if (testing) "Testing..." else "Test") {
-                if (testing || draft.isBlank()) {
-                    if (draft.isBlank()) {
-                        testStatus = "Failed"
-                        testOk = false
+            // 1. Gemini API Key (Live Voice)
+            ApiKeySection(
+                title = "Gemini API Key (Required)",
+                placeholder = "Paste Gemini API key (AIza...)",
+                value = geminiDraft,
+                onValueChange = {
+                    geminiDraft = it.trim()
+                    geminiStatus = null
+                    geminiOk = null
+                },
+                onPaste = {
+                    val clipText = clipboard.getText()?.text?.trim()
+                    if (!clipText.isNullOrEmpty()) {
+                        geminiDraft = clipText
+                        geminiStatus = null
+                        geminiOk = null
                     }
-                    return@PillSecondaryButton
-                }
-                testing = true
-                testStatus = null
-                scope.launch {
-                    val ok = GeminiLiveClient.testConnection(draft)
-                    testStatus = if (ok) "Connected" else "Failed"
-                    testOk = ok
-                    testing = false
-                }
-            }
+                },
+                onClear = {
+                    geminiDraft = ""
+                    geminiStatus = null
+                    geminiOk = null
+                    onClearGemini()
+                },
+                extraActionLabel = if (testingGemini) "Testing..." else "Test",
+                onExtraAction = {
+                    if (testingGemini || geminiDraft.isBlank()) {
+                        if (geminiDraft.isBlank()) {
+                            geminiStatus = "Failed"
+                            geminiOk = false
+                        }
+                        return@ApiKeySection
+                    }
+                    testingGemini = true
+                    geminiStatus = null
+                    scope.launch {
+                        val ok = GeminiLiveClient.testConnection(geminiDraft)
+                        geminiStatus = if (ok) "Connected" else "Failed"
+                        geminiOk = ok
+                        testingGemini = false
+                    }
+                },
+                statusText = geminiStatus,
+                statusOk = geminiOk
+            )
 
-            testStatus?.let { status ->
-                Text(
-                    text = status,
-                    style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (testOk == true) palette.success else palette.error
-                )
-            }
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 2. Groq API Key (Optional)
+            ApiKeySection(
+                title = "Groq API Key (Optional)",
+                placeholder = "Paste Groq API key (gsk_...)",
+                value = groqDraft,
+                onValueChange = { groqDraft = it.trim() },
+                onPaste = {
+                    val clipText = clipboard.getText()?.text?.trim()
+                    if (!clipText.isNullOrEmpty()) groqDraft = clipText
+                },
+                onClear = {
+                    groqDraft = ""
+                    onClearGroq()
+                }
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // 3. Tavily API Key (Live Search & Market News)
+            ApiKeySection(
+                title = "Tavily API Key (Optional · Live Search)",
+                placeholder = "Paste Tavily API key (tvly-...)",
+                value = tavilyDraft,
+                onValueChange = { tavilyDraft = it.trim() },
+                onPaste = {
+                    val clipText = clipboard.getText()?.text?.trim()
+                    if (!clipText.isNullOrEmpty()) tavilyDraft = clipText
+                },
+                onClear = {
+                    tavilyDraft = ""
+                    onClearTavily()
+                }
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "When Tavily key is added, Friday's tavily_search tool goes live for stock prices, news, specs, and verified sources.",
+                style = JarvisTypography.bodySmall,
+                color = palette.secondary
+            )
+            Spacer(modifier = Modifier.height(16.dp))
         }
-
-        Spacer(modifier = Modifier.weight(1f))
 
         Row(
             modifier = Modifier
@@ -184,14 +207,81 @@ fun ApiKeyEntryView(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(palette.accentBlue)
-                    .clickable { onSave(draft) }
+                    .background(palette.accent)
+                    .clickable { onSaveAll(geminiDraft, groqDraft, tavilyDraft) }
                     .padding(vertical = 14.dp)
             ) {
                 Text(
-                    text = "Save",
+                    text = "Save All",
                     style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApiKeySection(
+    title: String,
+    placeholder: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onPaste: () -> Unit,
+    onClear: () -> Unit,
+    extraActionLabel: String? = null,
+    onExtraAction: (() -> Unit)? = null,
+    statusText: String? = null,
+    statusOk: Boolean? = null
+) {
+    val palette = LocalJarvisPalette.current
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+            color = palette.cyan
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.surfaceVariant)
+                .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            if (value.isEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = JarvisTypography.bodyLight,
+                    color = palette.secondary
+                )
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                textStyle = JarvisTypography.bodyLight.copy(color = palette.primary),
+                cursorBrush = SolidColor(palette.accent),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PillSecondaryButton("Paste", onPaste)
+            PillSecondaryButton("Clear", onClear)
+            if (extraActionLabel != null && onExtraAction != null) {
+                PillSecondaryButton(extraActionLabel, onExtraAction)
+            }
+            if (statusText != null) {
+                Text(
+                    text = statusText,
+                    style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (statusOk == true) palette.success else palette.error
                 )
             }
         }

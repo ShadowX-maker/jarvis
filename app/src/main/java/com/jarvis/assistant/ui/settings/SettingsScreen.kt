@@ -124,7 +124,7 @@ fun SettingsScreen(
             JarvisCard {
                 JarvisListRow(
                     icon = JarvisIcons.Key,
-                    label = "API Key",
+                    label = "API Keys",
                     value = maskedApiKey,
                     onClick = onOpenApiKey
                 )

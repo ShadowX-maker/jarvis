@@ -29,7 +29,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 75 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 76 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * timeout protection, cancel flag, live HUD step tracking, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -292,6 +292,7 @@ class ToolDispatcher(
             "show_visual_card" -> handleShowVisualCard(args)
             "set_driving_mode" -> handleSetDrivingMode(args.bool("enabled", false))
             "check_scam_risk" -> CyberGuardianHelper.checkScamRisk(args.str("text"))
+            "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")

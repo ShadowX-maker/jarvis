@@ -190,6 +190,8 @@ class MainActivity : ComponentActivity() {
             val focusLabel by controller.prefs.focusLabelFlow.collectAsState()
             val visualCard by controller.visualCard.collectAsState()
             val drivingModeEnabled by controller.prefs.drivingModeEnabledFlow.collectAsState()
+            val hasGroqKey by controller.prefs.hasGroqApiKeyFlow.collectAsState()
+            val hasTavilyKey by controller.prefs.hasTavilyApiKeyFlow.collectAsState()
             val transientError by controller.transientError.collectAsState()
 
             val (pendingTasksCount, completedTodayCount) = remember(savedTasks) {
@@ -312,8 +314,14 @@ class MainActivity : ComponentActivity() {
                                 onSelectNavTab = navigateTab
                             )
 
-                            Route.SETTINGS -> SettingsScreen(
-                                maskedApiKey = maskedKey,
+                            Route.SETTINGS -> {
+                                val apiKeysSummary = buildString {
+                                    append(maskedKey)
+                                    if (hasGroqKey) append(" · G")
+                                    if (hasTavilyKey) append(" · T")
+                                }
+                                SettingsScreen(
+                                maskedApiKey = apiKeysSummary,
                                 selectedVoice = selectedVoice,
                                 userName = userName,
                                 selectedLanguage = selectedLanguage,
@@ -371,16 +379,21 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onSelectNavTab = navigateTab
                             )
+                            }
 
                             Route.API_KEY -> ApiKeyEntryView(
-                                initialKey = controller.prefs.getApiKey().orEmpty(),
-                                onSave = { key ->
-                                    controller.prefs.setApiKey(key)
+                                initialGeminiKey = controller.prefs.getApiKey().orEmpty(),
+                                initialGroqKey = controller.prefs.getGroqApiKey().orEmpty(),
+                                initialTavilyKey = controller.prefs.getTavilyApiKey().orEmpty(),
+                                onSaveAll = { gemini, groq, tavily ->
+                                    controller.prefs.setApiKey(gemini)
+                                    controller.prefs.setGroqApiKey(groq)
+                                    controller.prefs.setTavilyApiKey(tavily)
                                     route = Route.SETTINGS
                                 },
-                                onClear = {
-                                    controller.prefs.clearApiKey()
-                                },
+                                onClearGemini = { controller.prefs.clearApiKey() },
+                                onClearGroq = { controller.prefs.clearGroqApiKey() },
+                                onClearTavily = { controller.prefs.clearTavilyApiKey() },
                                 onCancel = { route = Route.SETTINGS }
                             )
 

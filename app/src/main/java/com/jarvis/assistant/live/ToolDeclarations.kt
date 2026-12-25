@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 75 screen, vision, camera, visual-card, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, HUD, brain-dump, research, calendar, file, clipboard, contact, and call tools.
+ * Builds Gemini Live functionDeclarations for all 76 screen, vision, camera, tavily-search, visual-card, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, HUD, brain-dump, research, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -815,6 +815,18 @@ object ToolDeclarations {
                     "Zero-Trust Cyber Guardian scan for suspicious links, unknown APKs, phishing messages, or fake stock-tip Telegram/WhatsApp groups.",
                     props = mapOf("text" to prop("string", "Message text, link, or tip to inspect")),
                     required = listOf("text")
+                )
+            )
+
+            add(
+                decl(
+                    "tavily_search",
+                    "Run live web search using the user's Tavily API key (for stock prices, market news, specs, dates, and verified sources). Falls back to Google Search grounding if no Tavily key is set.",
+                    props = mapOf(
+                        "query" to prop("string", "Specific search query"),
+                        "include_images" to prop("boolean", "Include verified image URL if available")
+                    ),
+                    required = listOf("query")
                 )
             )
 
