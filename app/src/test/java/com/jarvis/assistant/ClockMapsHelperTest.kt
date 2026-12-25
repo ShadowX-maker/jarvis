@@ -99,4 +99,38 @@ class ClockMapsHelperTest {
         val deduped = ClockMapsHelper.formatAreaSummary("Surat", "Surat", " ", "India")
         assertEquals("Surat, India", deduped)
     }
+
+    @Test
+    fun getCurrentTime_formatsIstAndUtcFromSameEpoch() {
+        // 2026-12-25T08:56:00Z -> 14:26 IST (+05:30)
+        val epochMs = 1798188960000L
+        val ist = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+
+        val istJson = ClockMapsHelper.getCurrentTime(epochMs, ist)
+        assertTrue(istJson.get("ok").asBoolean)
+        assertEquals("2:26 PM", istJson.get("time_12h").asString)
+        assertEquals("14:26", istJson.get("time_24h").asString)
+        assertEquals("IST", istJson.get("timezone_name").asString)
+        assertEquals("Asia/Kolkata", istJson.get("timezone_id").asString)
+        assertEquals("UTC+05:30", istJson.get("utc_offset").asString)
+        assertEquals("Friday", istJson.get("day_of_week").asString)
+
+        val utcJson = ClockMapsHelper.getCurrentTime(epochMs, utc)
+        assertEquals("8:56 AM", utcJson.get("time_12h").asString)
+        assertEquals("08:56", utcJson.get("time_24h").asString)
+        assertEquals("UTC+00:00", utcJson.get("utc_offset").asString)
+
+        val banner = ClockMapsHelper.formatSessionStartTimestamp(epochMs, ist)
+        assertTrue(banner.contains("2:26 PM IST"))
+        assertTrue(banner.contains("Asia/Kolkata"))
+        assertTrue(banner.contains("UTC+05:30"))
+    }
+
+    @Test
+    fun formatUtcOffset_handlesPositiveZeroAndNegative() {
+        assertEquals("UTC+05:30", ClockMapsHelper.formatUtcOffset(330 * 60_000))
+        assertEquals("UTC+00:00", ClockMapsHelper.formatUtcOffset(0))
+        assertEquals("UTC-05:00", ClockMapsHelper.formatUtcOffset(-300 * 60_000))
+    }
 }

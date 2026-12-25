@@ -15,18 +15,89 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import kotlinx.coroutines.runBlocking
 import java.net.URLEncoder
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /**
- * Native Clock & Google Maps Control Module for F.R.I.D.A.Y. v3.8.
- * Uses Android AlarmClock intents, Google Maps navigation/search URIs, and
- * LocationManager + Geocoder with zero new Gradle dependencies.
+ * Native Clock & Google Maps Control Module for F.R.I.D.A.Y. v3.9.
+ * Uses Android AlarmClock intents, live device TimeZone-aware clock lookup,
+ * Google Maps navigation/search URIs, and LocationManager + Geocoder with zero new Gradle dependencies.
  * Never fabricates street names, coordinates, distances, or live ETAs.
  */
 object ClockMapsHelper {
 
     private const val MAPS_PACKAGE = "com.google.android.apps.maps"
+
+    fun getCurrentTime(
+        nowMs: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): JsonObject {
+        val date = Date(nowMs)
+        val time12h = SimpleDateFormat("h:mm a", Locale.US).apply { this.timeZone = timeZone }.format(date)
+        val time24h = SimpleDateFormat("HH:mm", Locale.US).apply { this.timeZone = timeZone }.format(date)
+        val dateText = SimpleDateFormat("MMM d, yyyy", Locale.US).apply { this.timeZone = timeZone }.format(date)
+        val dayOfWeek = SimpleDateFormat("EEEE", Locale.US).apply { this.timeZone = timeZone }.format(date)
+        val tzShort = resolveShortTimezoneName(timeZone, date)
+        val utcOffset = formatUtcOffset(timeZone.getOffset(nowMs))
+
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("action", "GET_CURRENT_TIME")
+            addProperty("time_12h", time12h)
+            addProperty("time_24h", time24h)
+            addProperty("date", dateText)
+            addProperty("day_of_week", dayOfWeek)
+            addProperty("timezone_id", timeZone.id)
+            addProperty("timezone_name", tzShort)
+            addProperty("utc_offset", utcOffset)
+            addProperty("unix_ms", nowMs)
+            addProperty(
+                "message",
+                "Live time is $time12h $tzShort ($time24h, $dayOfWeek, $dateText, ${timeZone.id}, $utcOffset)."
+            )
+        }
+    }
+
+    fun formatSessionStartTimestamp(
+        nowMs: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): String {
+        val date = Date(nowMs)
+        val base = SimpleDateFormat("EEEE, MMM d, yyyy, h:mm a", Locale.US).apply {
+            this.timeZone = timeZone
+        }.format(date)
+        val tzShort = resolveShortTimezoneName(timeZone, date)
+        val utcOffset = formatUtcOffset(timeZone.getOffset(nowMs))
+        return "$base $tzShort (${timeZone.id}, $utcOffset)"
+    }
+
+    fun formatTimezoneSummary(
+        nowMs: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = TimeZone.getDefault()
+    ): String {
+        val date = Date(nowMs)
+        val tzShort = resolveShortTimezoneName(timeZone, date)
+        val utcOffset = formatUtcOffset(timeZone.getOffset(nowMs))
+        return "$tzShort (${timeZone.id}, $utcOffset)"
+    }
+
+    private fun resolveShortTimezoneName(timeZone: TimeZone, date: Date): String {
+        return when (timeZone.id) {
+            "Asia/Kolkata", "Asia/Calcutta" -> "IST"
+            else -> timeZone.getDisplayName(timeZone.inDaylightTime(date), TimeZone.SHORT, Locale.US)
+        }
+    }
+
+    internal fun formatUtcOffset(offsetMs: Int): String {
+        val sign = if (offsetMs >= 0) "+" else "-"
+        val totalMinutes = kotlin.math.abs(offsetMs) / 60_000
+        val hours = totalMinutes / 60
+        val minutes = totalMinutes % 60
+        return String.format(Locale.US, "UTC%s%02d:%02d", sign, hours, minutes)
+    }
 
     fun setAlarm(
         context: Context,

@@ -107,6 +107,7 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "delete_alarm" -> "deleting alarm"
                 "snooze_alarm" -> "snoozing alarm"
                 "dismiss_alarm" -> "dismissing alarm"
+                "get_current_time" -> "checking live time"
                 "set_timer" -> "starting timer"
                 "open_maps_directions" -> "opening maps directions"
                 "get_current_location" -> "checking live location"

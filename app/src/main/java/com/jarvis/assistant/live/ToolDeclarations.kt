@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 80 screen, vision, camera, clock, maps, location, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
+ * Builds Gemini Live functionDeclarations for all 81 screen, vision, camera, clock, live-time, maps, location, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -184,6 +184,13 @@ object ToolDeclarations {
                         "minute" to prop("integer", "Optional alarm minute 0..59"),
                         "label" to prop("string", "Optional alarm label to match")
                     )
+                )
+            )
+
+            add(
+                decl(
+                    "get_current_time",
+                    "Get the real live current local device time, date, day of week, 12h/24h format, and timezone (e.g., IST / Asia/Kolkata). ALWAYS call this whenever Boss asks the time/date or sets a relative alarm/timer."
                 )
             )
 

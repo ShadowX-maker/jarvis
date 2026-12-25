@@ -27,7 +27,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 80 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 81 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -189,6 +189,7 @@ class ToolDispatcher(
                 minute = args.optInt("minute"),
                 label = args.str("label").ifBlank { null }
             )
+            "get_current_time" -> ClockMapsHelper.getCurrentTime()
             "set_timer" -> directTools.setTimer(
                 seconds = args.int("seconds", -1),
                 label = args.str("label").ifBlank { null }
