@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 81 screen, vision, camera, clock, live-time, maps, location, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
+ * Builds Gemini Live functionDeclarations for all 82 screen, vision, camera, clock, live-time, maps, location, recent-chat, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -513,6 +513,18 @@ object ToolDeclarations {
                     "Delete a saved custom skill by name.",
                     props = mapOf("name" to prop("string", "Name of the saved skill to delete")),
                     required = listOf("name")
+                )
+            )
+
+            add(
+                decl(
+                    "get_recent_conversation",
+                    "Read recent voice conversation turns from the last 48 hours with relative timestamps (e.g., 15m ago, 2h ago) so you can recall exact past discussions across session restarts.",
+                    props = mapOf(
+                        "query" to prop("string", "Optional keyword to filter past turns"),
+                        "minutes_ago" to prop("integer", "Optional lookback window in minutes (e.g., 30 for last 30 mins)"),
+                        "limit" to prop("integer", "Max turns to return (default 15, max 30)")
+                    )
                 )
             )
 

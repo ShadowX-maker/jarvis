@@ -13,6 +13,7 @@ import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
+import com.jarvis.assistant.data.RecentConversationStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import kotlinx.coroutines.runBlocking
@@ -27,7 +28,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 81 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 82 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -40,7 +41,8 @@ class ToolDispatcher(
     private val skillScheduleStore: JarvisSkillScheduleStore,
     private val contactStore: JarvisContactStore,
     private val modeStore: JarvisModeStore,
-    private val onVoiceSwitched: (String) -> Unit
+    private val onVoiceSwitched: (String) -> Unit,
+    private val recentConversationStore: RecentConversationStore? = null
 ) {
 
     data class AuditEntry(val timestampMs: Long, val tool: String, val ok: Boolean)
@@ -230,6 +232,11 @@ class ToolDispatcher(
                 category = args.str("category").ifBlank { null }
             )
             "forget_fact" -> handleForgetFact(args.str("query"))
+            "get_recent_conversation" -> handleGetRecentConversation(
+                query = args.str("query").ifBlank { null },
+                minutesAgo = args.optInt("minutes_ago"),
+                limit = args.int("limit", 15)
+            )
             "search_memory" -> handleSearchMemory(
                 query = args.str("query"),
                 category = args.str("category").ifBlank { null }
@@ -733,6 +740,42 @@ class ToolDispatcher(
             }
         } else {
             fail("skill_not_found", "No saved skill found named '${rawName.trim()}'.")
+        }
+    }
+
+    private fun handleGetRecentConversation(
+        query: String?,
+        minutesAgo: Int?,
+        limit: Int
+    ): JsonObject {
+        val store = recentConversationStore
+            ?: return fail("history_unavailable", "Recent conversation history is not available.")
+        val nowMs = System.currentTimeMillis()
+        val turns = store.getRecentTurns(
+            maxTurns = limit.coerceIn(1, RecentConversationStore.MAX_STORED_TURNS),
+            nowMs = nowMs,
+            query = query,
+            maxMinutesAgo = minutesAgo
+        )
+        val arr = JsonArray()
+        for (turn in turns) {
+            arr.add(
+                JsonObject().apply {
+                    addProperty("age", RecentConversationStore.formatRelativeAge((nowMs - turn.timestampMs).coerceAtLeast(0L)))
+                    if (turn.userText.isNotBlank()) addProperty("boss", turn.userText)
+                    if (turn.assistantText.isNotBlank()) addProperty("friday", turn.assistantText)
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("count", turns.size)
+            add("turns", arr)
+            if (turns.isEmpty()) {
+                addProperty("message", "No matching recent conversation turns found in the last 48 hours.")
+            } else {
+                addProperty("message", "Found ${turns.size} recent conversation turn(s).")
+            }
         }
     }
 

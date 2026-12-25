@@ -11,6 +11,7 @@ import com.jarvis.assistant.data.AutoMemoryExtractor
 import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisSkillStore
+import com.jarvis.assistant.data.RecentConversationStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -40,7 +41,8 @@ class LiveVoiceSession(
     private val onTurnFinished: () -> Unit = {},
     private val onActiveToolChanged: (String?) -> Unit = {},
     private val onError: (String) -> Unit,
-    private val onSessionFinished: () -> Unit
+    private val onSessionFinished: () -> Unit,
+    private val recentConversationStore: RecentConversationStore? = null
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -192,7 +194,8 @@ class LiveVoiceSession(
             persona = prefs.getPersona(),
             savedSkills = skillStore.getSkills().map { it.name },
             sharedContext = sharedContext,
-            drivingMode = prefs.isDrivingModeEnabled()
+            drivingMode = prefs.isDrivingModeEnabled(),
+            recentConversation = recentConversationStore?.getFormattedTurnsForPrompt().orEmpty()
         )
 
         newClient.connect(
@@ -417,6 +420,7 @@ class LiveVoiceSession(
     private fun finalizeTurnForMemory(forceFlush: Boolean) {
         val batchToExtract: List<AutoMemoryExtractor.TurnRecord>?
         val explicitUserText: String?
+        val turnToPersist: Pair<String, String>?
         synchronized(memoryLock) {
             val uText = currentUserTurnText.trim()
             val aText = currentAssistantTurnText.trim()
@@ -424,6 +428,12 @@ class LiveVoiceSession(
             currentUserTurnText = ""
             currentAssistantTurnText = ""
             memorySavedThisTurn = false
+
+            turnToPersist = if (uText.isNotEmpty() || aText.isNotEmpty()) {
+                uText to aText
+            } else {
+                null
+            }
 
             if (uText.isNotEmpty()) {
                 explicitUserText = if (!alreadySaved) uText else null
@@ -439,6 +449,10 @@ class LiveVoiceSession(
             } else {
                 null
             }
+        }
+
+        if (turnToPersist != null) {
+            runCatching { recentConversationStore?.recordTurn(turnToPersist.first, turnToPersist.second) }
         }
 
         if (explicitUserText != null) {

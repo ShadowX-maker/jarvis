@@ -15,6 +15,7 @@ import com.jarvis.assistant.data.JarvisReminderStore
 import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
+import com.jarvis.assistant.data.RecentConversationStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.live.LiveVoiceSession
 import com.jarvis.assistant.tools.ClipboardHelper
@@ -48,6 +49,7 @@ class JarvisController private constructor(context: Context) {
     val skillScheduleStore = JarvisSkillScheduleStore(appContext)
     val contactStore = JarvisContactStore(appContext)
     val modeStore = JarvisModeStore(appContext)
+    val recentConversationStore = RecentConversationStore(appContext)
     private val transcriptBuffer = TranscriptBuffer()
 
     init {
@@ -68,6 +70,7 @@ class JarvisController private constructor(context: Context) {
         skillScheduleStore = skillScheduleStore,
         contactStore = contactStore,
         modeStore = modeStore,
+        recentConversationStore = recentConversationStore,
         onVoiceSwitched = {
             activeSession?.requestVoiceReconnect()
         }
@@ -403,7 +406,8 @@ class JarvisController private constructor(context: Context) {
                 _activeToolLabel.value = label
             },
             onError = { err -> showTransientError(err) },
-            onSessionFinished = { handleSessionFinished() }
+            onSessionFinished = { handleSessionFinished() },
+            recentConversationStore = recentConversationStore
         )
         activeSession = session
         _sessionActive.value = true
@@ -418,6 +422,7 @@ class JarvisController private constructor(context: Context) {
 
     fun clearHistory() {
         transcriptBuffer.clear()
+        recentConversationStore.clear()
         _transcriptEntries.value = emptyList()
         _liveCaption.value = ""
         toolDispatcher.clearAuditLog()
