@@ -15,18 +15,21 @@ object JarvisConstants {
     // GA default plus real verified BidiGenerateContent fallbacks.
     const val GEMINI_MODEL = "models/gemini-live-1"
     const val GEMINI_LIVE_MODEL_AUTO = "auto"
+    const val GEMINI_MODEL_4_LIVE = "models/gemini-4-live"
     const val GEMINI_MODEL_3_1_LIVE = "models/gemini-3.1-flash-live-preview"
     const val GEMINI_MODEL_2_5_NATIVE_AUDIO = "models/gemini-2.5-flash-native-audio-preview-12-2025"
 
     val GEMINI_LIVE_FALLBACK_ORDER: List<String> = listOf(
         GEMINI_MODEL,
+        GEMINI_MODEL_4_LIVE,
         GEMINI_MODEL_3_1_LIVE,
         GEMINI_MODEL_2_5_NATIVE_AUDIO
     )
 
     val GEMINI_LIVE_MODELS: List<LiveModelOption> = listOf(
-        LiveModelOption(GEMINI_LIVE_MODEL_AUTO, "Auto (Live 1 → 3.1 → 2.5)", "Auto"),
+        LiveModelOption(GEMINI_LIVE_MODEL_AUTO, "Auto (Live 1 → 4 → 3.1 → 2.5)", "Auto"),
         LiveModelOption(GEMINI_MODEL, "Gemini Live 1 (GA)", "Live 1"),
+        LiveModelOption(GEMINI_MODEL_4_LIVE, "Gemini 4 Live", "4 Live"),
         LiveModelOption(GEMINI_MODEL_3_1_LIVE, "Gemini 3.1 Flash Live", "3.1 Live"),
         LiveModelOption(GEMINI_MODEL_2_5_NATIVE_AUDIO, "Gemini 2.5 Flash Audio", "2.5 Audio")
     )

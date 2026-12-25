@@ -31,18 +31,29 @@ class LiveModelFallbackTest {
             exhaustedModels = emptySet(),
             autoFallbackEnabled = true
         )
-        assertEquals(JarvisConstants.GEMINI_MODEL_3_1_LIVE, firstFallback)
+        assertEquals(JarvisConstants.GEMINI_MODEL_4_LIVE, firstFallback)
 
         val secondFallback = JarvisConstants.nextFallbackModel(
-            currentModel = JarvisConstants.GEMINI_MODEL_3_1_LIVE,
+            currentModel = JarvisConstants.GEMINI_MODEL_4_LIVE,
             exhaustedModels = setOf(JarvisConstants.GEMINI_MODEL),
             autoFallbackEnabled = true
         )
-        assertEquals(JarvisConstants.GEMINI_MODEL_2_5_NATIVE_AUDIO, secondFallback)
+        assertEquals(JarvisConstants.GEMINI_MODEL_3_1_LIVE, secondFallback)
+
+        val thirdFallback = JarvisConstants.nextFallbackModel(
+            currentModel = JarvisConstants.GEMINI_MODEL_3_1_LIVE,
+            exhaustedModels = setOf(JarvisConstants.GEMINI_MODEL, JarvisConstants.GEMINI_MODEL_4_LIVE),
+            autoFallbackEnabled = true
+        )
+        assertEquals(JarvisConstants.GEMINI_MODEL_2_5_NATIVE_AUDIO, thirdFallback)
 
         val noneLeft = JarvisConstants.nextFallbackModel(
             currentModel = JarvisConstants.GEMINI_MODEL_2_5_NATIVE_AUDIO,
-            exhaustedModels = setOf(JarvisConstants.GEMINI_MODEL, JarvisConstants.GEMINI_MODEL_3_1_LIVE),
+            exhaustedModels = setOf(
+                JarvisConstants.GEMINI_MODEL,
+                JarvisConstants.GEMINI_MODEL_4_LIVE,
+                JarvisConstants.GEMINI_MODEL_3_1_LIVE
+            ),
             autoFallbackEnabled = true
         )
         assertNull(noneLeft)
