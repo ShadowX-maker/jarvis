@@ -51,6 +51,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.os.BatteryManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,11 +77,12 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * F.R.I.D.A.Y. v3.7 Home Screen dashboard:
- * Greeting header with arc-ring badge, Bell & Settings buttons, "Hey Friday..." hero title,
+ * F.R.I.D.A.Y. v5.0 Home Screen Dashboard (Screen 11):
+ * Greeting header with drawer menu badge, Bell & Settings buttons, "Hey Friday..." hero title,
  * radar-ring mesh waveform orb, glowing crimson waveform CTA, Driving Mode safety banner,
- * live Today's Briefing card, Start My Day Routine card, horizontal Quick Actions,
- * Floating Suggestions, and floating pill bottom nav with center Mic button.
+ * Up Next Timeline row, 2x2 Today's Briefing Bento grid (Tasks, Battery, Status, Driving Mode),
+ * Start My Day Routine card, Quick Actions, Smart Suggestions, real Mini Media Player bar,
+ * Ambient Listening pill, and Floating Bottom Nav Pill.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -119,7 +125,16 @@ fun HomeScreen(
     wakeWordEnabled: Boolean = true,
     onToggleWakeWord: () -> Unit = {},
     onOpenVision: () -> Unit = {},
-    onOpenWorkflow: () -> Unit = {}
+    onOpenWorkflow: () -> Unit = {},
+    onOpenDrawer: () -> Unit = {},
+    onOpenFocus: () -> Unit = {},
+    onOpenMedia: () -> Unit = {},
+    onOpenTelemetry: () -> Unit = {},
+    onOpenAutomation: () -> Unit = {},
+    onOpenConnectedApps: () -> Unit = {},
+    onMediaAction: (String) -> Unit = {},
+    nextReminderTitle: String? = null,
+    nextReminderTimeMs: Long? = null
 ) {
     val palette = LocalJarvisPalette.current
     val haptics = LocalHapticFeedback.current
@@ -143,12 +158,24 @@ fun HomeScreen(
     }
     val greeting = if (userName.isNotBlank()) "$greetingPrefix, $userName" else greetingPrefix
 
-    val nextEvent = remember(pendingTasksCount) {
+    val upcomingEvents = remember(pendingTasksCount) {
         if (CalendarHelper.hasCalendarPermission(context)) {
-            CalendarHelper.getEventsSilent(context, daysAhead = 1).firstOrNull()
+            CalendarHelper.getEventsSilent(context, daysAhead = 2).take(2)
         } else {
-            null
+            emptyList()
         }
+    }
+    val nextEvent = upcomingEvents.firstOrNull()
+    val batteryPct = remember(context, pendingTasksCount, sessionActive) {
+        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else null
+    }
+    val isMusicActive = remember(context, sessionActive, orbState) {
+        runCatching {
+            (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).isMusicActive
+        }.getOrDefault(false)
     }
     val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.US) }
 
@@ -208,7 +235,7 @@ fun HomeScreen(
                     .combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = {},
+                        onClick = onOpenDrawer,
                         onLongClick = {
                             debugVisible = !debugVisible
                             if (!debugVisible) debugState = null
@@ -527,57 +554,117 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // TODAY'S BRIEFING card (real calendar + reminders + tasks)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
-                    .clickable(onClick = onOpenSchedule)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            // UP NEXT TIMELINE (2 compact real cards from Calendar / Reminders)
+            val upNextItems = buildList<Pair<String, String>> {
+                upcomingEvents.forEach { ev ->
+                    add(ev.title to timeFmt.format(Date(ev.beginMs)))
+                }
+                if (size < 2 && !nextReminderTitle.isNullOrBlank()) {
+                    val rTime = nextReminderTimeMs?.let { timeFmt.format(Date(it)) } ?: "Reminder"
+                    add(nextReminderTitle to rTime)
+                }
+                if (isEmpty()) {
+                    add("Schedule clear" to "Tap to add")
+                }
+                if (size < 2) {
+                    add("$pendingTasksCount pending task(s)" to "Tasks")
+                }
+            }.take(2)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "TODAY'S BRIEFING",
+                    text = "UP NEXT TIMELINE",
                     style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                    color = palette.secondary
+                    color = palette.textMuted
                 )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = JarvisIcons.History,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (nextEvent != null) {
-                            "Next: ${nextEvent.title} at ${timeFmt.format(Date(nextEvent.beginMs))}"
-                        } else if (upcomingRemindersCount > 0) {
-                            "$upcomingRemindersCount upcoming reminder(s) today"
-                        } else {
-                            "No calendar conflicts today"
-                        },
-                        style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-                        color = palette.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "$pendingTasksCount pending task(s) · $completedTodayCount done today",
-                    style = JarvisTypography.bodySmall,
-                    color = palette.secondary
+                    text = "Open >",
+                    style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                    color = palette.cyan,
+                    modifier = Modifier.clickable(onClick = onOpenSchedule)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatusMiniPill(
-                        label = if (!focusActiveLabel.isNullOrBlank()) "Focus: $focusActiveLabel" else if (activeModeName.isNotBlank()) "Mode: $activeModeName" else "Tap to open schedule",
-                        tint = if (!focusActiveLabel.isNullOrBlank()) palette.success else palette.warning
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                upNextItems.forEach { (title, timeLabel) ->
+                    UpNextMiniCard(
+                        title = title,
+                        timeLabel = timeLabel,
+                        onClick = onOpenSchedule,
+                        modifier = Modifier.weight(1f)
                     )
                 }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // TODAY'S BRIEFING 2x2 BENTO GRID (100% real data)
+            Text(
+                text = "TODAY'S BRIEFING",
+                style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                color = palette.textMuted,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 2.dp, bottom = 8.dp)
+            )
+            val totalTasks = (pendingTasksCount + completedTodayCount).coerceAtLeast(0)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BentoStatTile(
+                    icon = JarvisIcons.History,
+                    label = "Tasks",
+                    value = if (totalTasks > 0) "$completedTodayCount/$totalTasks" else "0",
+                    sub = if (pendingTasksCount > 0) "$pendingTasksCount pending" else "All clear",
+                    accentColor = palette.cyan,
+                    active = pendingTasksCount > 0,
+                    onClick = onOpenSchedule,
+                    modifier = Modifier.weight(1f)
+                )
+                BentoStatTile(
+                    icon = JarvisIcons.Shield,
+                    label = "Battery",
+                    value = batteryPct?.let { "$it%" } ?: "--",
+                    sub = if ((batteryPct ?: 100) <= 20) "Low power" else "System Health",
+                    accentColor = if ((batteryPct ?: 100) <= 20) palette.warning else palette.success,
+                    active = (batteryPct ?: 100) <= 20,
+                    onClick = onOpenTelemetry,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BentoStatTile(
+                    icon = JarvisIcons.Skills,
+                    label = if (!focusActiveLabel.isNullOrBlank()) "Focus" else "Mode",
+                    value = if (!focusActiveLabel.isNullOrBlank()) "Active" else activeModeName.ifBlank { "Standby" },
+                    sub = if (!focusActiveLabel.isNullOrBlank()) focusActiveLabel else "Tap for Focus",
+                    accentColor = if (!focusActiveLabel.isNullOrBlank()) palette.success else palette.cyan,
+                    active = !focusActiveLabel.isNullOrBlank(),
+                    onClick = onOpenFocus,
+                    modifier = Modifier.weight(1f)
+                )
+                BentoStatTile(
+                    icon = JarvisIcons.PhoneControl,
+                    label = "Driving Mode",
+                    value = if (drivingModeEnabled) "Active" else "Off",
+                    sub = if (drivingModeEnabled) "Hands-free ON" else "Tap to toggle",
+                    accentColor = palette.accent,
+                    active = drivingModeEnabled,
+                    onClick = onToggleDrivingMode,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -592,7 +679,7 @@ fun HomeScreen(
                             colors = listOf(palette.accentContainer, palette.surfaceVariant)
                         )
                     )
-                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                    .border(1.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Text(
@@ -602,13 +689,19 @@ fun HomeScreen(
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Morning Briefing · Ready",
+                    text = if (nextEvent != null) {
+                        "Next: ${nextEvent.title} at ${timeFmt.format(Date(nextEvent.beginMs))}"
+                    } else {
+                        "Morning Briefing · Ready"
+                    },
                     style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-                    color = palette.primary
+                    color = palette.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = "✓ Battery & status · ✓ $upcomingRemindersCount reminders · ✓ $pendingTasksCount tasks",
+                    text = "✓ Battery ${batteryPct?.let { "$it%" } ?: "check"} · ✓ $upcomingRemindersCount reminders · ✓ $pendingTasksCount tasks",
                     style = JarvisTypography.bodySmall,
                     color = palette.secondary
                 )
@@ -616,7 +709,7 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(palette.surfaceVariant)
+                        .background(palette.surfaceElevated)
                         .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
                         .clickable { onQuickRoutine("morning_briefing") }
                         .padding(horizontal = 14.dp, vertical = 7.dp)
@@ -635,7 +728,7 @@ fun HomeScreen(
             Text(
                 text = "QUICK ACTIONS",
                 style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                color = palette.secondary,
+                color = palette.textMuted,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 2.dp, bottom = 8.dp)
@@ -649,13 +742,11 @@ fun HomeScreen(
                 QuickSquareCard(JarvisIcons.Sun, "Morning\nBriefing") { onQuickRoutine("morning_briefing") }
                 QuickSquareCard(JarvisIcons.SoundWave, "Lens\nVision", onOpenVision)
                 QuickSquareCard(JarvisIcons.Tool, "Agent\nWorkflow", onOpenWorkflow)
-                QuickSquareCard(JarvisIcons.History, "Today's\nSchedule", onOpenSchedule)
-                QuickSquareCard(
-                    JarvisIcons.PhoneControl,
-                    if (drivingModeEnabled) "Exit\nDriving" else "Driving\nMode",
-                    onToggleDrivingMode
-                )
-                QuickSquareCard(JarvisIcons.Skills, if (!focusActiveLabel.isNullOrBlank()) "Stop\nFocus" else "Focus\n45 Min", onToggleFocusQuick)
+                QuickSquareCard(JarvisIcons.Skills, if (!focusActiveLabel.isNullOrBlank()) "Focus\nActive" else "Focus\nMode", onOpenFocus)
+                QuickSquareCard(JarvisIcons.Speaker, "Media\nControl", onOpenMedia)
+                QuickSquareCard(JarvisIcons.Proactive, "Auto\nRules", onOpenAutomation)
+                QuickSquareCard(JarvisIcons.Globe, "Connected\nApps", onOpenConnectedApps)
+                QuickSquareCard(JarvisIcons.Bell, "System\nHealth", onOpenTelemetry)
                 QuickSquareCard(JarvisIcons.Memory, "Read\nClipboard", onPullClipboard)
                 QuickSquareCard(JarvisIcons.Shield, "Offline\nControl") { offlineOpen = true }
                 QuickSquareCard(JarvisIcons.Moon, "Night\nMode") { onQuickRoutine("night_mode") }
@@ -663,11 +754,11 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // FLOATING SUGGESTIONS horizontal quote pills
+            // SMART SUGGESTIONS horizontal quote pills
             Text(
                 text = "SMART SUGGESTIONS",
                 style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                color = palette.secondary,
+                color = palette.textMuted,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 2.dp, bottom = 8.dp)
@@ -683,11 +774,86 @@ fun HomeScreen(
                 SuggestionPill("“Multimodal Vision”", onOpenVision)
                 SuggestionPill("“Agent Workflow”", onOpenWorkflow)
                 SuggestionPill("“Knowledge Graph”", onOpenKnowledgeGraph)
+                SuggestionPill("“All Screens Menu”", onOpenDrawer)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Ambient Listening pill bar (exact match to Screen 01 bottom card)
+            // REAL MINI MEDIA PLAYER BAR (System Audio Output, tap to open Screen 20)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.surfaceVariant)
+                    .border(
+                        1.dp,
+                        if (isMusicActive) palette.accent.copy(alpha = 0.4f) else palette.divider,
+                        RoundedCornerShape(16.dp)
+                    )
+                    .clickable(onClick = onOpenMedia)
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.accentContainer)
+                            .border(1.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                    ) {
+                        Icon(
+                            imageVector = JarvisIcons.Speaker,
+                            contentDescription = null,
+                            tint = palette.cyan,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = if (isMusicActive) "System Audio · Playing" else "Media Control",
+                            style = JarvisTypography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                            color = palette.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isMusicActive) "Tap for full controls & volume" else "Tap to play or adjust volume",
+                            style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+                            color = palette.secondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (isMusicActive) JarvisIcons.StopSquare else JarvisIcons.SoundWave,
+                        contentDescription = "Play/Pause",
+                        tint = palette.cyan,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clickable { onMediaAction("play_pause") }
+                    )
+                    Icon(
+                        imageVector = JarvisIcons.ChevronRight,
+                        contentDescription = "Next",
+                        tint = palette.primary,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clickable { onMediaAction("next") }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Ambient Listening pill bar
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1016,3 +1182,99 @@ private fun MiniCardChip(
         )
     }
 }
+
+@Composable
+private fun UpNextMiniCard(
+    title: String,
+    timeLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalJarvisPalette.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.surfaceVariant)
+            .border(1.dp, palette.accent.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp)
+    ) {
+        Text(
+            text = title,
+            style = JarvisTypography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = palette.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = timeLabel,
+            style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+            color = palette.cyan,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun BentoStatTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    sub: String,
+    accentColor: Color,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalJarvisPalette.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (active) palette.accentContainer else palette.surfaceVariant)
+            .border(
+                1.dp,
+                if (active) accentColor.copy(alpha = 0.5f) else palette.accent.copy(alpha = 0.14f),
+                RoundedCornerShape(16.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                color = palette.secondary,
+                maxLines = 1
+            )
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = accentColor,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = value,
+            style = JarvisTypography.titleLight.copy(fontWeight = FontWeight.Bold),
+            color = palette.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = sub,
+            style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+            color = if (active) accentColor else palette.textMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+

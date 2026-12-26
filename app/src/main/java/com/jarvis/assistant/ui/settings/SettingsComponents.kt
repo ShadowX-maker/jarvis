@@ -125,16 +125,18 @@ fun JarvisSectionHeader(
 @Composable
 fun JarvisCard(
     modifier: Modifier = Modifier,
+    elevated: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalJarvisPalette.current
     val shape = RoundedCornerShape(16.dp)
+    val bg = if (elevated) palette.surfaceElevated else palette.surfaceVariant
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.accent.copy(alpha = if (palette.isDark) 0.24f else 0.16f), shape),
+            .background(bg)
+            .border(1.dp, palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.12f), shape),
         content = content
     )
 }
@@ -327,12 +329,12 @@ fun JarvisBottomNav(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(60.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(32.dp))
                 .background(palette.surfaceVariant)
                 .border(
                     1.dp,
-                    palette.accent.copy(alpha = if (palette.isDark) 0.28f else 0.18f),
-                    RoundedCornerShape(28.dp)
+                    palette.accent.copy(alpha = if (palette.isDark) 0.24f else 0.16f),
+                    RoundedCornerShape(32.dp)
                 )
                 .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.SpaceAround,
@@ -356,26 +358,36 @@ fun JarvisBottomNav(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .size(58.dp)
+                    .size(64.dp)
                     .clip(CircleShape)
-                    .background(if (centerMicActive) palette.stopBg else palette.accent)
-                    .border(
-                        2.dp,
-                        if (centerMicActive) palette.stopFg else palette.cyan.copy(alpha = 0.7f),
-                        CircleShape
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onCenterMicTap
+                    .background(
+                        (if (centerMicActive) palette.stopFg else palette.accent).copy(alpha = 0.18f)
                     )
             ) {
-                Icon(
-                    imageVector = if (centerMicActive) JarvisIcons.StopSquare else JarvisIcons.Mic,
-                    contentDescription = if (centerMicActive) "Stop voice" else "Start voice",
-                    tint = if (centerMicActive) palette.stopFg else Color.White,
-                    modifier = Modifier.size(if (centerMicActive) 20.dp else 25.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(if (centerMicActive) palette.stopBg else palette.accent)
+                        .border(
+                            1.8.dp,
+                            if (centerMicActive) palette.stopFg else palette.cyan.copy(alpha = 0.78f),
+                            CircleShape
+                        )
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onCenterMicTap
+                        )
+                ) {
+                    Icon(
+                        imageVector = if (centerMicActive) JarvisIcons.StopSquare else JarvisIcons.Mic,
+                        contentDescription = if (centerMicActive) "Stop voice" else "Start voice",
+                        tint = if (centerMicActive) palette.stopFg else Color.White,
+                        modifier = Modifier.size(if (centerMicActive) 20.dp else 24.dp)
+                    )
+                }
             }
         }
     }
@@ -388,7 +400,7 @@ private fun PillNavItem(
     onSelectTab: (JarvisNavTab) -> Unit
 ) {
     val palette = LocalJarvisPalette.current
-    val tint = if (selected) palette.accent else palette.secondary
+    val tint = if (selected) palette.accent else palette.iconInactive
     val icon = when (tab) {
         JarvisNavTab.HOME -> JarvisIcons.Home
         JarvisNavTab.SKILLS -> JarvisIcons.Skills

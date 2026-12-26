@@ -53,14 +53,20 @@ import com.jarvis.assistant.ui.home.HomeScreen
 import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
 import com.jarvis.assistant.ui.settings.ActivityView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
+import com.jarvis.assistant.ui.settings.AutomationView
+import com.jarvis.assistant.ui.settings.ConnectedAppsView
+import com.jarvis.assistant.ui.settings.FocusModeView
 import com.jarvis.assistant.ui.settings.JarvisNavTab
 import com.jarvis.assistant.ui.settings.KnowledgeView
+import com.jarvis.assistant.ui.settings.MediaView
 import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.ProactiveView
 import com.jarvis.assistant.ui.settings.ScheduleView
 import com.jarvis.assistant.ui.settings.SettingsScreen
+import com.jarvis.assistant.ui.settings.SidebarDrawerOverlay
 import com.jarvis.assistant.ui.settings.SkillsView
+import com.jarvis.assistant.ui.settings.SystemTelemetryView
 import com.jarvis.assistant.ui.settings.UserNameEntryView
 import com.jarvis.assistant.ui.settings.VisionView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
@@ -86,7 +92,12 @@ class MainActivity : ComponentActivity() {
         PRIVACY,
         ACCESSIBILITY_EXPLAINER,
         VISION,
-        WORKFLOW
+        WORKFLOW,
+        FOCUS,
+        MEDIA,
+        CONNECTED_APPS,
+        AUTOMATION,
+        TELEMETRY
     }
 
     private lateinit var controller: JarvisController
@@ -210,8 +221,10 @@ class MainActivity : ComponentActivity() {
 
             var route by remember { mutableStateOf(Route.HOME) }
             var historyReturnRoute by remember { mutableStateOf(Route.HOME) }
+            var drawerOpen by remember { mutableStateOf(false) }
 
             val navigateTab: (JarvisNavTab) -> Unit = { tab ->
+                drawerOpen = false
                 route = when (tab) {
                     JarvisNavTab.HOME -> Route.HOME
                     JarvisNavTab.SKILLS -> Route.SKILLS
@@ -221,14 +234,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = route != Route.HOME) {
-                route = when (route) {
-                    Route.HISTORY -> historyReturnRoute
-                    Route.KNOWLEDGE -> Route.MEMORY
-                    Route.SCHEDULE, Route.VISION, Route.WORKFLOW -> Route.HOME
-                    Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
-                    Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
-                    Route.HOME -> Route.HOME
+            BackHandler(enabled = drawerOpen || route != Route.HOME) {
+                if (drawerOpen) {
+                    drawerOpen = false
+                } else {
+                    route = when (route) {
+                        Route.HISTORY -> historyReturnRoute
+                        Route.KNOWLEDGE -> Route.MEMORY
+                        Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION -> Route.HOME
+                        Route.CONNECTED_APPS, Route.TELEMETRY -> Route.SETTINGS
+                        Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                        Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
+                        Route.HOME -> Route.HOME
+                    }
                 }
             }
 
@@ -299,7 +317,16 @@ class MainActivity : ComponentActivity() {
                                     controller.syncWakeWordServiceState()
                                 },
                                 onOpenVision = { route = Route.VISION },
-                                onOpenWorkflow = { route = Route.WORKFLOW }
+                                onOpenWorkflow = { route = Route.WORKFLOW },
+                                onOpenDrawer = { drawerOpen = true },
+                                onOpenFocus = { route = Route.FOCUS },
+                                onOpenMedia = { route = Route.MEDIA },
+                                onOpenTelemetry = { route = Route.TELEMETRY },
+                                onOpenAutomation = { route = Route.AUTOMATION },
+                                onOpenConnectedApps = { route = Route.CONNECTED_APPS },
+                                onMediaAction = { action -> controller.sendMediaAction(action) },
+                                nextReminderTitle = controller.reminderStore.listUpcoming().firstOrNull()?.text,
+                                nextReminderTimeMs = controller.reminderStore.listUpcoming().firstOrNull()?.triggerAtMs
                             )
 
                             Route.SCHEDULE -> ScheduleView(
@@ -584,7 +611,100 @@ class MainActivity : ComponentActivity() {
                             Route.ACCESSIBILITY_EXPLAINER -> AccessibilityExplainerView(
                                 onBack = { route = Route.SETTINGS }
                             )
+
+                            Route.FOCUS -> FocusModeView(
+                                focusActive = focusActive,
+                                focusLabel = focusLabel,
+                                focusEndMs = controller.prefs.getFocusEndMs(),
+                                onStartFocus = { minutes, label ->
+                                    com.jarvis.assistant.tools.FocusCoachHelper.startFocus(controller.prefs, minutes, label)
+                                },
+                                onStopFocus = {
+                                    com.jarvis.assistant.tools.FocusCoachHelper.stopFocus(controller.prefs)
+                                },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.MEDIA -> MediaView(
+                                onMediaAction = { action -> controller.sendMediaAction(action) },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.CONNECTED_APPS -> ConnectedAppsView(
+                                onBack = { route = Route.SETTINGS },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.AUTOMATION -> AutomationView(
+                                lowBatteryEnabled = proactiveLowBattery,
+                                morningEnabled = proactiveMorning,
+                                commuteModeEnabled = commuteModeEnabled,
+                                drivingModeEnabled = drivingModeEnabled,
+                                quietHoursEnabled = proactiveQuietHours,
+                                callBriefingEnabled = callBriefingEnabled,
+                                savedModes = savedModes,
+                                activeModeName = activeModeName,
+                                schedules = skillSchedules,
+                                onToggleLowBattery = { controller.prefs.setProactiveLowBatteryEnabled(it) },
+                                onToggleMorning = { controller.prefs.setProactiveMorningEnabled(it) },
+                                onToggleCommuteMode = { enabled ->
+                                    controller.prefs.setCommuteModeEnabled(enabled)
+                                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        permissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
+                                    }
+                                },
+                                onToggleDrivingMode = { controller.toggleDrivingMode() },
+                                onToggleQuietHours = { controller.prefs.setProactiveQuietHoursEnabled(it) },
+                                onToggleCallBriefing = { enabled ->
+                                    controller.prefs.setCallBriefingEnabled(enabled)
+                                    if (enabled) {
+                                        permissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.READ_PHONE_STATE,
+                                                Manifest.permission.READ_CALL_LOG,
+                                                Manifest.permission.READ_CONTACTS
+                                            )
+                                        )
+                                    }
+                                },
+                                onCancelSchedule = { id -> controller.skillScheduleStore.cancelSchedule(id) },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.TELEMETRY -> SystemTelemetryView(
+                                onBack = { route = Route.SETTINGS },
+                                onSelectNavTab = navigateTab
+                            )
                         }
+                    }
+
+                    if (drawerOpen) {
+                        SidebarDrawerOverlay(
+                            userName = userName,
+                            activeModelLabel = activeModelChip,
+                            sessionActive = sessionActive,
+                            onDismiss = { drawerOpen = false },
+                            onOpenConversations = {
+                                historyReturnRoute = Route.HOME
+                                route = Route.HISTORY
+                            },
+                            onOpenSchedule = { route = Route.SCHEDULE },
+                            onOpenFocus = { route = Route.FOCUS },
+                            onOpenMedia = { route = Route.MEDIA },
+                            onOpenVision = { route = Route.VISION },
+                            onOpenWorkflow = { route = Route.WORKFLOW },
+                            onOpenKnowledge = { route = Route.KNOWLEDGE },
+                            onOpenMemory = { route = Route.MEMORY },
+                            onOpenSkills = { route = Route.SKILLS },
+                            onOpenAutomation = { route = Route.AUTOMATION },
+                            onOpenConnectedApps = { route = Route.CONNECTED_APPS },
+                            onOpenSecurity = { route = Route.PRIVACY },
+                            onOpenTelemetry = { route = Route.TELEMETRY },
+                            onOpenSettings = { route = Route.SETTINGS }
+                        )
                     }
 
                     if (showBatteryPrompt) {

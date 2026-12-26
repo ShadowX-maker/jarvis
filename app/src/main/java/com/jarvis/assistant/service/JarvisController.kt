@@ -256,6 +256,16 @@ class JarvisController private constructor(context: Context) {
         }
     }
 
+    fun sendMediaAction(action: String) {
+        scope.launch(Dispatchers.IO) {
+            val result = com.jarvis.assistant.tools.DirectTools(appContext, contactStore).mediaControl(action)
+            val ok = result.get("ok")?.asBoolean ?: false
+            if (!ok) {
+                showTransientError(result.get("hint")?.asString ?: "media action failed")
+            }
+        }
+    }
+
     fun setSharedItem(rawText: String, imageUri: String? = null, sourceLabel: String = "Shared") {
         val scrubbed = ClipboardHelper.scrubSharedText(rawText)
         if (scrubbed.isEmpty() && imageUri.isNullOrBlank()) return

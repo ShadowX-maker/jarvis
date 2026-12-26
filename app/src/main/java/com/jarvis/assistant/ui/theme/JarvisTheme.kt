@@ -25,11 +25,11 @@ data class JarvisPalette(
     val primary: Color,          // High-contrast primary text (onSurface)
     val secondary: Color,        // Supporting text (onSurfaceVariant)
     val divider: Color,          // Subtle outline / hairline
-    val accent: Color,           // Signature violet/indigo accent
-    val accentBlue: Color,       // Active controls / mic pill / selected nav
+    val accent: Color,           // Signature crimson accent (#FF3B30)
+    val accentBlue: Color,       // Primary glow / active controls (#FF4D4D)
     val accentContainer: Color,  // Subtle tinted container fill
-    val cyan: Color,             // Listening / active tool highlight
-    val teal: Color,             // Secondary positive highlight
+    val cyan: Color,             // Secondary highlight (#FF6B5E)
+    val teal: Color,             // Tertiary warm highlight
     val error: Color,
     val stopBg: Color,           // Crimson stop button surface
     val stopFg: Color,           // Crimson stop icon/text
@@ -40,7 +40,10 @@ data class JarvisPalette(
     val orbThinking: Color,
     val orbSpeakingStart: Color,
     val orbSpeakingEnd: Color,
-    val isDark: Boolean
+    val isDark: Boolean,
+    val surfaceElevated: Color = Color(0xFF1A1D26),
+    val textMuted: Color = Color(0xFF6B7280),
+    val iconInactive: Color = Color(0xFF8E95A2)
 )
 
 val DarkJarvisPalette = JarvisPalette(
@@ -48,9 +51,9 @@ val DarkJarvisPalette = JarvisPalette(
     surfaceVariant = Color(0xFF13151B),
     primary = Color(0xFFF5F2F2),
     secondary = Color(0xFF9FA6B2),
-    divider = Color(0xFF332024),
+    divider = Color(0xFF2A1B1D),
     accent = Color(0xFFFF3B30),
-    accentBlue = Color(0xFFFF453A),
+    accentBlue = Color(0xFFFF4D4D),
     accentContainer = Color(0xFF2B1215),
     cyan = Color(0xFFFF6B5E),
     teal = Color(0xFFFF8A65),
@@ -64,7 +67,10 @@ val DarkJarvisPalette = JarvisPalette(
     orbThinking = Color(0xFFFF6B5E),
     orbSpeakingStart = Color(0xFFFF3B30),
     orbSpeakingEnd = Color(0xFFFF9A8B),
-    isDark = true
+    isDark = true,
+    surfaceElevated = Color(0xFF1A1D26),
+    textMuted = Color(0xFF6B7280),
+    iconInactive = Color(0xFF8E95A2)
 )
 
 val LightJarvisPalette = JarvisPalette(
@@ -88,7 +94,10 @@ val LightJarvisPalette = JarvisPalette(
     orbThinking = Color(0xFFFF5A52),
     orbSpeakingStart = Color(0xFFD92D20),
     orbSpeakingEnd = Color(0xFFFF7A70),
-    isDark = false
+    isDark = false,
+    surfaceElevated = Color(0xFFEEE8E9),
+    textMuted = Color(0xFF8B8285),
+    iconInactive = Color(0xFF7D7477)
 )
 
 val LocalJarvisPalette = staticCompositionLocalOf { DarkJarvisPalette }
