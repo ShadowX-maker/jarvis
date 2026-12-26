@@ -229,12 +229,17 @@ fun MediaView(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Transport Controls (Prev / Play-Pause / Next)
+            // Exact 5-button Poster Transport Controls (Shuffle | Prev | Play-Pause | Next | Repeat)
+            var shuffleOn by remember { mutableStateOf(false) }
+            var repeatOn by remember { mutableStateOf(false) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                MediaSmallToggleBtn("Shuffle", active = shuffleOn) {
+                    shuffleOn = !shuffleOn
+                }
                 MediaCircleBtn(JarvisIcons.Back, "Previous", large = false, accent = false) {
                     if (!MediaSessionBridge.dispatchAction(context, "previous")) onMediaAction("previous")
                 }
@@ -248,6 +253,9 @@ fun MediaView(
                 }
                 MediaCircleBtn(JarvisIcons.ChevronRight, "Next", large = false, accent = false) {
                     if (!MediaSessionBridge.dispatchAction(context, "next")) onMediaAction("next")
+                }
+                MediaSmallToggleBtn("Repeat", active = repeatOn) {
+                    repeatOn = !repeatOn
                 }
             }
 
@@ -325,5 +333,48 @@ private fun MediaCircleBtn(
             tint = if (accent) Color.White else palette.primary,
             modifier = Modifier.size(if (large) 26.dp else 20.dp)
         )
+    }
+}
+
+@Composable
+private fun MediaSmallToggleBtn(
+    kind: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val palette = LocalJarvisPalette.current
+    val tint = if (active) palette.accent else palette.iconInactive
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(if (active) palette.accentContainer else Color.Transparent)
+            .clickable(onClick = onClick)
+    ) {
+        androidx.compose.foundation.Canvas(modifier = Modifier.size(18.dp)) {
+            val w = size.width
+            val h = size.height
+            val sw = 1.8.dp.toPx()
+            val cap = androidx.compose.ui.graphics.StrokeCap.Round
+            if (kind == "Shuffle") {
+                drawLine(tint, androidx.compose.ui.geometry.Offset(0f, h * 0.25f), androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.25f), sw, cap)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.25f), androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.75f), sw, cap)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.75f), androidx.compose.ui.geometry.Offset(w, h * 0.75f), sw, cap)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(0f, h * 0.75f), androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.75f), sw, cap)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.45f, h * 0.75f), androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.25f), sw, cap)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.72f, h * 0.25f), androidx.compose.ui.geometry.Offset(w, h * 0.25f), sw, cap)
+            } else {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.20f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.60f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(sw)
+                )
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.66f, h * 0.06f), androidx.compose.ui.geometry.Offset(w * 0.84f, h * 0.20f), sw, cap)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.94f), androidx.compose.ui.geometry.Offset(w * 0.16f, h * 0.80f), sw, cap)
+            }
+        }
     }
 }

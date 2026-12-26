@@ -401,25 +401,77 @@ fun OnboardingFlowView(
                 }
 
                 7 -> { // 08 Local Encryption Shield (honest!)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(86.dp)
-                            .clip(CircleShape)
-                            .background(palette.accentContainer)
-                            .border(1.8.dp, palette.accent.copy(alpha = 0.6f), CircleShape)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(22.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(JarvisIcons.Shield, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(38.dp))
+                        // Fingerprint scanner glyph
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(86.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(palette.accentContainer)
+                                .border(1.5.dp, palette.accent.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+                        ) {
+                            Canvas(modifier = Modifier.size(44.dp)) {
+                                val sw = 2.dp.toPx()
+                                val c = palette.cyan
+                                for (k in 0..3) {
+                                    val inset = (k * 5.2f).dp.toPx()
+                                    val s = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2)
+                                    drawArc(
+                                        color = if (k % 2 == 0) palette.accent else c,
+                                        startAngle = -140f + k * 14f,
+                                        sweepAngle = 210f - k * 18f,
+                                        useCenter = false,
+                                        topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                                        size = s,
+                                        style = Stroke(width = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                    )
+                                }
+                            }
+                        }
+                        // Face ID scanner glyph
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(86.dp)
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(palette.accentContainer)
+                                .border(1.5.dp, palette.accent.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+                        ) {
+                            Canvas(modifier = Modifier.size(42.dp)) {
+                                val sw = 2.2.dp.toPx()
+                                val w = size.width
+                                val h = size.height
+                                val len = w * 0.25f
+                                val col = palette.accent
+                                // 4 corner brackets
+                                drawLine(col, androidx.compose.ui.geometry.Offset(0f, len), androidx.compose.ui.geometry.Offset(0f, 0f), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(col, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(len, 0f), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(col, androidx.compose.ui.geometry.Offset(w - len, 0f), androidx.compose.ui.geometry.Offset(w, 0f), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(col, androidx.compose.ui.geometry.Offset(w, 0f), androidx.compose.ui.geometry.Offset(w, len), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(col, androidx.compose.ui.geometry.Offset(0f, h - len), androidx.compose.ui.geometry.Offset(0f, h), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(col, androidx.compose.ui.geometry.Offset(0f, h), androidx.compose.ui.geometry.Offset(len, h), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(col, androidx.compose.ui.geometry.Offset(w - len, h), androidx.compose.ui.geometry.Offset(w, h), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                drawLine(col, androidx.compose.ui.geometry.Offset(w, h - len), androidx.compose.ui.geometry.Offset(w, h), sw, androidx.compose.ui.graphics.StrokeCap.Round)
+                                // Minimal eyes + smile
+                                drawCircle(palette.cyan, 2.2.dp.toPx(), androidx.compose.ui.geometry.Offset(w * 0.34f, h * 0.38f))
+                                drawCircle(palette.cyan, 2.2.dp.toPx(), androidx.compose.ui.geometry.Offset(w * 0.66f, h * 0.38f))
+                                drawArc(palette.cyan, 25f, 130f, false, androidx.compose.ui.geometry.Offset(w * 0.30f, h * 0.44f), androidx.compose.ui.geometry.Size(w * 0.40f, h * 0.28f), style = Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(18.dp))
                     Text(
-                        text = "Local Encryption Shield",
+                        text = "Encryption Setup",
                         style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = palette.primary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Your API keys are stored using Android Keystore AES-256 EncryptedSharedPreferences. Notes, tasks, reminders, and memory stay on-device unless you explicitly export an encrypted backup.",
+                        text = "API keys are sealed locally with Android Keystore AES-256 encryption. Notes, tasks, and memory stay on-device unless you export an encrypted backup. Device unlock relies on your phone's OS lock screen.",
                         style = JarvisTypography.bodyLight.copy(fontSize = 14.sp),
                         color = palette.secondary,
                         textAlign = TextAlign.Center
