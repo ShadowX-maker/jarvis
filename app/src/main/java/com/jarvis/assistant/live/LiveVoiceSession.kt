@@ -13,6 +13,7 @@ import com.jarvis.assistant.data.JarvisMemoryStore
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.RecentConversationStore
+import com.jarvis.assistant.data.StyleLearnerStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
@@ -43,7 +44,8 @@ class LiveVoiceSession(
     private val onActiveToolChanged: (String?) -> Unit = {},
     private val onError: (String) -> Unit,
     private val onSessionFinished: () -> Unit,
-    private val recentConversationStore: RecentConversationStore? = null
+    private val recentConversationStore: RecentConversationStore? = null,
+    private val styleLearnerStore: StyleLearnerStore? = null
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -203,7 +205,8 @@ class LiveVoiceSession(
             savedSkills = skillStore.getSkills().map { it.name },
             sharedContext = sharedContext,
             drivingMode = prefs.isDrivingModeEnabled(),
-            recentConversation = recentConversationStore?.getFormattedTurnsForPrompt().orEmpty()
+            recentConversation = recentConversationStore?.getFormattedTurnsForPrompt().orEmpty(),
+            styleProfile = styleLearnerStore?.formatForPrompt().orEmpty()
         )
 
         newClient.connect(
@@ -491,6 +494,9 @@ class LiveVoiceSession(
 
         if (turnToPersist != null) {
             runCatching { recentConversationStore?.recordTurn(turnToPersist.first, turnToPersist.second) }
+            if (turnToPersist.first.isNotBlank()) {
+                runCatching { styleLearnerStore?.observeUserTurn(turnToPersist.first) }
+            }
         }
 
         if (explicitUserText != null) {

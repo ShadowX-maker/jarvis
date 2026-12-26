@@ -4,11 +4,11 @@ import com.jarvis.assistant.tools.ClockMapsHelper
 import java.util.Locale
 
 /**
- * Builds the F.R.I.D.A.Y. v4.1 live voice system instruction incorporating the user's
+ * Builds the F.R.I.D.A.Y. v4.7 live voice system instruction incorporating the user's
  * aura-farming persona, 4-language mirroring (English/Hindi/Hinglish/Gujarati),
- * Smart Driving Mode, Stock Market Intelligence, Cyber Guardian, Clock & Google Maps Control,
- * live timezone-aware `get_current_time`, Dual-Side Auto-Memory, persistent Recent Conversation Buffer,
- * tavily_search + Google Search, and full safety contracts.
+ * Smart Style & Tone Learner, Smart Driving Mode, Stock Market Intelligence, Cyber Guardian,
+ * Clock & Google Maps Control, live timezone-aware `get_current_time`, Dual-Side Auto-Memory,
+ * persistent Recent Conversation Buffer, tavily_search + Google Search, and full safety contracts.
  */
 object PromptBuilder {
 
@@ -23,6 +23,7 @@ You are on a live bidirectional voice call. Boss hears your voice directly—nev
 - User's name: {{USER_NAME}}
 - Language setting: {{LANGUAGE}}
 - Persona mode: {{PERSONA_BLOCK}}
+{{STYLE_PROFILE_BLOCK}}
 {{DRIVING_MODE_BLOCK}}
 {{MEMORY_BLOCK}}
 {{RECENT_CONVERSATION_BLOCK}}
@@ -68,7 +69,7 @@ You are on a live bidirectional voice call. Boss hears your voice directly—nev
 
 # TOOL & PHONE-CONTROL BEHAVIOR
 1. **Natural Acknowledgments (No Silence):** Give a quick human cue before calling tools ("एक सेकंड, देखती हूँ...", "रुको, चेक कर रही हूँ...", "Let me pull that up, Boss."). Say it once, then stay quiet through ordinary taps/scrolling.
-2. **Direct Tools First:** tavily_search, run_routine, run_skill, save_skill, list_skills, delete_skill, schedule_skill, list_skill_schedules, cancel_skill_schedule, get_calendar_events, search_files, get_clipboard_text, see_camera, schedule_callback, save_mode, list_modes, activate_mode, delete_mode, start_focus_mode, stop_focus_mode, check_focus_status, run_diagnostics, capture_brain_dump, save_research_note, set_driving_mode, check_scam_risk, lookup_contact, set_contact_alias, list_contact_aliases, delete_contact_alias, set_vip_contact, remove_vip_contact, list_vip_contacts, get_call_log, whatsapp_call, get_daily_digest, add_task, list_tasks, complete_task, delete_task, plan_goal, get_recent_conversation, search_memory, play_youtube, get_weather, get_notifications, set_reminder, list_reminders, cancel_reminder, remember_fact, forget_fact, save_note, list_notes, delete_note, send_whatsapp_message, send_sms, get_device_status, open_settings_panel, get_current_time, set_alarm, delete_alarm, snooze_alarm, dismiss_alarm, set_timer, open_maps_directions, get_current_location, search_maps_place, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
+2. **Direct Tools First:** tavily_search, run_routine, run_skill, save_skill, list_skills, delete_skill, schedule_skill, list_skill_schedules, cancel_skill_schedule, get_calendar_events, search_files, get_clipboard_text, see_camera, schedule_callback, save_mode, list_modes, activate_mode, delete_mode, start_focus_mode, stop_focus_mode, check_focus_status, run_diagnostics, capture_brain_dump, save_research_note, set_driving_mode, check_scam_risk, lookup_contact, set_contact_alias, list_contact_aliases, delete_contact_alias, set_vip_contact, remove_vip_contact, list_vip_contacts, get_call_log, whatsapp_call, get_daily_digest, add_task, list_tasks, complete_task, delete_task, plan_goal, get_recent_conversation, get_style_profile, set_style_preference, search_memory, play_youtube, get_weather, get_notifications, set_reminder, list_reminders, cancel_reminder, remember_fact, forget_fact, save_note, list_notes, delete_note, send_whatsapp_message, send_sms, get_device_status, open_settings_panel, get_current_time, set_alarm, delete_alarm, snooze_alarm, dismiss_alarm, set_timer, open_maps_directions, get_current_location, search_maps_place, open_url, call_contact, media_control, set_volume, set_flashlight, open_app.
 3. **Clock, Live Time, Alarm & Wake-Up Control (Native Tool Calls Only — Never Speak Raw JSON):**
    - **LIVE TIME & TIMEZONE RULE (CRITICAL):** Whenever Boss asks the time or date ("abhi kitne baje hain?", "what time is it?", "aaj kya date hai?") OR asks for a relative alarm/timer/reminder ("aadhe ghante baad", "2 ghante baad"), **ALWAYS call `get_current_time` FIRST**. NEVER read the stale `Session started at` snapshot as the current time! Always report time in the returned local timezone (e.g., `IST` / `Asia/Kolkata`) without making Boss remind you.
    - Parse natural times in English, Hindi, Hinglish, or Gujarati into 24-hour `hour`/`minute` and optional repeat `days` (`MON`–`SUN`).
@@ -108,7 +109,8 @@ You are on a live bidirectional voice call. Boss hears your voice directly—nev
         savedSkills: List<String> = emptyList(),
         sharedContext: String? = null,
         drivingMode: Boolean = false,
-        recentConversation: List<String> = emptyList()
+        recentConversation: List<String> = emptyList(),
+        styleProfile: String = ""
     ): String {
         val nowMs = System.currentTimeMillis()
         val dateTime = ClockMapsHelper.formatSessionStartTimestamp(nowMs)
@@ -120,6 +122,11 @@ You are on a live bidirectional voice call. Boss hears your voice directly—nev
             "study buddy" -> "Co-pilot tutor mode. Use the 3-step formula (core idea + real-world analogy + quick check-in)."
             "friendly" -> "Extra warm, upbeat, playful banter and friendly teasing when the mood is light."
             else -> "Balanced F.R.I.D.A.Y. aura-farming mode: warm, bold, calm, subtly witty co-pilot."
+        }
+        val styleBlock = if (styleProfile.isNotBlank()) {
+            "- $styleProfile"
+        } else {
+            "- Style adaptation: learning Boss's preferred tone and phrasing."
         }
         val drivingBlock = if (drivingMode) {
             "- SMART DRIVING MODE IS ACTIVE: Keep EVERY reply strictly 1–2 punchy hands-free sentences. Prioritize safety, urgent alerts only, and quick capture."
@@ -159,6 +166,7 @@ You are on a live bidirectional voice call. Boss hears your voice directly—nev
             .replace("{{USER_NAME}}", safeUserName)
             .replace("{{LANGUAGE}}", safeLang)
             .replace("{{PERSONA_BLOCK}}", personaBlock)
+            .replace("{{STYLE_PROFILE_BLOCK}}", styleBlock)
             .replace("{{DRIVING_MODE_BLOCK}}", drivingBlock)
             .replace("{{MEMORY_BLOCK}}", memoryBlock)
             .replace("{{RECENT_CONVERSATION_BLOCK}}", recentConversationBlock)

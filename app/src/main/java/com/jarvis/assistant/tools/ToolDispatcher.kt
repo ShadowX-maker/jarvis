@@ -14,6 +14,7 @@ import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.data.RecentConversationStore
+import com.jarvis.assistant.data.StyleLearnerStore
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import kotlinx.coroutines.runBlocking
@@ -28,7 +29,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 82 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 84 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -42,7 +43,8 @@ class ToolDispatcher(
     private val contactStore: JarvisContactStore,
     private val modeStore: JarvisModeStore,
     private val onVoiceSwitched: (String) -> Unit,
-    private val recentConversationStore: RecentConversationStore? = null
+    private val recentConversationStore: RecentConversationStore? = null,
+    private val styleLearnerStore: StyleLearnerStore? = null
 ) {
 
     data class AuditEntry(val timestampMs: Long, val tool: String, val ok: Boolean)
@@ -236,6 +238,11 @@ class ToolDispatcher(
                 query = args.str("query").ifBlank { null },
                 minutesAgo = args.optInt("minutes_ago"),
                 limit = args.int("limit", 15)
+            )
+            "get_style_profile" -> handleGetStyleProfile()
+            "set_style_preference" -> handleSetStylePreference(
+                preference = args.str("preference").ifBlank { null },
+                reset = args.bool("reset", false)
             )
             "search_memory" -> handleSearchMemory(
                 query = args.str("query"),
@@ -776,6 +783,39 @@ class ToolDispatcher(
             } else {
                 addProperty("message", "Found ${turns.size} recent conversation turn(s).")
             }
+        }
+    }
+
+    private fun handleGetStyleProfile(): JsonObject {
+        val store = styleLearnerStore
+            ?: return fail("style_unavailable", "Style learner is not initialized.")
+        val summary = store.formatForPrompt()
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("profile", summary.ifBlank { "Still learning Boss's style (chat a couple more turns)." })
+            addProperty("message", summary.ifBlank { "Not enough conversation turns yet to summarize style." })
+        }
+    }
+
+    private fun handleSetStylePreference(preference: String?, reset: Boolean): JsonObject {
+        val store = styleLearnerStore
+            ?: return fail("style_unavailable", "Style learner is not initialized.")
+        if (reset) {
+            store.reset()
+            return JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("message", "Learned style profile has been reset.")
+            }
+        }
+        val clean = preference?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            return fail("invalid_arg", "Provide a style preference text or reset=true.")
+        }
+        store.setCustomNote(clean)
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("preference", clean)
+            addProperty("message", "Style preference saved.")
         }
     }
 

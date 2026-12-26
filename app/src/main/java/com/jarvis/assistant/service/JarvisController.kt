@@ -16,6 +16,7 @@ import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.data.RecentConversationStore
+import com.jarvis.assistant.data.StyleLearnerStore
 import com.jarvis.assistant.data.TranscriptBuffer
 import com.jarvis.assistant.live.LiveVoiceSession
 import com.jarvis.assistant.tools.ClipboardHelper
@@ -50,6 +51,7 @@ class JarvisController private constructor(context: Context) {
     val contactStore = JarvisContactStore(appContext)
     val modeStore = JarvisModeStore(appContext)
     val recentConversationStore = RecentConversationStore(appContext)
+    val styleLearnerStore = StyleLearnerStore(appContext)
     private val transcriptBuffer = TranscriptBuffer()
 
     init {
@@ -71,6 +73,7 @@ class JarvisController private constructor(context: Context) {
         contactStore = contactStore,
         modeStore = modeStore,
         recentConversationStore = recentConversationStore,
+        styleLearnerStore = styleLearnerStore,
         onVoiceSwitched = {
             activeSession?.requestVoiceReconnect()
         }
@@ -407,7 +410,8 @@ class JarvisController private constructor(context: Context) {
             },
             onError = { err -> showTransientError(err) },
             onSessionFinished = { handleSessionFinished() },
-            recentConversationStore = recentConversationStore
+            recentConversationStore = recentConversationStore,
+            styleLearnerStore = styleLearnerStore
         )
         activeSession = session
         _sessionActive.value = true

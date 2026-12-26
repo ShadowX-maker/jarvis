@@ -1,7 +1,31 @@
 package com.jarvis.assistant.ui.settings
 
-import android.content.Intent
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.SurfaceTexture
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.net.Uri
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.Surface
+import android.view.TextureView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,13 +44,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,36 +61,132 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jarvis.assistant.tools.CameraSnapshotActivity
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.jarvis.assistant.tools.LensVisionHelper
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * F.R.I.D.A.Y. v4.5 — Screen 03: Multimodal Lens & Vision.
- * Obsidian glass viewfinder with glowing crimson corner brackets, reticle grid,
- * live voice-vision launch triggers (camera & screen), and honest scan status bar.
+ * F.R.I.D.A.Y. v4.7 — Screen 03: Real Multimodal Lens & Vision.
+ * Features live Camera2 TextureView preview, rear/front flip, torch toggle,
+ * gallery photo picker, Gemini 2.5 Flash Vision analysis (Inspect / Schematic / Read Text),
+ * optional follow-up question box, laser scan animation, Save Note, and Ask Voice handoff.
  */
 @Composable
 fun VisionView(
     accessibilityEnabled: Boolean,
+    geminiApiKey: String = "",
     onStartVoiceVision: (String) -> Unit,
+    onAskVoiceWithContext: (String) -> Unit = { onStartVoiceVision(it) },
     onSaveNote: (String) -> Unit,
     onBack: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var hasCameraPerm by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var useFrontCamera by remember { mutableStateOf(false) }
+    var torchOn by remember { mutableStateOf(false) }
     var selectedMode by remember { mutableStateOf("Inspect") }
-    var statusText by remember { mutableStateOf("Ready to inspect camera frame or current screen.") }
+    var questionText by remember { mutableStateOf("") }
+    var isAnalyzing by remember { mutableStateOf(false) }
+    var analysisResult by remember { mutableStateOf<String?>(null) }
+    var errorText by remember { mutableStateOf<String?>(null) }
     var savedBanner by remember { mutableStateOf(false) }
+    var capturedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
+
+    val cameraController = remember { Camera2PreviewController(context) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            cameraController.release()
+        }
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPerm = granted
+        if (!granted) {
+            errorText = "Camera permission needed for live lens preview. You can still pick a photo from Gallery."
+        }
+    }
+
+    val runAnalysisOnJpeg: (ByteArray) -> Unit = { jpeg ->
+        isAnalyzing = true
+        errorText = null
+        savedBanner = false
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                LensVisionHelper.analyzeImageJpeg(
+                    apiKey = geminiApiKey,
+                    jpegBytes = jpeg,
+                    mode = selectedMode,
+                    question = questionText.ifBlank { null }
+                )
+            }
+            res.onSuccess { text ->
+                analysisResult = text
+            }.onFailure { err ->
+                errorText = err.message ?: "Vision analysis failed."
+            }
+            isAnalyzing = false
+        }
+    }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        capturedBitmap = null
+        isAnalyzing = true
+        errorText = null
+        savedBanner = false
+        scope.launch {
+            val jpegRes = withContext(Dispatchers.IO) {
+                LensVisionHelper.compressUriToJpeg(context, uri)
+            }
+            jpegRes.onSuccess { bytes ->
+                runAnalysisOnJpeg(bytes)
+            }.onFailure { err ->
+                isAnalyzing = false
+                errorText = err.message ?: "Could not load selected image."
+            }
+        }
+    }
+
+    val laserAnim = rememberInfiniteTransition(label = "lens_laser")
+    val laserProgress by laserAnim.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "laser_y"
+    )
 
     Column(
         modifier = Modifier
@@ -71,17 +194,18 @@ fun VisionView(
             .background(palette.background)
             .statusBarsPadding()
     ) {
-        // Header
+        // Header: back | title | torch + flip controls
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(onClick = onBack)
                     .padding(vertical = 4.dp, horizontal = 2.dp)
@@ -96,43 +220,37 @@ fun VisionView(
                 Text(
                     text = "Multimodal Lens & Vision",
                     style = JarvisTypography.titleLight.copy(
-                        fontSize = 18.sp,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = palette.primary
                 )
             }
 
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.45f), CircleShape)
-                    .clickable {
-                        runCatching {
-                            context.startActivity(
-                                Intent(context, CameraSnapshotActivity::class.java).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                            )
-                            statusText = "Camera lens launched for snapshot inspection."
-                        }.onFailure {
-                            statusText = "Ask Friday live to inspect via camera."
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LensSmallPill(
+                    label = if (torchOn) "Flash ON" else "Flash",
+                    active = torchOn
+                ) {
+                    if (!useFrontCamera && hasCameraPerm && capturedBitmap == null) {
+                        torchOn = !torchOn
+                        cameraController.setTorch(torchOn)
+                    }
+                }
+                LensSmallPill(
+                    label = if (useFrontCamera) "Front" else "Rear",
+                    active = false
+                ) {
+                    if (hasCameraPerm) {
+                        torchOn = false
+                        useFrontCamera = !useFrontCamera
+                        capturedBitmap = null
+                        textureViewRef?.let { tv ->
+                            if (tv.isAvailable) {
+                                cameraController.open(tv, useFrontCamera, false)
+                            }
                         }
                     }
-            ) {
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    drawCircle(
-                        color = palette.accent,
-                        radius = size.minDimension * 0.42f,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx())
-                    )
-                    drawCircle(
-                        color = palette.cyan,
-                        radius = size.minDimension * 0.16f
-                    )
                 }
             }
         }
@@ -143,154 +261,185 @@ fun VisionView(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
         ) {
-            // Viewfinder card with crisp glowing crimson brackets & technical grid
+            // Live Viewfinder Card with Camera2 Preview + Glowing Crimson Brackets
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(320.dp)
+                    .height(310.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF14171F),
-                                Color(0xFF0C0E13),
-                                Color(0xFF171114)
-                            )
-                        )
-                    )
+                    .background(Color(0xFF0D0F15))
                     .border(1.dp, palette.divider, RoundedCornerShape(22.dp))
             ) {
-                // Subtle reticle grid + corner brackets + target box
+                when {
+                    capturedBitmap != null -> {
+                        Image(
+                            bitmap = capturedBitmap!!.asImageBitmap(),
+                            contentDescription = "Captured frame",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    hasCameraPerm -> {
+                        AndroidView(
+                            factory = { ctx ->
+                                TextureView(ctx).apply {
+                                    textureViewRef = this
+                                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                                            cameraController.open(this@apply, useFrontCamera, torchOn)
+                                        }
+                                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {}
+                                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                                            cameraController.closeCamera()
+                                            return true
+                                        }
+                                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    else -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 28.dp)
+                        ) {
+                            Text(
+                                text = "Live Camera Preview",
+                                style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.primary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Grant camera access for real-time scanning, or pick any photo/screenshot from Gallery.",
+                                style = JarvisTypography.bodySmall,
+                                color = palette.secondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(palette.accent)
+                                    .clickable { permLauncher.launch(Manifest.permission.CAMERA) }
+                                    .padding(horizontal = 18.dp, vertical = 9.dp)
+                            ) {
+                                Text(
+                                    text = "Enable Camera",
+                                    style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Reticle grid + crimson corner brackets + laser scan line when analyzing
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    val gridColor = palette.accent.copy(alpha = 0.08f)
-                    for (i in 1..4) {
-                        val x = w * i / 5f
-                        drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
-                    }
-                    for (i in 1..4) {
-                        val y = h * i / 5f
-                        drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
-                    }
-
-                    // Ambient scan glow
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(palette.accent.copy(alpha = 0.18f), Color.Transparent),
-                            center = Offset(w / 2f, h * 0.46f),
-                            radius = w * 0.42f
-                        ),
-                        radius = w * 0.42f,
-                        center = Offset(w / 2f, h * 0.46f)
-                    )
-
-                    // Outer crimson corner brackets
-                    val pad = 20.dp.toPx()
-                    val len = 30.dp.toPx()
+                    val pad = 18.dp.toPx()
+                    val len = 28.dp.toPx()
                     val sw = 2.6.dp.toPx()
                     val c = palette.accent
-                    // Top-left
+
                     drawLine(c, Offset(pad, pad), Offset(pad + len, pad), sw, StrokeCap.Round)
                     drawLine(c, Offset(pad, pad), Offset(pad, pad + len), sw, StrokeCap.Round)
-                    // Top-right
                     drawLine(c, Offset(w - pad, pad), Offset(w - pad - len, pad), sw, StrokeCap.Round)
                     drawLine(c, Offset(w - pad, pad), Offset(w - pad, pad + len), sw, StrokeCap.Round)
-                    // Bottom-left
                     drawLine(c, Offset(pad, h - pad), Offset(pad + len, h - pad), sw, StrokeCap.Round)
                     drawLine(c, Offset(pad, h - pad), Offset(pad, h - pad - len), sw, StrokeCap.Round)
-                    // Bottom-right
                     drawLine(c, Offset(w - pad, h - pad), Offset(w - pad - len, h - pad), sw, StrokeCap.Round)
                     drawLine(c, Offset(w - pad, h - pad), Offset(w - pad, h - pad - len), sw, StrokeCap.Round)
+
+                    if (isAnalyzing) {
+                        val ly = h * laserProgress
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                listOf(Color.Transparent, palette.accent, palette.cyan, palette.accent, Color.Transparent)
+                            ),
+                            start = Offset(pad, ly),
+                            end = Offset(w - pad, ly),
+                            strokeWidth = 3.dp.toPx()
+                        )
+                    }
                 }
 
-                // Target bounding tag chips (top-right / bottom-left schematic style)
+                // Top-right status pill
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 34.dp, end = 34.dp)
+                        .padding(top = 28.dp, end = 28.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xCC1B1215))
+                        .background(Color(0xCC12141A))
                         .border(1.dp, palette.accent.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (accessibilityEnabled) "SCREEN READY" else "LENS STANDBY",
-                        style = JarvisTypography.statusMono.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                        color = if (accessibilityEnabled) palette.success else palette.cyan
+                        text = when {
+                            isAnalyzing -> "SCANNING..."
+                            capturedBitmap != null -> "FRAME LOCKED"
+                            hasCameraPerm -> "LIVE LENS"
+                            accessibilityEnabled -> "SCREEN READY"
+                            else -> "GALLERY MODE"
+                        },
+                        style = JarvisTypography.statusMono.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                        color = if (isAnalyzing) palette.warning else if (hasCameraPerm) palette.success else palette.cyan
                     )
                 }
 
-                // Center viewfinder focus prompt
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 36.dp)
-                ) {
+                // Shutter / Resume button inside bottom-center of viewfinder
+                if (hasCameraPerm || capturedBitmap != null) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(palette.accentContainer.copy(alpha = 0.72f))
-                            .border(1.2.dp, palette.accent.copy(alpha = 0.7f), CircleShape)
-                            .clickable {
-                                onStartVoiceVision("Camera dekho aur samjhao kya dikh raha hai")
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 20.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0xCC12141A))
+                            .border(1.4.dp, palette.accent, RoundedCornerShape(999.dp))
+                            .clickable(enabled = !isAnalyzing) {
+                                if (capturedBitmap != null) {
+                                    capturedBitmap = null
+                                    analysisResult = null
+                                    errorText = null
+                                } else {
+                                    val bmp = textureViewRef?.bitmap
+                                    if (bmp != null) {
+                                        capturedBitmap = bmp
+                                        scope.launch {
+                                            val jpeg = withContext(Dispatchers.IO) {
+                                                LensVisionHelper.compressBitmapToJpeg(bmp)
+                                            }
+                                            runAnalysisOnJpeg(jpeg)
+                                        }
+                                    } else {
+                                        errorText = "Camera frame not ready yet. Wait a second and try again."
+                                    }
+                                }
                             }
+                            .padding(horizontal = 20.dp, vertical = 9.dp)
                     ) {
-                        Canvas(modifier = Modifier.size(30.dp)) {
-                            val r = size.minDimension / 2f
-                            drawCircle(
-                                color = palette.accent,
-                                radius = r,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
-                            )
-                            drawCircle(
-                                color = palette.cyan,
-                                radius = r * 0.42f
-                            )
-                        }
+                        Text(
+                            text = when {
+                                isAnalyzing -> "Analyzing..."
+                                capturedBitmap != null -> "Live Again"
+                                else -> "Scan Frame"
+                            },
+                            style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White
+                        )
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "Multimodal Focus Ready",
-                        style = JarvisTypography.labelLarge.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = palette.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Tap the lens or use Live Screen below to analyze objects, notes, schematics, charts, or UI screenshots.",
-                        style = JarvisTypography.bodySmall.copy(fontSize = 12.sp),
-                        color = palette.secondary,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                // Bottom-left tag chip
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(bottom = 32.dp, start = 34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xCC1B1215))
-                        .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "MODE: ${selectedMode.uppercase()}",
-                        style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                        color = palette.primary
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Analysis summary bar (matching mockup dark glass strip)
+            // Mode Chips + Question Box + Analysis Output Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -299,20 +448,6 @@ fun VisionView(
                     .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
                     .padding(14.dp)
             ) {
-                Text(
-                    text = "What would you like Friday to inspect?",
-                    style = JarvisTypography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                    color = palette.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (savedBanner) "Saved vision note locally." else statusText,
-                    style = JarvisTypography.bodySmall.copy(fontSize = 12.sp),
-                    color = if (savedBanner) palette.success else palette.secondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -324,7 +459,7 @@ fun VisionView(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (active) palette.accentContainer else palette.background)
+                                .background(if (active) palette.accent else palette.background)
                                 .border(
                                     1.dp,
                                     if (active) palette.accent else palette.divider,
@@ -333,9 +468,8 @@ fun VisionView(
                                 .clickable {
                                     selectedMode = mode
                                     savedBanner = false
-                                    statusText = "$mode mode armed — tap Live Voice below."
                                 }
-                                .padding(vertical = 8.dp)
+                                .padding(vertical = 7.dp)
                         ) {
                             Text(
                                 text = mode,
@@ -343,45 +477,91 @@ fun VisionView(
                                     fontSize = 11.sp,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
                                 ),
-                                color = if (active) palette.cyan else palette.primary
+                                color = if (active) Color.White else palette.primary
                             )
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Optional custom question input
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.background)
+                        .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    if (questionText.isEmpty()) {
+                        Text(
+                            text = "Optional question (e.g., which pin is GND? translate?)",
+                            style = JarvisTypography.bodySmall.copy(fontSize = 12.sp),
+                            color = palette.secondary
+                        )
+                    }
+                    BasicTextField(
+                        value = questionText,
+                        onValueChange = { questionText = it },
+                        singleLine = true,
+                        textStyle = JarvisTypography.bodySmall.copy(fontSize = 12.sp, color = palette.primary),
+                        cursorBrush = SolidColor(palette.accent),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                val displayText = when {
+                    isAnalyzing -> "Running Gemini 2.5 Flash Vision ($selectedMode)..."
+                    errorText != null -> errorText!!
+                    savedBanner -> "Saved vision result to Notes."
+                    analysisResult != null -> analysisResult!!
+                    else -> "Point camera and tap Scan Frame, or pick an image from Gallery."
+                }
+                Text(
+                    text = displayText,
+                    style = JarvisTypography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                    color = when {
+                        errorText != null -> palette.error
+                        savedBanner -> palette.success
+                        analysisResult != null -> palette.primary
+                        else -> palette.secondary
+                    }
+                )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // 3 Bottom Vision Action Tiles (matching mockup: Live Screen | Scan Camera | Save Note)
+            // 4 Bottom Action Tiles: Gallery | Live Screen | Ask Voice | Save Note
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                VisionActionTile(
-                    title = "Live Screen",
-                    active = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        onStartVoiceVision("Screen dekh kar batao kya dikh raha hai")
+                VisionActionTile("Gallery", false, Modifier.weight(1f)) {
+                    galleryLauncher.launch("image/*")
+                }
+                VisionActionTile("Live Screen", false, Modifier.weight(1f)) {
+                    onStartVoiceVision("Screen dekh kar batao kya dikh raha hai")
+                }
+                VisionActionTile("Ask Voice", analysisResult != null, Modifier.weight(1f)) {
+                    val ctx = analysisResult
+                    if (!ctx.isNullOrBlank()) {
+                        onAskVoiceWithContext("Lens Vision ($selectedMode): $ctx")
+                    } else {
+                        onStartVoiceVision("Camera dekho aur explain karo")
                     }
-                )
-                VisionActionTile(
-                    title = "Scan Camera",
-                    active = false,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        onStartVoiceVision("Camera open karke inspect karo")
-                    }
-                )
-                VisionActionTile(
-                    title = "Save Note",
-                    active = false,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        onSaveNote("Vision check ($selectedMode): $statusText")
+                }
+                VisionActionTile("Save Note", false, Modifier.weight(1f)) {
+                    val textToSave = analysisResult
+                    if (!textToSave.isNullOrBlank()) {
+                        onSaveNote("Lens Vision ($selectedMode): $textToSave")
                         savedBanner = true
+                    } else {
+                        errorText = "Scan a frame or pick a gallery photo first."
                     }
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -390,6 +570,25 @@ fun VisionView(
         JarvisBottomNav(
             selectedTab = JarvisNavTab.HOME,
             onSelectTab = onSelectNavTab
+        )
+    }
+}
+
+@Composable
+private fun LensSmallPill(label: String, active: Boolean, onClick: () -> Unit) {
+    val palette = LocalJarvisPalette.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (active) palette.accent else palette.surfaceVariant)
+            .border(1.dp, if (active) palette.accent else palette.divider, RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text(
+            text = label,
+            style = JarvisTypography.labelMedium.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+            color = if (active) Color.White else palette.primary
         )
     }
 }
@@ -405,42 +604,158 @@ private fun VisionActionTile(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(if (active) palette.accentContainer else palette.surfaceVariant)
             .border(
                 1.dp,
                 if (active) palette.accent.copy(alpha = 0.7f) else palette.divider,
-                RoundedCornerShape(16.dp)
+                RoundedCornerShape(14.dp)
             )
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 6.dp)
+            .padding(vertical = 10.dp, horizontal = 4.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(28.dp)
+                .size(26.dp)
                 .clip(CircleShape)
                 .background(if (active) palette.accent.copy(alpha = 0.25f) else palette.background)
         ) {
             Icon(
-                imageVector = if (title == "Live Screen") JarvisIcons.PhoneControl
-                else if (title == "Scan Camera") JarvisIcons.SoundWave
-                else JarvisIcons.Book,
+                imageVector = when (title) {
+                    "Gallery" -> JarvisIcons.Memory
+                    "Live Screen" -> JarvisIcons.PhoneControl
+                    "Ask Voice" -> JarvisIcons.Mic
+                    else -> JarvisIcons.Book
+                },
                 contentDescription = title,
                 tint = if (active) palette.accent else palette.secondary,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(14.dp)
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(
             text = title,
-            style = JarvisTypography.labelMedium.copy(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            ),
+            style = JarvisTypography.labelMedium.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
             color = if (active) palette.cyan else palette.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 1
         )
+    }
+}
+
+/**
+ * Lightweight Camera2 TextureView controller with safe thread & resource cleanup.
+ */
+private class Camera2PreviewController(context: Context) {
+    private val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    private var bgThread: HandlerThread? = null
+    private var bgHandler: Handler? = null
+    private var cameraDevice: CameraDevice? = null
+    private var captureSession: CameraCaptureSession? = null
+    private var previewBuilder: CaptureRequest.Builder? = null
+    private var torchEnabled: Boolean = false
+
+    private fun ensureHandler(): Handler {
+        if (bgThread == null) {
+            bgThread = HandlerThread("friday_lens_cam").apply { start() }
+            bgHandler = Handler(bgThread!!.looper)
+        }
+        return bgHandler!!
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun open(textureView: TextureView, front: Boolean, torch: Boolean) {
+        closeCamera()
+        torchEnabled = torch
+        val targetFacing = if (front) {
+            CameraCharacteristics.LENS_FACING_FRONT
+        } else {
+            CameraCharacteristics.LENS_FACING_BACK
+        }
+        val cameraId = runCatching {
+            cameraManager.cameraIdList.firstOrNull { id ->
+                cameraManager.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.LENS_FACING) == targetFacing
+            } ?: cameraManager.cameraIdList.firstOrNull()
+        }.getOrNull() ?: return
+
+        val handler = ensureHandler()
+        runCatching {
+            cameraManager.openCamera(
+                cameraId,
+                object : CameraDevice.StateCallback() {
+                    override fun onOpened(device: CameraDevice) {
+                        cameraDevice = device
+                        val st = textureView.surfaceTexture ?: return
+                        st.setDefaultBufferSize(1280, 720)
+                        val surface = Surface(st)
+                        val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                            addTarget(surface)
+                            set(
+                                CaptureRequest.FLASH_MODE,
+                                if (torchEnabled && !front) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF
+                            )
+                        }
+                        previewBuilder = builder
+                        device.createCaptureSession(
+                            listOf(surface),
+                            object : CameraCaptureSession.StateCallback() {
+                                override fun onConfigured(session: CameraCaptureSession) {
+                                    captureSession = session
+                                    runCatching {
+                                        session.setRepeatingRequest(builder.build(), null, handler)
+                                    }
+                                }
+                                override fun onConfigureFailed(session: CameraCaptureSession) {}
+                            },
+                            handler
+                        )
+                    }
+
+                    override fun onDisconnected(device: CameraDevice) {
+                        device.close()
+                        if (cameraDevice === device) cameraDevice = null
+                    }
+
+                    override fun onError(device: CameraDevice, error: Int) {
+                        device.close()
+                        if (cameraDevice === device) cameraDevice = null
+                    }
+                },
+                handler
+            )
+        }
+    }
+
+    fun setTorch(on: Boolean) {
+        torchEnabled = on
+        val session = captureSession ?: return
+        val builder = previewBuilder ?: return
+        val handler = bgHandler ?: return
+        runCatching {
+            builder.set(
+                CaptureRequest.FLASH_MODE,
+                if (on) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF
+            )
+            session.setRepeatingRequest(builder.build(), null, handler)
+        }
+    }
+
+    fun closeCamera() {
+        runCatching { captureSession?.close() }
+        captureSession = null
+        runCatching { cameraDevice?.close() }
+        cameraDevice = null
+        previewBuilder = null
+    }
+
+    fun release() {
+        closeCamera()
+        runCatching {
+            bgThread?.quitSafely()
+        }
+        bgThread = null
+        bgHandler = null
     }
 }

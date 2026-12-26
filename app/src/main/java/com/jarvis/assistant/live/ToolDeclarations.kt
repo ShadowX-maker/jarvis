@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 
 /**
- * Builds Gemini Live functionDeclarations for all 82 screen, vision, camera, clock, live-time, maps, location, recent-chat, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
+ * Builds Gemini Live functionDeclarations for all 84 screen, vision, camera, lens, clock, live-time, maps, location, recent-chat, style-learner, tavily-search, driving-mode, cyber-guardian, memory, planning, skill, mode, focus, diagnostics, brain-dump, research, calendar, file, clipboard, contact, and call tools.
  */
 object ToolDeclarations {
 
@@ -524,6 +524,24 @@ object ToolDeclarations {
                         "query" to prop("string", "Optional keyword to filter past turns"),
                         "minutes_ago" to prop("integer", "Optional lookback window in minutes (e.g., 30 for last 30 mins)"),
                         "limit" to prop("integer", "Max turns to return (default 15, max 30)")
+                    )
+                )
+            )
+
+            add(
+                decl(
+                    "get_style_profile",
+                    "Read Friday's learned Smart Style & Tone profile for Boss (primary language blend, brevity preference, tone vibe, recurring words, and explicit style notes)."
+                )
+            )
+
+            add(
+                decl(
+                    "set_style_preference",
+                    "Save an explicit communication style preference for Boss (e.g., 'keep replies under 2 lines', 'more Gujarati mix', 'less teasing during work') or reset learned style stats.",
+                    props = mapOf(
+                        "preference" to prop("string", "Short style preference rule to apply going forward"),
+                        "reset" to prop("boolean", "True to wipe all learned style stats and notes")
                     )
                 )
             )

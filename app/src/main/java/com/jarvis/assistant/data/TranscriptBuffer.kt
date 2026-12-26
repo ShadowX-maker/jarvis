@@ -136,6 +136,8 @@ class TranscriptBuffer(private val maxEntries: Int = MAX_DEFAULT_ENTRIES) {
                 "delete_skill" -> "deleting skill"
                 "search_memory" -> "searching memory"
                 "get_recent_conversation" -> "checking recent chat"
+                "get_style_profile" -> "reading style profile"
+                "set_style_preference" -> "updating style profile"
                 "get_daily_digest" -> "building daily digest"
                 "add_task" -> "adding task"
                 "list_tasks" -> "checking tasks"

@@ -499,7 +499,14 @@ class MainActivity : ComponentActivity() {
 
                             Route.VISION -> VisionView(
                                 accessibilityEnabled = com.jarvis.assistant.service.JarvisAccessibilityService.instance != null,
-                                onStartVoiceVision = { _ ->
+                                geminiApiKey = controller.prefs.getApiKey().orEmpty(),
+                                onStartVoiceVision = { hint ->
+                                    controller.setSharedItem(hint, sourceLabel = "Lens Vision")
+                                    route = Route.HOME
+                                    if (!sessionActive) controller.toggleManualSession()
+                                },
+                                onAskVoiceWithContext = { ctx ->
+                                    controller.setSharedItem(ctx, sourceLabel = "Lens Vision")
                                     route = Route.HOME
                                     if (!sessionActive) controller.toggleManualSession()
                                 },
