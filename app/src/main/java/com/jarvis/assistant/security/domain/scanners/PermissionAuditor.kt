@@ -46,9 +46,10 @@ object PermissionAuditor {
             val matched = req.mapNotNull { HIGH_RISK_PERMS[it] }.distinct()
             if (matched.isEmpty()) continue
 
-            val score = (matched.size * 18 +
-                if ("Read SMS" in matched && "Contacts" in matched) 20 else 0 +
-                if ("Accessibility" in matched) 25 else 0
+            val score = (
+                matched.size * 18 +
+                    (if ("Read SMS" in matched && "Contacts" in matched) 20 else 0) +
+                    (if ("Accessibility" in matched) 25 else 0)
             ).coerceIn(10, 100)
 
             val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrDefault(pi.packageName)

@@ -23,7 +23,7 @@ object ClipboardAutoClearService {
     private val API_KEY_REGEX = Regex("""\b(AIza[0-9A-Za-z_\-]{20,}|gsk_[0-9A-Za-z]{20,}|tvly-[0-9A-Za-z_\-]{12,}|sk-[0-9A-Za-z]{20,})\b""")
     private val PASSWORD_HINT_REGEX = Regex("""^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9])\S{10,}$""")
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private var pendingClear: Runnable? = null
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
     @Volatile private var attached = false

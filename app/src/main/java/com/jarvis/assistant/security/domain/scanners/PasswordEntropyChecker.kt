@@ -65,7 +65,7 @@ object PasswordEntropyChecker {
             seconds < 3600 -> "${(seconds / 60).toInt()} min"
             seconds < 86400 -> "${(seconds / 3600).toInt()} hrs"
             seconds < 31_536_000 -> "${(seconds / 86400).toInt()} days"
-            seconds < 31_536_000 * 1000 -> "${(seconds / 31_536_000).toInt()} years"
+            seconds < 31_536_000_000.0 -> "${(seconds / 31_536_000.0).toInt()} years"
             else -> "Centuries+"
         }
 
