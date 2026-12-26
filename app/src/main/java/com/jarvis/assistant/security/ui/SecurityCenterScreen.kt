@@ -487,6 +487,19 @@ fun SecurityCenterScreen(
                     style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
                     color = palette.secondary
                 )
+                var appLockEnabled by remember {
+                    mutableStateOf(viewModel.vault.getBoolean(EncryptedVaultManager.TOGGLE_APP_LOCK, false))
+                }
+                HairlineDivider()
+                SecurityToggleRow("App & Vault Lock (Biometric/PIN)", appLockEnabled) { enabled ->
+                    if (enabled && !lockReady) {
+                        statusBanner = "Set a phone PIN/Fingerprint lock in Android Settings first."
+                    } else {
+                        viewModel.vault.putBoolean(EncryptedVaultManager.TOGGLE_APP_LOCK, enabled)
+                        appLockEnabled = enabled
+                        statusBanner = if (enabled) "Sensitive screens (API Keys & Security) locked." else "App & Vault Lock turned off."
+                    }
+                }
             }
         }
 

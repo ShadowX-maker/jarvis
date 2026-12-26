@@ -181,12 +181,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var pendingProtectedRoute: Route? = null
+
+    private val appLockLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val target = pendingProtectedRoute
+        pendingProtectedRoute = null
+        if (res.resultCode == RESULT_OK && target != null) {
+            onProtectedRouteUnlocked?.invoke(target)
+        }
+    }
+
+    private var onProtectedRouteUnlocked: ((Route) -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         controller = JarvisController.getInstance(applicationContext)
         val securityVm = SecurityViewModel.getInstance(applicationContext)
         ClipboardAutoClearService.start(applicationContext, securityVm)
         Thread {
+            runCatching { com.jarvis.assistant.documents.DocumentStorage.loadExistingFromDisk(applicationContext) }
             runCatching {
                 val rep = com.jarvis.assistant.security.hardening.IntegrityGuard.verify(applicationContext, securityVm.vault)
                 if (!rep.isClean) {
@@ -206,6 +221,7 @@ class MainActivity : ComponentActivity() {
             val isDark by controller.prefs.isDarkThemeFlow.collectAsState()
             val securityBriefing by securityVm.briefingSummary.collectAsState()
             val latestDocument by com.jarvis.assistant.documents.DocumentStorage.latestDoc.collectAsState()
+            val recentDocs by com.jarvis.assistant.documents.DocumentStorage.recentDocs.collectAsState()
             val orbState by controller.orbState.collectAsState()
             val audioLevel by controller.audioLevel.collectAsState()
             val sessionActive by controller.sessionActive.collectAsState()
@@ -271,6 +287,23 @@ class MainActivity : ComponentActivity() {
                     JarvisNavTab.MEMORY -> Route.KNOWLEDGE
                     JarvisNavTab.PROACTIVE -> Route.NOTIFICATIONS_HUB
                     JarvisNavTab.SETTINGS -> Route.SETTINGS
+                }
+            }
+
+            onProtectedRouteUnlocked = { unlocked -> route = unlocked }
+            val openProtected: (Route) -> Unit = { target ->
+                val locked = securityVm.vault.getBoolean(
+                    com.jarvis.assistant.security.data.local.EncryptedVaultManager.TOGGLE_APP_LOCK,
+                    false
+                )
+                val authIntent = if (locked) {
+                    com.jarvis.assistant.security.hardening.DeviceLockGate.createUnlockIntent(this@MainActivity)
+                } else null
+                if (authIntent != null) {
+                    pendingProtectedRoute = target
+                    appLockLauncher.launch(authIntent)
+                } else {
+                    route = target
                 }
             }
 
@@ -381,7 +414,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenVoiceScreen = { route = Route.VOICE_STATES },
                                 securityScore = securityBriefing.score,
                                 securityStatusLabel = securityBriefing.statusLabel,
-                                onOpenSecurity = { route = Route.PRIVACY },
+                                onOpenSecurity = { openProtected(Route.PRIVACY) },
                                 latestDocument = latestDocument,
                                 onOpenDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.openDocument(this@MainActivity, doc) },
                                 onShareDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.shareDocument(this@MainActivity, doc) },
@@ -435,7 +468,7 @@ class MainActivity : ComponentActivity() {
                                 silenceTimeoutSec = silenceTimeoutSec,
                                 isDarkTheme = isDark,
                                 onBack = { route = Route.HOME },
-                                onOpenApiKey = { route = Route.API_KEY },
+                                onOpenApiKey = { openProtected(Route.API_KEY) },
                                 onOpenVoicePicker = { route = Route.VOICE_PICKER },
                                 onOpenUserName = { route = Route.USER_NAME },
                                 onCycleLanguage = {
@@ -463,7 +496,7 @@ class MainActivity : ComponentActivity() {
                                     route = Route.HISTORY
                                 },
                                 onOpenProactive = { route = Route.PROACTIVE },
-                                onOpenPrivacy = { route = Route.PRIVACY },
+                                onOpenPrivacy = { openProtected(Route.PRIVACY) },
                                 onToggleWakeWord = { enabled ->
                                     controller.prefs.setWakeWordEnabled(enabled)
                                     controller.syncWakeWordServiceState()
@@ -585,7 +618,11 @@ class MainActivity : ComponentActivity() {
                                     onToggleSession = { controller.toggleManualSession() },
                                     onToggleMute = { controller.toggleMicMute() },
                                     onOpenWorkflow = { route = Route.WORKFLOW },
-                                    onOpenSchedule = { route = Route.SCHEDULE }
+                                    onOpenSchedule = { route = Route.SCHEDULE },
+                                    recentDocs = recentDocs,
+                                    onOpenDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.openDocument(this@MainActivity, doc) },
+                                    onShareDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.shareDocument(this@MainActivity, doc) },
+                                    onSendDocWhatsApp = { doc -> com.jarvis.assistant.whatsapp.WhatsAppHelper.sendDocument(this@MainActivity, doc, caption = doc.title) }
                                 )
                             }
 
@@ -905,7 +942,7 @@ class MainActivity : ComponentActivity() {
                             onOpenSkills = { route = Route.ROUTINES },
                             onOpenAutomation = { route = Route.AUTOMATION },
                             onOpenConnectedApps = { route = Route.CONNECTED_APPS },
-                            onOpenSecurity = { route = Route.PRIVACY },
+                            onOpenSecurity = { openProtected(Route.PRIVACY) },
                             onOpenTelemetry = { route = Route.TELEMETRY },
                             onOpenSettings = { route = Route.SETTINGS }
                         )

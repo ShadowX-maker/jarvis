@@ -76,7 +76,11 @@ fun ActivityView(
     onToggleSession: () -> Unit = {},
     onToggleMute: () -> Unit = {},
     onOpenWorkflow: () -> Unit = onOpenSkillsTab,
-    onOpenSchedule: () -> Unit = { onSelectNavTab(JarvisNavTab.PROACTIVE) }
+    onOpenSchedule: () -> Unit = { onSelectNavTab(JarvisNavTab.PROACTIVE) },
+    recentDocs: List<com.jarvis.assistant.documents.GeneratedDocument> = emptyList(),
+    onOpenDocument: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
+    onShareDocument: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
+    onSendDocWhatsApp: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val nowMs = remember(transcript.size, recentTurns.size) { System.currentTimeMillis() }
@@ -206,6 +210,22 @@ fun ActivityView(
                 .padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (recentDocs.isNotEmpty()) {
+                Text(
+                    text = "GENERATED DOCUMENTS (${recentDocs.size})",
+                    style = JarvisTypography.statusMono.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                    color = palette.cyan
+                )
+                recentDocs.take(3).forEach { doc ->
+                    com.jarvis.assistant.ui.components.DocumentPreviewCard(
+                        doc = doc,
+                        onOpen = { onOpenDocument(doc) },
+                        onShare = { onShareDocument(doc) },
+                        onSendWhatsApp = { onSendDocWhatsApp(doc) },
+                        onDismiss = { com.jarvis.assistant.documents.DocumentStorage.dismissLatest() }
+                    )
+                }
+            }
             if (bubbles.isEmpty()) {
                 Box(
                     modifier = Modifier

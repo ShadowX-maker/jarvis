@@ -3,29 +3,19 @@ package com.jarvis.assistant.tools
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.jarvis.assistant.core.HttpClientPool
 import com.jarvis.assistant.data.JarvisPreferences
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 
 /**
  * Live Tavily Search helper powered by the user's encrypted Tavily API key in Settings.
- * Zero extra dependencies (uses project's existing OkHttp 4.12 + Gson 2.11).
+ * Reuses shared HTTP/2 HttpClientPool (zero extra OkHttpClient instances).
  */
 object TavilySearchHelper {
 
-    private const val ENDPOINT = "https://api.tavily.com/search"
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
-
-    private val client by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(4, TimeUnit.SECONDS)
-            .writeTimeout(4, TimeUnit.SECONDS)
-            .build()
-    }
 
     fun search(prefs: JarvisPreferences, rawQuery: String, includeImages: Boolean = true): JsonObject {
         val query = rawQuery.trim()
@@ -58,12 +48,12 @@ object TavilySearchHelper {
         }
 
         val request = Request.Builder()
-            .url(ENDPOINT)
+            .url("${HttpClientPool.proxyConfig.tavilyBaseUrl}/search")
             .post(payload.toString().toRequestBody(JSON_MEDIA))
             .build()
 
         return runCatching {
-            client.newCall(request).execute().use { resp ->
+            HttpClientPool.shared.newCall(request).execute().use { resp ->
                 val body = resp.body?.string().orEmpty()
                 if (!resp.isSuccessful) {
                     return JsonObject().apply {

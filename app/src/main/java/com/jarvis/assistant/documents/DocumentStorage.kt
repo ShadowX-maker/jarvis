@@ -50,6 +50,30 @@ object DocumentStorage {
         _latestDoc.value = null
     }
 
+    fun loadExistingFromDisk(context: Context) {
+        val dir = getOutputDir(context)
+        val existing = runCatching {
+            dir.listFiles()
+                ?.filter { it.isFile && it.length() > 0L }
+                ?.sortedByDescending { it.lastModified() }
+                ?.take(15)
+                ?.map { f ->
+                    GeneratedDocument(
+                        fileName = f.name,
+                        absolutePath = f.absolutePath,
+                        format = DocumentFormat.fromString(f.extension),
+                        title = f.nameWithoutExtension.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                        summary = "Saved in Documents/FRIDAY",
+                        sizeBytes = f.length(),
+                        createdAtMs = f.lastModified()
+                    )
+                }.orEmpty()
+        }.getOrDefault(emptyList())
+        if (existing.isNotEmpty()) {
+            _recentDocs.value = existing
+        }
+    }
+
     fun findByNameOrLatest(context: Context, query: String?): GeneratedDocument? {
         val clean = query?.trim().orEmpty()
         if (clean.isEmpty()) return _latestDoc.value ?: _recentDocs.value.firstOrNull()

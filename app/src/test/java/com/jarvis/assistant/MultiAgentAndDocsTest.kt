@@ -154,4 +154,12 @@ class MultiAgentAndDocsTest {
         assertTrue(IntegrityGuard.evaluateCertBaseline("ABC123", "abc123"))
         assertFalse(IntegrityGuard.evaluateCertBaseline("abc123", "deadbeef"))
     }
+
+    @Test
+    fun whatsAppAccessibilityVerifiesRecipientHeader() {
+        assertTrue(com.jarvis.assistant.whatsapp.WhatsAppAccessibilityAutomator.headerMatchesRecipient("Rahul Sharma", "Rahul"))
+        assertTrue(com.jarvis.assistant.whatsapp.WhatsAppAccessibilityAutomator.headerMatchesRecipient("College Group", "college group"))
+        assertFalse(com.jarvis.assistant.whatsapp.WhatsAppAccessibilityAutomator.headerMatchesRecipient("Mom", "Rahul"))
+        assertFalse(com.jarvis.assistant.whatsapp.WhatsAppAccessibilityAutomator.headerMatchesRecipient("", "Rahul"))
+    }
 }

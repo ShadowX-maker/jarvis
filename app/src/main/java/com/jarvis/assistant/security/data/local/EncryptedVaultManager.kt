@@ -118,6 +118,7 @@ class EncryptedVaultManager(context: Context) {
         const val TOGGLE_DNS_MONITOR = "toggle_dns_monitor"
         const val TOGGLE_FILE_WATCHER = "toggle_file_watcher"
         const val TOGGLE_BANKING_SHIELD = "toggle_banking_shield"
+        const val TOGGLE_APP_LOCK = "toggle_app_lock"
 
         fun sha256(input: String): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))

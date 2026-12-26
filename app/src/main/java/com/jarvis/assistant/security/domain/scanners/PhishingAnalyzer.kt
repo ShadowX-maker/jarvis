@@ -3,19 +3,18 @@ package com.jarvis.assistant.security.domain.scanners
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.jarvis.assistant.core.HttpClientPool
 import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.tools.CyberGuardianHelper
 import com.jarvis.assistant.tools.TavilySearchHelper
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 
 /**
  * Threat analyzer combining:
  * 1) Local zero-latency heuristics (CyberGuardianHelper)
- * 2) Safe HTTP HEAD redirect expansion (no response body download)
+ * 2) Safe HTTP HEAD redirect expansion (shared HttpClientPool.noRedirectClient)
  * 3) Optional Tavily reputation context + Groq/Gemini structured JSON verdict
  */
 object PhishingAnalyzer {
@@ -31,22 +30,6 @@ object PhishingAnalyzer {
     private val URL_REGEX = Regex("""https?://[^\s<>"'()]+""", RegexOption.IGNORE_CASE)
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
-    private val headClient by lazy {
-        OkHttpClient.Builder()
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(4, TimeUnit.SECONDS)
-            .build()
-    }
-
-    private val aiClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
-    }
-
     fun extractUrls(text: String): List<String> =
         URL_REGEX.findAll(text).map { it.value.trimEnd('.', ',', ';', ')') }.distinct().take(5).toList()
 
@@ -55,7 +38,7 @@ object PhishingAnalyzer {
         repeat(3) {
             val next = runCatching {
                 val req = Request.Builder().url(current).head().build()
-                headClient.newCall(req).execute().use { resp ->
+                HttpClientPool.noRedirectClient.newCall(req).execute().use { resp ->
                     val loc = resp.header("Location")
                     if (resp.code in 300..399 && !loc.isNullOrBlank()) loc else null
                 }
@@ -158,7 +141,7 @@ object PhishingAnalyzer {
             .header("Authorization", "Bearer $apiKey")
             .post(body.toString().toRequestBody(JSON_MEDIA))
             .build()
-        aiClient.newCall(req).execute().use { resp ->
+        HttpClientPool.researchClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val root = JsonParser.parseString(resp.body?.string().orEmpty()).asJsonObject
             root.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
@@ -180,7 +163,7 @@ object PhishingAnalyzer {
             .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$apiKey")
             .post(body.toString().toRequestBody(JSON_MEDIA))
             .build()
-        aiClient.newCall(req).execute().use { resp ->
+        HttpClientPool.researchClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) return null
             val root = JsonParser.parseString(resp.body?.string().orEmpty()).asJsonObject
             root.getAsJsonArray("candidates")?.firstOrNull()?.asJsonObject
