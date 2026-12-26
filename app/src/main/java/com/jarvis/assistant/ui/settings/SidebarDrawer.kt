@@ -122,7 +122,7 @@ fun SidebarDrawerOverlay(
                             color = palette.primary
                         )
                         Text(
-                            text = if (userName.isNotBlank()) "Boss: $userName · v5.0" else "Version 5.0",
+                            text = if (userName.isNotBlank()) "Boss: $userName · v5.5" else "Version 5.5",
                             style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
                             color = palette.secondary
                         )
@@ -161,7 +161,45 @@ fun SidebarDrawerOverlay(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Compact live Media shortcut row (matching Screen 30 header)
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val drawerNowPlaying = remember(sessionActive) {
+                com.jarvis.assistant.tools.MediaSessionBridge.readNowPlaying(context)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.accentContainer.copy(alpha = 0.65f))
+                    .border(1.dp, palette.accent.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                    .clickable {
+                        onDismiss()
+                        onOpenMedia()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(JarvisIcons.Speaker, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (drawerNowPlaying.hasTrack) drawerNowPlaying.title else "Media Player",
+                        style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                        color = palette.primary,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = if (drawerNowPlaying.isPlaying) "PLAYING" else "OPEN",
+                    style = JarvisTypography.statusMono.copy(fontSize = 9.sp),
+                    color = if (drawerNowPlaying.isPlaying) palette.success else palette.cyan
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
             DrawerSectionLabel("CORE & VOICE")
             DrawerItem(JarvisIcons.Mic, "Conversations", onDismiss, onOpenConversations)
             DrawerItem(JarvisIcons.History, "Schedule & Tasks", onDismiss, onOpenSchedule)

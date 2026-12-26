@@ -199,33 +199,39 @@ fun KnowledgeView(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(250.dp)
+                    .height(256.dp)
                     .clip(RoundedCornerShape(22.dp))
-                    .background(palette.surfaceVariant.copy(alpha = 0.7f))
-                    .border(1.dp, palette.divider, RoundedCornerShape(22.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val radius = (size.minDimension * 0.36f)
 
-                    // Glowing radial background halo
+                    // Volumetric crimson bloom halo
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(palette.accent.copy(alpha = 0.32f), Color.Transparent),
+                            colors = listOf(palette.accent.copy(alpha = 0.42f), palette.accent.copy(alpha = 0.12f), Color.Transparent),
                             center = Offset(cx, cy),
-                            radius = radius * 1.15f
+                            radius = radius * 1.45f
                         ),
-                        radius = radius * 1.15f,
+                        radius = radius * 1.45f,
                         center = Offset(cx, cy)
                     )
 
-                    // Connecting lines + subtle ring
+                    // Dual subtle orbital rings
                     drawCircle(
-                        color = palette.accent.copy(alpha = 0.16f),
+                        color = palette.accent.copy(alpha = 0.20f),
                         radius = radius,
                         center = Offset(cx, cy),
                         style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.dp.toPx())
+                    )
+                    drawCircle(
+                        color = palette.cyan.copy(alpha = 0.12f),
+                        radius = radius * 0.56f,
+                        center = Offset(cx, cy),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.9.dp.toPx())
                     )
 
                     categories.forEachIndexed { idx, (key, _) ->
@@ -234,28 +240,45 @@ fun KnowledgeView(
                         val ny = cy + (sin(angle) * radius).toFloat()
                         val active = selectedCategory == key
                         drawLine(
-                            color = if (active) palette.cyan else palette.accent.copy(alpha = 0.55f),
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    if (active) palette.cyan else palette.accent.copy(alpha = 0.72f),
+                                    if (active) palette.accent else palette.accent.copy(alpha = 0.28f)
+                                ),
+                                start = Offset(cx, cy),
+                                end = Offset(nx, ny)
+                            ),
                             start = Offset(cx, cy),
                             end = Offset(nx, ny),
                             strokeWidth = if (active) 2.2.dp.toPx() else 1.2.dp.toPx()
                         )
                         drawCircle(
-                            color = if (active) palette.accent else Color(0xFF1D2029),
+                            color = palette.accent.copy(alpha = if (active) 0.35f else 0.14f),
+                            radius = if (active) 25.dp.toPx() else 20.dp.toPx(),
+                            center = Offset(nx, ny)
+                        )
+                        drawCircle(
+                            color = if (active) palette.accent else palette.surfaceElevated,
                             radius = if (active) 19.dp.toPx() else 16.dp.toPx(),
                             center = Offset(nx, ny)
                         )
                         drawCircle(
-                            color = if (active) palette.cyan else palette.accent.copy(alpha = 0.5f),
+                            color = if (active) palette.cyan else palette.accent.copy(alpha = 0.58f),
                             radius = if (active) 19.dp.toPx() else 16.dp.toPx(),
                             center = Offset(nx, ny),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4.dp.toPx())
                         )
                     }
 
-                    // Center glowing crimson core
+                    // Radiant center crimson hub with soft white-hot core
+                    drawCircle(
+                        color = palette.accent.copy(alpha = 0.30f),
+                        radius = 30.dp.toPx(),
+                        center = Offset(cx, cy)
+                    )
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(palette.cyan, palette.accent),
+                            colors = listOf(Color(0xFFFFD6D1), palette.cyan, palette.accent),
                             center = Offset(cx, cy),
                             radius = 22.dp.toPx()
                         ),
