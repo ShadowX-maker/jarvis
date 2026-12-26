@@ -48,6 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.data.JarvisConstants
+import com.jarvis.assistant.context.data.local.ContextModes
+import com.jarvis.assistant.context.ui.ContextAutomationScreen
+import com.jarvis.assistant.context.ui.ContextRulesViewModel
 import com.jarvis.assistant.security.services.ClipboardAutoClearService
 import com.jarvis.assistant.security.services.LockdownController
 import com.jarvis.assistant.security.ui.PermissionAuditScreen
@@ -106,6 +109,7 @@ class MainActivity : ComponentActivity() {
         PRIVACY,
         PERMISSION_AUDIT,
         SECURITY_SCANNERS,
+        CONTEXT_AUTOMATION,
         ACCESSIBILITY_EXPLAINER,
         VISION,
         WORKFLOW,
@@ -199,6 +203,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         controller = JarvisController.getInstance(applicationContext)
         val securityVm = SecurityViewModel.getInstance(applicationContext)
+        val contextVm = ContextRulesViewModel.getInstance(applicationContext)
         ClipboardAutoClearService.start(applicationContext, securityVm)
         Thread {
             runCatching { com.jarvis.assistant.documents.DocumentStorage.loadExistingFromDisk(applicationContext) }
@@ -220,6 +225,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val isDark by controller.prefs.isDarkThemeFlow.collectAsState()
             val securityBriefing by securityVm.briefingSummary.collectAsState()
+            val contextMode by contextVm.activeMode.collectAsState()
             val latestDocument by com.jarvis.assistant.documents.DocumentStorage.latestDoc.collectAsState()
             val recentDocs by com.jarvis.assistant.documents.DocumentStorage.recentDocs.collectAsState()
             val orbState by controller.orbState.collectAsState()
@@ -317,6 +323,7 @@ class MainActivity : ComponentActivity() {
                         Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING, Route.VOICE_STATES, Route.ROUTINES, Route.NOTIFICATIONS_HUB -> Route.HOME
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
                         Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS -> Route.PRIVACY
+                        Route.CONTEXT_AUTOMATION -> Route.ROUTINES
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
@@ -362,7 +369,7 @@ class MainActivity : ComponentActivity() {
                                 sharedItem = sharedItem,
                                 drivingModeEnabled = drivingModeEnabled,
                                 focusActiveLabel = if (focusActive) focusLabel.ifBlank { "Deep Focus" } else null,
-                                activeModeName = activeModeName,
+                                activeModeName = if (contextMode != ContextModes.NORMAL) contextMode else activeModeName,
                                 pendingTasksCount = pendingTasksCount,
                                 completedTodayCount = completedTodayCount,
                                 upcomingRemindersCount = controller.reminderStore.listUpcoming().size,
@@ -725,6 +732,11 @@ class MainActivity : ComponentActivity() {
                                 onBack = { route = Route.PRIVACY }
                             )
 
+                            Route.CONTEXT_AUTOMATION -> ContextAutomationScreen(
+                                viewModel = contextVm,
+                                onBack = { route = Route.ROUTINES }
+                            )
+
                             Route.ACCESSIBILITY_EXPLAINER -> AccessibilityExplainerView(
                                 onBack = { route = Route.SETTINGS }
                             )
@@ -907,7 +919,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenAutomation = { route = Route.AUTOMATION },
                                 onOpenSkills = { route = Route.SKILLS },
                                 onBack = { route = Route.HOME },
-                                onSelectNavTab = navigateTab
+                                onSelectNavTab = navigateTab,
+                                onOpenContextAutomation = { route = Route.CONTEXT_AUTOMATION }
                             )
 
                             Route.NOTIFICATIONS_HUB -> NotificationsHubView(

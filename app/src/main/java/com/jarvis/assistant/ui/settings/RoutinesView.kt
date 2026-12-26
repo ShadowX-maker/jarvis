@@ -50,7 +50,8 @@ fun RoutinesView(
     onOpenAutomation: () -> Unit,
     onOpenSkills: () -> Unit,
     onBack: () -> Unit,
-    onSelectNavTab: (JarvisNavTab) -> Unit
+    onSelectNavTab: (JarvisNavTab) -> Unit,
+    onOpenContextAutomation: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
 
@@ -80,6 +81,16 @@ fun RoutinesView(
                     badge = "RUN",
                     badgeColor = palette.cyan,
                     onClick = { onRunRoutine("morning_briefing") }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                RoutineChevronCard(
+                    icon = JarvisIcons.Globe,
+                    title = "Smart Context & Geo-Fences",
+                    subtitle = "Location zones & Bluetooth auto-triggers",
+                    badge = "AUTO",
+                    badgeColor = palette.success,
+                    onClick = onOpenContextAutomation
                 )
                 Spacer(modifier = Modifier.height(10.dp))
 
