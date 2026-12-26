@@ -57,6 +57,7 @@ import androidx.core.content.ContextCompat
 import com.jarvis.assistant.data.JarvisConstants
 import com.jarvis.assistant.live.GeminiLiveClient
 import com.jarvis.assistant.service.JarvisAccessibilityService
+import com.jarvis.assistant.ui.orb.ArcReactorEmblem
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
@@ -166,7 +167,7 @@ fun OnboardingFlowView(
         ) {
             when (step) {
                 0 -> { // 01 Splash
-                    ArcReactorEmblem(sizeDp = 124)
+                    ArcReactorEmblem(sizeDp = 148.dp, animate = true)
                     Spacer(modifier = Modifier.height(22.dp))
                     Text(
                         text = "F.R.I.D.A.Y.",
@@ -641,24 +642,6 @@ fun OnboardingFlowView(
                     color = Color.White
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ArcReactorEmblem(sizeDp: Int) {
-    val palette = LocalJarvisPalette.current
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(sizeDp.dp)) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val r = size.minDimension / 2f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(palette.accent.copy(alpha = 0.28f), Color.Transparent)
-                )
-            )
-            drawCircle(color = palette.accent, radius = r * 0.78f, style = Stroke(width = 3.dp.toPx()))
-            drawCircle(color = palette.cyan.copy(alpha = 0.75f), radius = r * 0.52f, style = Stroke(width = 2.dp.toPx()))
-            drawCircle(color = palette.accent, radius = r * 0.22f)
         }
     }
 }

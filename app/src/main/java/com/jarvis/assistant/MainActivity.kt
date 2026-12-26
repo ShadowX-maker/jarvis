@@ -56,6 +56,7 @@ import com.jarvis.assistant.security.ui.SecurityCenterScreen
 import com.jarvis.assistant.security.ui.SecurityViewModel
 import com.jarvis.assistant.service.JarvisController
 import com.jarvis.assistant.ui.home.HomeScreen
+import com.jarvis.assistant.ui.orb.FridaySplashScreen
 import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
 import com.jarvis.assistant.ui.settings.ActivityView
 import com.jarvis.assistant.ui.settings.ApiKeyEntryView
@@ -90,6 +91,7 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 class MainActivity : ComponentActivity() {
 
     private enum class Route {
+        SPLASH,
         HOME,
         SCHEDULE,
         KNOWLEDGE,
@@ -243,9 +245,7 @@ class MainActivity : ComponentActivity() {
             ).count { it }
             val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
-            var route by remember {
-                mutableStateOf(if (controller.prefs.isOnboardingDone()) Route.HOME else Route.ONBOARDING)
-            }
+            var route by remember { mutableStateOf(Route.SPLASH) }
             var historyReturnRoute by remember { mutableStateOf(Route.HOME) }
             var drawerOpen by remember { mutableStateOf(false) }
 
@@ -260,7 +260,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            BackHandler(enabled = drawerOpen || route != Route.HOME) {
+            BackHandler(enabled = drawerOpen || (route != Route.HOME && route != Route.SPLASH)) {
                 if (drawerOpen) {
                     drawerOpen = false
                 } else {
@@ -273,7 +273,7 @@ class MainActivity : ComponentActivity() {
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
-                        Route.HOME -> Route.HOME
+                        Route.SPLASH, Route.HOME -> Route.HOME
                     }
                 }
             }
@@ -288,12 +288,19 @@ class MainActivity : ComponentActivity() {
                     AnimatedContent(
                         targetState = route,
                         transitionSpec = {
-                            fadeIn(animationSpec = tween(220)) togetherWith
-                                fadeOut(animationSpec = tween(180))
+                            fadeIn(animationSpec = tween(260)) togetherWith
+                                fadeOut(animationSpec = tween(220))
                         },
                         label = "jarvis_nav"
                     ) { currentRoute ->
                         when (currentRoute) {
+                            Route.SPLASH -> FridaySplashScreen(
+                                durationMs = 1_550L,
+                                onFinished = {
+                                    route = if (controller.prefs.isOnboardingDone()) Route.HOME else Route.ONBOARDING
+                                }
+                            )
+
                             Route.HOME -> HomeScreen(
                                 userName = userName,
                                 orbState = orbState,
