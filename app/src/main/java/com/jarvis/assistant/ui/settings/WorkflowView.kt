@@ -139,7 +139,7 @@ fun WorkflowView(
                 FlowNodeCard(
                     stepLabel = "Step 2B",
                     title = "Tool Dispatch",
-                    subtitle = activeToolLabel ?: "82 Live Android Tools",
+                    subtitle = activeToolLabel ?: "98 Live Android Tools",
                     accent = palette.accent,
                     modifier = Modifier.weight(1f)
                 )
@@ -203,11 +203,25 @@ fun WorkflowView(
                     Spacer(modifier = Modifier.height(12.dp))
                     HairlineDivider()
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Recent Dispatches",
-                        style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
-                        color = palette.secondary
-                    )
+                    val avgMs = auditLog.map { it.durationMs }.filter { it > 0L }.average().let { if (it.isNaN()) 0L else it.toLong() }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recent Dispatches",
+                            style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
+                            color = palette.secondary
+                        )
+                        if (avgMs > 0L) {
+                            Text(
+                                text = "Avg ${avgMs}ms",
+                                style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                                color = palette.cyan
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     auditLog.takeLast(4).reversed().forEach { entry ->
                         Row(
@@ -222,14 +236,23 @@ fun WorkflowView(
                                 style = JarvisTypography.statusMono.copy(fontSize = 11.sp),
                                 color = palette.primary
                             )
-                            Text(
-                                text = if (entry.ok) "OK" else "FAIL",
-                                style = JarvisTypography.statusMono.copy(
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = if (entry.ok) palette.success else palette.error
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (entry.durationMs > 0L) {
+                                    Text(
+                                        text = "${entry.durationMs}ms",
+                                        style = JarvisTypography.statusMono.copy(fontSize = 9.sp),
+                                        color = palette.textMuted
+                                    )
+                                }
+                                Text(
+                                    text = if (entry.ok) "OK" else "FAIL",
+                                    style = JarvisTypography.statusMono.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (entry.ok) palette.success else palette.error
+                                )
+                            }
                         }
                     }
                 }
@@ -252,7 +275,7 @@ fun WorkflowView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (totalCalls == 0) "System Ready · 82 Tools" else "Careful Execution ($okCalls/$totalCalls)",
+                        text = if (totalCalls == 0) "System Ready · 98 Tools" else "Careful Execution ($okCalls/$totalCalls)",
                         style = JarvisTypography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                         color = palette.primary
                     )

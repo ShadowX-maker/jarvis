@@ -43,7 +43,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 96 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 98 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * self-healing retry engine, timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -61,7 +61,7 @@ class ToolDispatcher(
     private val styleLearnerStore: StyleLearnerStore? = null
 ) {
 
-    data class AuditEntry(val timestampMs: Long, val tool: String, val ok: Boolean)
+    data class AuditEntry(val timestampMs: Long, val tool: String, val ok: Boolean, val durationMs: Long = 0L)
 
     private val appContext = context.applicationContext
     private val screenInspector = ScreenInspector(appContext)
@@ -145,6 +145,7 @@ class ToolDispatcher(
             }
         }
 
+        val t0 = System.currentTimeMillis()
         var result = runOnce()
         var retried = false
         if (ToolRetryEngine.shouldRetry(name, result) && !cancelled.get()) {
@@ -155,8 +156,9 @@ class ToolDispatcher(
             }
         }
         result = ToolRetryEngine.enrichFailure(name, result, retried)
+        val elapsedMs = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
 
-        return recordAndReturn(name, result)
+        return recordAndReturn(name, result, elapsedMs)
     }
 
     fun getAuditSnapshot(): List<AuditEntry> = synchronized(auditLog) { auditLog.toList() }
@@ -375,6 +377,8 @@ class ToolDispatcher(
             "reply_whatsapp_quick" -> handleReplyWhatsAppQuick(args.str("recipient"), args.str("message"))
             "summarize_whatsapp_unread" -> handleSummarizeWhatsAppUnread(args.int("limit", 10))
             "check_app_integrity" -> handleCheckAppIntegrity()
+            "get_active_context_mode" -> handleGetActiveContextMode()
+            "reset_context_mode" -> handleResetContextMode()
             "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
             "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
             "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)
@@ -1597,13 +1601,33 @@ class ToolDispatcher(
         }
     }
 
-    private fun recordAndReturn(tool: String, result: JsonObject): JsonObject {
+    private fun handleGetActiveContextMode(): JsonObject {
+        val dao = com.jarvis.assistant.context.data.local.ContextDatabase.getInstance(appContext).dao
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("active_mode", com.jarvis.assistant.context.engine.ContextOrchestrator.activeMode.value)
+            addProperty("last_source", com.jarvis.assistant.context.engine.ContextOrchestrator.lastTriggerSource.value)
+            addProperty("enabled_geofences", dao.getActiveZones().size)
+            addProperty("bluetooth_rules", dao.btRulesFlow.value.count { it.isEnabled })
+        }
+    }
+
+    private fun handleResetContextMode(): JsonObject {
+        com.jarvis.assistant.context.engine.ContextOrchestrator.overrideToNormal(appContext)
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("active_mode", com.jarvis.assistant.context.data.local.ContextModes.NORMAL)
+            addProperty("message", "Context mode reset to NORMAL and DND turned off if permitted.")
+        }
+    }
+
+    private fun recordAndReturn(tool: String, result: JsonObject, durationMs: Long = 0L): JsonObject {
         val ok = result.get("ok")?.asBoolean ?: false
         synchronized(auditLog) {
             if (auditLog.size >= MAX_AUDIT_ENTRIES) {
                 auditLog.removeFirst()
             }
-            auditLog.addLast(AuditEntry(System.currentTimeMillis(), tool, ok))
+            auditLog.addLast(AuditEntry(System.currentTimeMillis(), tool, ok, durationMs))
         }
         return result
     }

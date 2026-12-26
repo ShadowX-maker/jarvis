@@ -1,5 +1,6 @@
 package com.jarvis.assistant.context.ui
 
+import android.location.Geocoder
 import android.location.Location
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,12 +27,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,10 +44,14 @@ import com.jarvis.assistant.context.data.local.GeoFenceZoneEntity
 import com.jarvis.assistant.ui.settings.MonochromeSwitch
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 /**
- * Dialog to create a Geo-Fenced Zone using current GPS coordinates or manual lat/lng,
- * radius slider (100m..500m), ENTER/EXIT transition flags, mode chip, and actions.
+ * Dialog to create a Geo-Fenced Zone using current GPS coordinates, Geocoder address search,
+ * or manual lat/lng, radius slider (100m..500m), ENTER/EXIT transition flags, mode chip, and actions.
  */
 @Composable
 fun AddZoneDialog(
@@ -53,8 +60,12 @@ fun AddZoneDialog(
     onDismiss: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var name by remember { mutableStateOf("") }
+    var addressQuery by remember { mutableStateOf("") }
+    var searchingAddr by remember { mutableStateOf(false) }
     var latText by remember { mutableStateOf("") }
     var lngText by remember { mutableStateOf("") }
     var radius by remember { mutableFloatStateOf(150f) }
@@ -81,6 +92,41 @@ fun AddZoneDialog(
             Text("Add Geo-Fence Zone", style = JarvisTypography.titleLarge, color = palette.primary)
 
             ZoneInputBox(name, "Zone Name (e.g. College / Gym)") { name = it; errorMsg = null }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ZoneInputBox(addressQuery, "Search address (e.g. SVGU Vadodara)", Modifier.weight(1f)) { addressQuery = it; errorMsg = null }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.background)
+                        .border(1.dp, palette.cyan.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .clickable {
+                            val q = addressQuery.trim()
+                            if (searchingAddr || q.isEmpty()) return@clickable
+                            searchingAddr = true
+                            scope.launch {
+                                val hit = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        @Suppress("DEPRECATION")
+                                        Geocoder(context, Locale.getDefault()).getFromLocationName(q, 1)?.firstOrNull()
+                                    }.getOrNull()
+                                }
+                                searchingAddr = false
+                                if (hit != null) {
+                                    latText = "%.6f".format(hit.latitude)
+                                    lngText = "%.6f".format(hit.longitude)
+                                    if (name.isBlank()) name = q.take(36)
+                                    errorMsg = null
+                                } else {
+                                    errorMsg = "Address not found. Try a broader query or use GPS."
+                                }
+                            }
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Text(if (searchingAddr) "..." else "Find", style = JarvisTypography.labelMedium, color = palette.cyan)
+                }
+            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ZoneInputBox(latText, "Latitude", Modifier.weight(1f)) { latText = it; errorMsg = null }

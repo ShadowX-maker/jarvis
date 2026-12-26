@@ -1037,6 +1037,20 @@ object ToolDeclarations {
 
             add(
                 decl(
+                    "get_active_context_mode",
+                    "Report the current Smart Context mode (NORMAL, HOME, STUDY, WORK, DRIVING, FOCUS, MEDIA), last trigger source, and active Geo-Fence / Bluetooth rule counts."
+                )
+            )
+
+            add(
+                decl(
+                    "reset_context_mode",
+                    "Override the active Geo-Fence or Bluetooth context mode back to NORMAL and turn off DND if permitted."
+                )
+            )
+
+            add(
+                decl(
                     "task_done",
                     "Mark the multi-step phone task complete and reset the step budget.",
                     props = mapOf("summary" to prop("string", "Short plain-English summary")),
