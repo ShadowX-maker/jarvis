@@ -217,7 +217,7 @@ fun ApiKeyEntryView(
                         color = palette.primary
                     )
                     Text(
-                        text = "Fallback order: Live 1 → 4 Live → 3.1 Live → 2.5 Audio",
+                        text = "Fallback order: Live 1 → 4 Live → 3.8 Live → 3.1 Live → 2.5 Audio",
                         style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
                         color = palette.secondary
                     )
