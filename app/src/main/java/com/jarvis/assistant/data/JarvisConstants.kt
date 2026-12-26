@@ -64,22 +64,44 @@ object JarvisConstants {
         return GEMINI_LIVE_FALLBACK_ORDER.firstOrNull { it !in blocked }
     }
 
-    fun shouldSwitchModelOnError(code: Int, reason: String): Boolean {
+    fun isDefiniteQuotaOrMissingModel(code: Int, reason: String): Boolean {
         val lower = reason.lowercase()
         if (code == 1000 || code == 1001) return false
-        return code == 1011 ||
-            lower.contains("quota") ||
+        return lower.contains("quota") ||
             lower.contains("resource has been exhausted") ||
             lower.contains("resource_exhausted") ||
             lower.contains("rate limit") ||
             lower.contains("rate_limit") ||
             lower.contains("too many requests") ||
             lower.contains("429") ||
-            lower.contains("limit") ||
             lower.contains("not found") ||
             lower.contains("not supported") ||
             lower.contains("unsupported model") ||
             lower.contains("deprecated")
+    }
+
+    fun shouldSwitchModelOnError(code: Int, reason: String): Boolean {
+        val lower = reason.lowercase()
+        if (code == 1000 || code == 1001) return false
+        return isDefiniteQuotaOrMissingModel(code, reason) ||
+            code == 1011 ||
+            lower.contains("limit")
+    }
+
+    fun formatModelSwitchReason(code: Int, reason: String): String {
+        val lower = reason.lowercase()
+        return when {
+            lower.contains("quota") || lower.contains("resource has been exhausted") ||
+                lower.contains("resource_exhausted") || lower.contains("429") ||
+                lower.contains("rate limit") || lower.contains("rate_limit") ||
+                lower.contains("too many requests") -> "quota hit"
+            lower.contains("not found") -> "not found"
+            lower.contains("not supported") || lower.contains("unsupported") -> "unsupported"
+            lower.contains("deprecated") -> "deprecated"
+            code > 0 -> "ws $code"
+            reason.isNotBlank() -> reason.take(20).lowercase().trim()
+            else -> "unavailable"
+        }
     }
 
     const val DEFAULT_VOICE = "Kore"

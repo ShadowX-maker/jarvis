@@ -123,7 +123,7 @@ fun ApiKeyEntryView(
                 onExtraAction = {
                     if (testingGemini || geminiDraft.isBlank()) {
                         if (geminiDraft.isBlank()) {
-                            geminiStatus = "Failed"
+                            geminiStatus = "Empty key"
                             geminiOk = false
                         }
                         return@ApiKeySection
@@ -132,10 +132,10 @@ fun ApiKeyEntryView(
                     geminiStatus = null
                     val testModel = JarvisConstants.resolveInitialLiveModel(selectedModelDraft)
                     scope.launch {
-                        val ok = GeminiLiveClient.testConnection(geminiDraft, testModel)
+                        val res = GeminiLiveClient.testConnectionDetailed(geminiDraft, testModel)
                         val label = JarvisConstants.shortLabelForModel(testModel)
-                        geminiStatus = if (ok) "Connected ($label)" else "Failed ($label)"
-                        geminiOk = ok
+                        geminiStatus = if (res.ok) "Connected ($label)" else "$label: ${res.detail}"
+                        geminiOk = res.ok
                         testingGemini = false
                     }
                 },

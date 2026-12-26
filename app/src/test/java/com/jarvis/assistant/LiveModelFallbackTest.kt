@@ -88,5 +88,14 @@ class LiveModelFallbackTest {
         assertFalse(JarvisConstants.shouldSwitchModelOnError(1000, "session_end"))
         assertFalse(JarvisConstants.shouldSwitchModelOnError(1001, "going away"))
         assertFalse(JarvisConstants.shouldSwitchModelOnError(1006, "network drop"))
+
+        assertTrue(JarvisConstants.isDefiniteQuotaOrMissingModel(1008, "Model not found"))
+        assertTrue(JarvisConstants.isDefiniteQuotaOrMissingModel(0, "http 429"))
+        assertFalse(JarvisConstants.isDefiniteQuotaOrMissingModel(1011, "Internal error encountered"))
+
+        assertEquals("quota hit", JarvisConstants.formatModelSwitchReason(1011, "RESOURCE_EXHAUSTED"))
+        assertEquals("not found", JarvisConstants.formatModelSwitchReason(1008, "models/foo is not found"))
+        assertEquals("unsupported", JarvisConstants.formatModelSwitchReason(1008, "not supported for bidiGenerateContent"))
+        assertEquals("ws 1011", JarvisConstants.formatModelSwitchReason(1011, ""))
     }
 }

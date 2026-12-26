@@ -134,7 +134,7 @@ class LiveVoiceSession(
 
         val micStarted = micRecorder.start(
             onChunk = { pcm ->
-                if (active.get() && setupCompleted && !micMuted.get()) {
+                if (active.get() && setupCompleted && !micMuted.get() && !toolRunning.get()) {
                     client?.sendAudioChunk(pcm)
                 }
             },
@@ -284,18 +284,24 @@ class LiveVoiceSession(
 
                 override fun onClosed(code: Int, reason: String) {
                     if (!active.get()) return
-                    if (JarvisConstants.shouldSwitchModelOnError(code, reason) && trySwitchFallbackModel()) {
+                    val switchReason = JarvisConstants.formatModelSwitchReason(code, reason)
+                    val definiteQuotaOrMissing = JarvisConstants.isDefiniteQuotaOrMissingModel(code, reason)
+                    if (definiteQuotaOrMissing && trySwitchFallbackModel(switchReason)) {
                         return
                     }
                     val lowerReason = reason.lowercase()
                     val isSearchError = lowerReason.contains("search")
-                    if (googleSearchEnabled && !triedSearchFallback && code != 1000 && (!setupCompleted || isSearchError)) {
+                    if (googleSearchEnabled && !triedSearchFallback && code != 1000 && (!setupCompleted || isSearchError || code == 1011)) {
                         googleSearchEnabled = false
                         triedSearchFallback = true
+                        onError("${JarvisConstants.shortLabelForModel(currentModelId)}: retrying without search")
                         scope.launch {
                             delay(250L)
                             if (active.get()) reconnectQuietly()
                         }
+                        return
+                    }
+                    if (JarvisConstants.shouldSwitchModelOnError(code, reason) && trySwitchFallbackModel(switchReason)) {
                         return
                     }
                     if (code != 1000 && code != 1001) {
@@ -306,7 +312,8 @@ class LiveVoiceSession(
 
                 override fun onFailure(errorSummary: String, isTransient: Boolean) {
                     if (!active.get()) return
-                    if (JarvisConstants.shouldSwitchModelOnError(0, errorSummary) && trySwitchFallbackModel()) {
+                    val switchReason = JarvisConstants.formatModelSwitchReason(0, errorSummary)
+                    if (JarvisConstants.isDefiniteQuotaOrMissingModel(0, errorSummary) && trySwitchFallbackModel(switchReason)) {
                         return
                     }
                     if (!setupCompleted && googleSearchEnabled && !triedSearchFallback) {
@@ -316,6 +323,9 @@ class LiveVoiceSession(
                             delay(250L)
                             if (active.get()) reconnectQuietly()
                         }
+                        return
+                    }
+                    if (JarvisConstants.shouldSwitchModelOnError(0, errorSummary) && trySwitchFallbackModel(switchReason)) {
                         return
                     }
                     if (isTransient && reconnectCount < MAX_RECONNECTS) {
@@ -333,7 +343,8 @@ class LiveVoiceSession(
         )
     }
 
-    private fun trySwitchFallbackModel(): Boolean {
+    private fun trySwitchFallbackModel(reasonLabel: String): Boolean {
+        val fromLabel = JarvisConstants.shortLabelForModel(currentModelId)
         val nextModel = synchronized(exhaustedModels) {
             exhaustedModels.add(currentModelId)
             JarvisConstants.nextFallbackModel(
@@ -346,7 +357,7 @@ class LiveVoiceSession(
         googleSearchEnabled = true
         triedSearchFallback = false
         reconnectCount = 0
-        onError("limit hit · switched to ${JarvisConstants.shortLabelForModel(nextModel)}")
+        onError("$fromLabel ($reasonLabel) → ${JarvisConstants.shortLabelForModel(nextModel)}")
         scope.launch {
             delay(250L)
             if (active.get()) reconnectQuietly()

@@ -302,13 +302,20 @@ class GeminiLiveClient(
             .pingInterval(20, TimeUnit.SECONDS)
             .build()
 
+        data class ConnectionTestResult(val ok: Boolean, val detail: String)
+
         suspend fun testConnection(
             apiKey: String,
             modelId: String = JarvisConstants.GEMINI_MODEL
-        ): Boolean {
+        ): Boolean = testConnectionDetailed(apiKey, modelId).ok
+
+        suspend fun testConnectionDetailed(
+            apiKey: String,
+            modelId: String = JarvisConstants.GEMINI_MODEL
+        ): ConnectionTestResult {
             val trimmed = apiKey.trim()
-            if (trimmed.isEmpty()) return false
-            val result = CompletableDeferred<Boolean>()
+            if (trimmed.isEmpty()) return ConnectionTestResult(false, "empty key")
+            val result = CompletableDeferred<ConnectionTestResult>()
             val client = GeminiLiveClient()
             client.connect(
                 apiKey = trimmed,
@@ -318,7 +325,7 @@ class GeminiLiveClient(
                 modelId = modelId,
                 listener = object : Listener {
                     override fun onSetupComplete() {
-                        result.complete(true)
+                        result.complete(ConnectionTestResult(true, "Connected"))
                     }
                     override fun onAudioChunk(pcmBytes: ByteArray) {}
                     override fun onInterrupted() {}
@@ -327,16 +334,19 @@ class GeminiLiveClient(
                     override fun onToolCalls(calls: List<FunctionCallItem>) {}
                     override fun onGoAway() {}
                     override fun onClosed(code: Int, reason: String) {
-                        result.complete(false)
+                        val why = JarvisConstants.formatModelSwitchReason(code, reason)
+                        result.complete(ConnectionTestResult(false, why))
                     }
                     override fun onFailure(errorSummary: String, isTransient: Boolean) {
-                        result.complete(false)
+                        val why = JarvisConstants.formatModelSwitchReason(0, errorSummary)
+                        result.complete(ConnectionTestResult(false, why))
                     }
                 }
             )
-            val ok = withTimeoutOrNull(9_000L) { result.await() } ?: false
+            val outcome = withTimeoutOrNull(9_000L) { result.await() }
+                ?: ConnectionTestResult(false, "timeout")
             client.close()
-            return ok
+            return outcome
         }
     }
 }
