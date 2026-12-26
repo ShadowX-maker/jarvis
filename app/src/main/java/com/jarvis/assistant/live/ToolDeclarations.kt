@@ -915,6 +915,34 @@ object ToolDeclarations {
 
             add(
                 decl(
+                    "run_goal_chain",
+                    "Execute a multi-step goal macro from a single command. Presets: study_setup, morning_launch, work_focus, night_winddown, commute_ready. Sensitive tools (calls/SMS/WhatsApp/deletes) are blocked for confirmation.",
+                    props = mapOf(
+                        "goal" to prop("string", "Preset name (study_setup, morning_launch, work_focus, night_winddown, commute_ready) or custom goal label"),
+                        "steps_json" to prop("string", "Optional JSON array of {tool, args} steps (max 8 safe steps)")
+                    ),
+                    required = listOf("goal")
+                )
+            )
+
+            add(
+                decl(
+                    "index_docs_folder",
+                    "Index text, markdown, CSV, JSON, and readable PDF text inside the user's SAF-selected Documents folder into the local on-device Document Brain."
+                )
+            )
+
+            add(
+                decl(
+                    "search_doc_brain",
+                    "Search the locally indexed Document Brain (SAF Documents & PDFs) for deadlines, facts, numbers, or notes by keyword question.",
+                    props = mapOf("query" to prop("string", "Keywords or question to find in indexed documents")),
+                    required = listOf("query")
+                )
+            )
+
+            add(
+                decl(
                     "task_done",
                     "Mark the multi-step phone task complete and reset the step budget.",
                     props = mapOf("summary" to prop("string", "Short plain-English summary")),

@@ -29,8 +29,8 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 84 tools with safety guards, 25-step budget, 3-repeat stuck check,
- * timeout protection, cancel flag, and a 50-entry in-memory audit log.
+ * Dispatches all 87 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * self-healing retry engine, timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
     context: Context,
@@ -119,15 +119,28 @@ class ToolDispatcher(
 
         val timeoutSec = if (name == "see_camera") CAMERA_TIMEOUT_SECONDS else TOOL_TIMEOUT_SECONDS
 
-        val future = executor.submit(Callable { executeTool(name, args) })
-        val result = try {
-            future.get(timeoutSec, TimeUnit.SECONDS)
-        } catch (_: TimeoutException) {
-            future.cancel(true)
-            fail("timeout", "Tool '$name' timed out after $timeoutSec seconds.")
-        } catch (t: Throwable) {
-            fail("tool_error", t.message ?: "Tool execution failed.")
+        fun runOnce(): JsonObject {
+            val future = executor.submit(Callable { executeTool(name, args) })
+            return try {
+                future.get(timeoutSec, TimeUnit.SECONDS)
+            } catch (_: TimeoutException) {
+                future.cancel(true)
+                fail("timeout", "Tool '$name' timed out after $timeoutSec seconds.")
+            } catch (t: Throwable) {
+                fail("tool_error", t.message ?: "Tool execution failed.")
+            }
         }
+
+        var result = runOnce()
+        var retried = false
+        if (ToolRetryEngine.shouldRetry(name, result) && !cancelled.get()) {
+            retried = true
+            runCatching { Thread.sleep(450L) }
+            if (!cancelled.get()) {
+                result = runOnce()
+            }
+        }
+        result = ToolRetryEngine.enrichFailure(name, result, retried)
 
         return recordAndReturn(name, result)
     }
@@ -325,6 +338,9 @@ class ToolDispatcher(
             "set_driving_mode" -> handleSetDrivingMode(args.bool("enabled", false))
             "check_scam_risk" -> CyberGuardianHelper.checkScamRisk(args.str("text"))
             "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
+            "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
+            "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)
+            "search_doc_brain" -> DocBrainIndexer.search(appContext, prefs, args.str("query"))
             "set_voice" -> handleSetVoice(args.str("name"))
             "task_done" -> {
                 val summary = args.str("summary")
@@ -336,6 +352,27 @@ class ToolDispatcher(
                 }
             }
             else -> fail("unknown_tool", "Unknown tool: $name")
+        }
+    }
+
+    private fun handleRunGoalChain(goal: String, rawStepsJson: String): JsonObject {
+        val customSteps = if (rawStepsJson.isNotBlank()) {
+            runCatching {
+                val arr = com.google.gson.JsonParser.parseString(rawStepsJson).asJsonArray
+                arr.mapNotNull { el ->
+                    val o = el.asJsonObject
+                    val tool = o.get("tool")?.asString?.trim().orEmpty()
+                    val stepArgs = o.get("args")?.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject()
+                    if (tool.isEmpty()) null else GoalChainer.ChainStep(tool, stepArgs)
+                }
+            }.getOrNull() ?: return fail("invalid_steps_json", "steps_json must be a JSON array of {tool, args}.")
+        } else null
+
+        return GoalChainer.runChain(goal, customSteps) { toolName, stepArgs ->
+            // Call executeTool directly since we're already inside the single-threaded executor.
+            runCatching { executeTool(toolName, stepArgs) }.getOrElse { err ->
+                fail("tool_error", err.message ?: "Step failed.")
+            }
         }
     }
 
