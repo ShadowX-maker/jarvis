@@ -75,7 +75,10 @@ fun SettingsScreen(
     onToggleSoundFx: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
     onOpenPhoneControlExplainer: () -> Unit,
-    onSelectNavTab: (JarvisNavTab) -> Unit
+    onSelectNavTab: (JarvisNavTab) -> Unit,
+    onOpenProfile: () -> Unit = {},
+    onOpenTelemetry: () -> Unit = {},
+    onOpenConnectedApps: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
@@ -122,6 +125,13 @@ fun SettingsScreen(
             // 1. Profile & Personalization
             JarvisSectionHeader("Profile & Personalization")
             JarvisCard {
+                JarvisListRow(
+                    icon = JarvisIcons.Person,
+                    label = "Profile & Preferences",
+                    value = userName.ifBlank { "Boss" },
+                    onClick = onOpenProfile
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
                 JarvisListRow(
                     icon = JarvisIcons.Key,
                     label = "API Keys",
@@ -261,6 +271,18 @@ fun SettingsScreen(
                     icon = JarvisIcons.Shield,
                     label = "Privacy Shield",
                     onClick = onOpenPrivacy
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Globe,
+                    label = "Connected Apps",
+                    onClick = onOpenConnectedApps
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                JarvisListRow(
+                    icon = JarvisIcons.Bell,
+                    label = "System Health",
+                    onClick = onOpenTelemetry
                 )
             }
 

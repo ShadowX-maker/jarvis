@@ -62,11 +62,14 @@ import com.jarvis.assistant.ui.settings.MediaView
 import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.ProactiveView
+import com.jarvis.assistant.ui.settings.ProfilePreferencesView
+import com.jarvis.assistant.ui.settings.RemindersView
 import com.jarvis.assistant.ui.settings.ScheduleView
 import com.jarvis.assistant.ui.settings.SettingsScreen
 import com.jarvis.assistant.ui.settings.SidebarDrawerOverlay
 import com.jarvis.assistant.ui.settings.SkillsView
 import com.jarvis.assistant.ui.settings.SystemTelemetryView
+import com.jarvis.assistant.ui.settings.TasksView
 import com.jarvis.assistant.ui.settings.UserNameEntryView
 import com.jarvis.assistant.ui.settings.VisionView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
@@ -97,7 +100,10 @@ class MainActivity : ComponentActivity() {
         MEDIA,
         CONNECTED_APPS,
         AUTOMATION,
-        TELEMETRY
+        TELEMETRY,
+        TASKS,
+        REMINDERS,
+        PROFILE
     }
 
     private lateinit var controller: JarvisController
@@ -242,7 +248,8 @@ class MainActivity : ComponentActivity() {
                         Route.HISTORY -> historyReturnRoute
                         Route.KNOWLEDGE -> Route.MEMORY
                         Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION -> Route.HOME
-                        Route.CONNECTED_APPS, Route.TELEMETRY -> Route.SETTINGS
+                        Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
+                        Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                         Route.HOME -> Route.HOME
@@ -338,7 +345,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onToggleTask = { id, done -> controller.taskStore.setTaskDone(id, done) },
                                 onBack = { route = Route.HOME },
-                                onSelectNavTab = navigateTab
+                                onSelectNavTab = navigateTab,
+                                onOpenTasks = { route = Route.TASKS },
+                                onOpenReminders = { route = Route.REMINDERS }
                             )
 
                             Route.KNOWLEDGE -> KnowledgeView(
@@ -415,7 +424,10 @@ class MainActivity : ComponentActivity() {
                                 onOpenPhoneControlExplainer = {
                                     route = Route.ACCESSIBILITY_EXPLAINER
                                 },
-                                onSelectNavTab = navigateTab
+                                onSelectNavTab = navigateTab,
+                                onOpenProfile = { route = Route.PROFILE },
+                                onOpenTelemetry = { route = Route.TELEMETRY },
+                                onOpenConnectedApps = { route = Route.CONNECTED_APPS }
                             )
                             }
 
@@ -675,6 +687,67 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Route.TELEMETRY -> SystemTelemetryView(
+                                onBack = { route = Route.SETTINGS },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.TASKS -> TasksView(
+                                tasks = savedTasks,
+                                onAddTask = { title, goal -> controller.taskStore.addTask(title, goal) },
+                                onToggleTask = { id, done -> controller.taskStore.setTaskDone(id, done) },
+                                onDeleteTask = { id -> controller.taskStore.deleteTask(id) },
+                                onClearCompleted = { controller.taskStore.clearCompleted() },
+                                onBack = { route = Route.SCHEDULE },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.REMINDERS -> {
+                                var reminderRefresh by remember { mutableStateOf(0) }
+                                val upcomingReminders = remember(reminderRefresh) {
+                                    controller.reminderStore.listUpcoming()
+                                }
+                                RemindersView(
+                                    reminders = upcomingReminders,
+                                    onAddReminder = { text, triggerAtMs ->
+                                        controller.reminderStore.scheduleReminder(text, triggerAtMs)
+                                        reminderRefresh++
+                                    },
+                                    onCancelReminder = { id ->
+                                        controller.reminderStore.cancelReminder(id)
+                                        reminderRefresh++
+                                    },
+                                    onBack = { route = Route.SCHEDULE },
+                                    onSelectNavTab = navigateTab
+                                )
+                            }
+
+                            Route.PROFILE -> ProfilePreferencesView(
+                                userName = userName,
+                                selectedLanguage = selectedLanguage,
+                                selectedPersona = selectedPersona,
+                                selectedVoice = selectedVoice,
+                                wakeWordEnabled = wakeWordEnabled,
+                                soundFxEnabled = soundFxEnabled,
+                                isDarkTheme = isDark,
+                                onSaveName = { name -> controller.prefs.setUserName(name) },
+                                onCycleLanguage = {
+                                    val langs = JarvisConstants.SUPPORTED_LANGUAGES
+                                    val idx = langs.indexOfFirst { it.equals(selectedLanguage, ignoreCase = true) }
+                                    controller.prefs.setLanguage(langs[(idx + 1) % langs.size])
+                                },
+                                onCyclePersona = {
+                                    val personas = JarvisConstants.SUPPORTED_PERSONAS
+                                    val idx = personas.indexOfFirst { it.equals(selectedPersona, ignoreCase = true) }
+                                    controller.prefs.setPersona(personas[(idx + 1) % personas.size])
+                                },
+                                onOpenVoicePicker = { route = Route.VOICE_PICKER },
+                                onToggleWakeWord = { enabled ->
+                                    controller.prefs.setWakeWordEnabled(enabled)
+                                    controller.syncWakeWordServiceState()
+                                },
+                                onToggleSoundFx = { enabled -> controller.setSoundFxEnabled(enabled) },
+                                onToggleTheme = { dark -> controller.prefs.setDarkTheme(dark) },
+                                onReplayOnboarding = { route = Route.API_KEY },
                                 onBack = { route = Route.SETTINGS },
                                 onSelectNavTab = navigateTab
                             )

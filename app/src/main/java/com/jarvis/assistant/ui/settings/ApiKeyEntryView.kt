@@ -93,6 +93,39 @@ fun ApiKeyEntryView(
                 color = palette.secondary
             )
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 2x2 API Key Status Badge Grid (Screen 28)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ApiKeyBadgeCard(
+                    title = "Gemini",
+                    status = if (geminiDraft.isNotBlank()) "Configured" else "Required",
+                    active = geminiDraft.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                )
+                ApiKeyBadgeCard(
+                    title = "Groq",
+                    status = if (groqDraft.isNotBlank()) "Configured" else "Optional",
+                    active = groqDraft.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ApiKeyBadgeCard(
+                    title = "Tavily",
+                    status = if (tavilyDraft.isNotBlank()) "Live Search" else "Optional",
+                    active = tavilyDraft.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                )
+                ApiKeyBadgeCard(
+                    title = "Local Vault",
+                    status = "AES-256",
+                    active = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
             Spacer(modifier = Modifier.height(18.dp))
 
             // 1. Gemini API Key (Live Voice)
@@ -412,6 +445,39 @@ private fun PillSecondaryButton(
             text = label,
             style = JarvisTypography.labelMedium,
             color = palette.primary
+        )
+    }
+}
+
+@Composable
+private fun ApiKeyBadgeCard(
+    title: String,
+    status: String,
+    active: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalJarvisPalette.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (active) palette.accentContainer else palette.surfaceVariant)
+            .border(
+                1.dp,
+                if (active) palette.accent.copy(alpha = 0.45f) else palette.divider,
+                RoundedCornerShape(14.dp)
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = title,
+            style = JarvisTypography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+            color = palette.primary
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = status,
+            style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+            color = if (active) palette.success else palette.textMuted
         )
     }
 }

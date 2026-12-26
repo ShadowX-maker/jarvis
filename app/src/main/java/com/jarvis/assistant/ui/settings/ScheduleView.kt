@@ -78,7 +78,9 @@ fun ScheduleView(
     onStartVoiceBriefing: () -> Unit,
     onToggleTask: (Int, Boolean) -> Unit,
     onBack: () -> Unit,
-    onSelectNavTab: (JarvisNavTab) -> Unit
+    onSelectNavTab: (JarvisNavTab) -> Unit,
+    onOpenTasks: () -> Unit = {},
+    onOpenReminders: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
@@ -86,10 +88,19 @@ fun ScheduleView(
 
     val hasCalendarPerm = remember { CalendarHelper.hasCalendarPermission(context) }
     val events = remember(hasCalendarPerm) {
-        if (hasCalendarPerm) CalendarHelper.getEventsSilent(context, daysAhead = 2) else emptyList()
+        if (hasCalendarPerm) CalendarHelper.getEventsSilent(context, daysAhead = 7) else emptyList()
     }
     val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.US) }
     val todayHeader = remember { SimpleDateFormat("EEEE, MMM d", Locale.US).format(Date()) }
+    val weekDays = remember {
+        val cal = java.util.Calendar.getInstance()
+        val dowFmt = SimpleDateFormat("EE", Locale.US)
+        val dayFmt = SimpleDateFormat("d", Locale.US)
+        (0..6).map { offset ->
+            val c = (cal.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, offset) }
+            Triple(dowFmt.format(c.time).take(2).uppercase(), dayFmt.format(c.time), offset == 0)
+        }
+    }
 
     val allItems = remember(events, reminders, tasks) {
         buildList {
@@ -214,6 +225,82 @@ fun ScheduleView(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp)
         ) {
+            // Compact 7-day calendar strip (Screen 17)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(palette.surfaceVariant)
+                    .border(1.dp, palette.accent.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                weekDays.forEach { (dow, dayNum, isToday) ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isToday) palette.accent else Color.Transparent)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = dow,
+                            style = JarvisTypography.statusMono.copy(fontSize = 9.sp),
+                            color = if (isToday) Color.White.copy(alpha = 0.85f) else palette.textMuted
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = dayNum,
+                            style = JarvisTypography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            color = if (isToday) Color.White else palette.primary
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Quick open dedicated Tasks (15) & Reminders (16) engines
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenTasks)
+                        .padding(vertical = 9.dp)
+                ) {
+                    Text(
+                        text = "Tasks Engine (${tasks.count { !it.done }})",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.cyan
+                    )
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.surfaceVariant)
+                        .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenReminders)
+                        .padding(vertical = 9.dp)
+                ) {
+                    Text(
+                        text = "Reminders (${reminders.size})",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.cyan
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Filter Tab Pills: All (crimson active) | Alarms | Events | Tasks
             Row(
                 modifier = Modifier
