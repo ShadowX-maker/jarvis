@@ -89,12 +89,14 @@ class GhostBeaconService : Service() {
         val dao = SecurityDatabase.getInstance(applicationContext).dao
         val timeText = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
 
-        val loc = getBestLocation()
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val gpsToggleOn = isLocationToggleEnabled(lm)
+        val loc = getBestLocation(lm, gpsToggleOn)
         val batteryPct = readBatteryPct()
-        val mapsLink = if (loc != null) {
-            "https://maps.google.com/?q=${loc.latitude},${loc.longitude}"
-        } else {
-            "Location unavailable"
+        val mapsLink = when {
+            loc != null -> "https://maps.google.com/?q=${loc.latitude},${loc.longitude}"
+            !gpsToggleOn -> "Location toggle OFF"
+            else -> "Location unavailable"
         }
 
         val message = "FRIDAY BEACON | Battery: $batteryPct% | Maps: $mapsLink | Time: $timeText"
@@ -136,21 +138,102 @@ class GhostBeaconService : Service() {
                 category = SecurityCategory.GHOST_BEACON,
                 severity = SecuritySeverity.CRITICAL,
                 title = "Ghost Beacon executed ($reason)",
-                details = "SMS=$smsSent | Photo=${tempFile != null} | Telegram=$tgUploaded | Battery=$batteryPct% | $mapsLink"
+                details = "SMS=$smsSent | GpsToggle=$gpsToggleOn | Photo=${tempFile != null} | Telegram=$tgUploaded | Battery=$batteryPct% | $mapsLink"
             )
         )
     }
 
+    private fun isLocationToggleEnabled(lm: LocationManager): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            lm.isLocationEnabled
+        } else {
+            @Suppress("DEPRECATION")
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }
+    }.getOrDefault(false)
+
     @SuppressLint("MissingPermission")
-    private fun getBestLocation(): Location? {
+    private suspend fun getBestLocation(lm: LocationManager, gpsToggleOn: Boolean): Location? {
         if (!hasPerm(Manifest.permission.ACCESS_FINE_LOCATION) && !hasPerm(Manifest.permission.ACCESS_COARSE_LOCATION)) {
             return null
         }
-        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+
+        // 1. Try fresh active live fix (up to 10s) when system Location toggle is ON
+        if (gpsToggleOn) {
+            val activeProviders = buildList {
+                if (hasPerm(Manifest.permission.ACCESS_FINE_LOCATION) && runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)) {
+                    add(LocationManager.GPS_PROVIDER)
+                }
+                if (runCatching { lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)) {
+                    add(LocationManager.NETWORK_PROVIDER)
+                }
+            }
+            if (activeProviders.isNotEmpty()) {
+                val live = withTimeoutOrNull(10_000L) {
+                    requestFreshLocation(lm, activeProviders)
+                }
+                if (live != null) return live
+            }
+        }
+
+        // 2. Fallback to freshest cached location across providers
         val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
         return providers.mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }
             .maxByOrNull { it.time }
     }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestFreshLocation(lm: LocationManager, providers: List<String>): Location? =
+        suspendCancellableCoroutine { cont ->
+            val resumed = java.util.concurrent.atomic.AtomicBoolean(false)
+            val signals = java.util.concurrent.CopyOnWriteArrayList<android.os.CancellationSignal>()
+            val listeners = java.util.concurrent.CopyOnWriteArrayList<android.location.LocationListener>()
+            val remaining = java.util.concurrent.atomic.AtomicInteger(providers.size)
+
+            fun finish(loc: Location?) {
+                if (loc != null && resumed.compareAndSet(false, true)) {
+                    signals.forEach { runCatching { it.cancel() } }
+                    listeners.forEach { runCatching { lm.removeUpdates(it) } }
+                    if (cont.isActive) cont.resume(loc)
+                } else if (loc == null) {
+                    if (remaining.decrementAndGet() <= 0 && resumed.compareAndSet(false, true)) {
+                        if (cont.isActive) cont.resume(null)
+                    }
+                }
+            }
+
+            cont.invokeOnCancellation {
+                signals.forEach { runCatching { it.cancel() } }
+                listeners.forEach { runCatching { lm.removeUpdates(it) } }
+            }
+
+            val mainExec = ContextCompat.getMainExecutor(this)
+            for (provider in providers) {
+                if (resumed.get()) break
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val sig = android.os.CancellationSignal()
+                    signals.add(sig)
+                    runCatching {
+                        lm.getCurrentLocation(provider, sig, mainExec) { loc -> finish(loc) }
+                    }.onFailure { finish(null) }
+                } else {
+                    val listener = object : android.location.LocationListener {
+                        override fun onLocationChanged(location: Location) {
+                            finish(location)
+                        }
+                        @Deprecated("Deprecated in Java")
+                        override fun onStatusChanged(p: String?, status: Int, extras: android.os.Bundle?) {}
+                        override fun onProviderEnabled(p: String) {}
+                        override fun onProviderDisabled(p: String) { finish(null) }
+                    }
+                    listeners.add(listener)
+                    runCatching {
+                        @Suppress("DEPRECATION")
+                        lm.requestSingleUpdate(provider, listener, android.os.Looper.getMainLooper())
+                    }.onFailure { finish(null) }
+                }
+            }
+        }
 
     private fun readBatteryPct(): Int {
         val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

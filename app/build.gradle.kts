@@ -12,8 +12,8 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 47
-        versionName = "6.4"
+        versionCode = 48
+        versionName = "6.5"
     }
 
     buildTypes {

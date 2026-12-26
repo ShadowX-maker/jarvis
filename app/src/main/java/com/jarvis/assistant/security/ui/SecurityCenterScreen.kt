@@ -616,14 +616,21 @@ fun SecurityCenterScreen(
                 val batPct = if (lvl >= 0 && scale > 0) ((lvl * 100f) / scale).toInt() else -1
                 val hasLocPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                val gpsToggleOn = runCatching {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) lm.isLocationEnabled
+                    else {
+                        @Suppress("DEPRECATION")
+                        lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                    }
+                }.getOrDefault(false)
                 val gpsCached = if (hasLocPerm) {
                     runCatching {
-                        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
                         listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
                             .any { p -> lm.getLastKnownLocation(p) != null }
                     }.getOrDefault(false)
                 } else false
-                val details = "Perms=$grantedCount/${ghostPermissions.size} | Battery=$batPct% | CachedGPS=$gpsCached | VIP=${vips.size} | TriggerHash=${viewModel.vault.hasTriggerPhrase()}"
+                val details = "Perms=$grantedCount/${ghostPermissions.size} | Battery=$batPct% | GpsToggle=${if (gpsToggleOn) "ON" else "OFF"} | CachedGPS=$gpsCached | VIP=${vips.size} | TriggerHash=${viewModel.vault.hasTriggerPhrase()}"
                 viewModel.logEvent(
                     category = SecurityCategory.GHOST_BEACON,
                     severity = SecuritySeverity.INFO,
