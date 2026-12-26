@@ -346,6 +346,14 @@ class JarvisPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_BATTERY_PROMPT_SHOWN, true).apply()
     }
 
+    fun isOnboardingDone(): Boolean {
+        return prefs.getBoolean(KEY_ONBOARDING_DONE, false) || !getApiKey().isNullOrBlank()
+    }
+
+    fun setOnboardingDone(done: Boolean) {
+        prefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+    }
+
     private fun refreshKeyFlows() {
         _maskedApiKeyFlow.value = computeMaskedKey()
         _hasApiKeyFlow.value = !getApiKey().isNullOrBlank()
@@ -388,5 +396,6 @@ class JarvisPreferences(context: Context) {
         private const val KEY_FOCUS_END_MS = "focus_end_ms"
         private const val KEY_DRIVING_MODE = "driving_mode_enabled"
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
+        private const val KEY_ONBOARDING_DONE = "onboarding_done"
     }
 }

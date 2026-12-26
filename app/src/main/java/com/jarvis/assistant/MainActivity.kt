@@ -60,6 +60,7 @@ import com.jarvis.assistant.ui.settings.JarvisNavTab
 import com.jarvis.assistant.ui.settings.KnowledgeView
 import com.jarvis.assistant.ui.settings.MediaView
 import com.jarvis.assistant.ui.settings.MemoryView
+import com.jarvis.assistant.ui.settings.OnboardingFlowView
 import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.ProactiveView
 import com.jarvis.assistant.ui.settings.ProfilePreferencesView
@@ -103,7 +104,8 @@ class MainActivity : ComponentActivity() {
         TELEMETRY,
         TASKS,
         REMINDERS,
-        PROFILE
+        PROFILE,
+        ONBOARDING
     }
 
     private lateinit var controller: JarvisController
@@ -225,7 +227,9 @@ class MainActivity : ComponentActivity() {
             ).count { it }
             val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
-            var route by remember { mutableStateOf(Route.HOME) }
+            var route by remember {
+                mutableStateOf(if (controller.prefs.isOnboardingDone()) Route.HOME else Route.ONBOARDING)
+            }
             var historyReturnRoute by remember { mutableStateOf(Route.HOME) }
             var drawerOpen by remember { mutableStateOf(false) }
 
@@ -247,7 +251,7 @@ class MainActivity : ComponentActivity() {
                     route = when (route) {
                         Route.HISTORY -> historyReturnRoute
                         Route.KNOWLEDGE -> Route.MEMORY
-                        Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION -> Route.HOME
+                        Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING -> Route.HOME
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
@@ -747,9 +751,27 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onToggleSoundFx = { enabled -> controller.setSoundFxEnabled(enabled) },
                                 onToggleTheme = { dark -> controller.prefs.setDarkTheme(dark) },
-                                onReplayOnboarding = { route = Route.API_KEY },
+                                onReplayOnboarding = { route = Route.ONBOARDING },
                                 onBack = { route = Route.SETTINGS },
                                 onSelectNavTab = navigateTab
+                            )
+
+                            Route.ONBOARDING -> OnboardingFlowView(
+                                selectedVoice = selectedVoice,
+                                wakeWordEnabled = wakeWordEnabled,
+                                initialGeminiKey = controller.prefs.getApiKey().orEmpty(),
+                                selectedModelId = controller.prefs.getGeminiLiveModel(),
+                                onSelectVoice = { voice -> controller.prefs.setVoice(voice) },
+                                onToggleWakeWord = { enabled ->
+                                    controller.prefs.setWakeWordEnabled(enabled)
+                                    controller.syncWakeWordServiceState()
+                                },
+                                onSaveGeminiKey = { key -> controller.prefs.setApiKey(key) },
+                                onRequestPermissions = { perms -> permissionLauncher.launch(perms) },
+                                onComplete = {
+                                    controller.prefs.setOnboardingDone(true)
+                                    route = Route.HOME
+                                }
                             )
                         }
                     }
