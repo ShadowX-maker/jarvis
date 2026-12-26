@@ -71,6 +71,8 @@ class JarvisNotificationListener : NotificationListenerService() {
 
         if (BlockedApps.isBlockedAppOrPackage(pkg, appLabel)) return
 
+        com.jarvis.assistant.whatsapp.WhatsAppQuickReplyStore.captureIfWhatsApp(sbn, title)
+
         val entry = CapturedNotification(
             id = sbn.id,
             packageName = pkg,

@@ -186,12 +186,26 @@ class MainActivity : ComponentActivity() {
         controller = JarvisController.getInstance(applicationContext)
         val securityVm = SecurityViewModel.getInstance(applicationContext)
         ClipboardAutoClearService.start(applicationContext, securityVm)
+        Thread {
+            runCatching {
+                val rep = com.jarvis.assistant.security.hardening.IntegrityGuard.verify(applicationContext, securityVm.vault)
+                if (!rep.isClean) {
+                    securityVm.logEvent(
+                        category = com.jarvis.assistant.security.data.local.SecurityCategory.PERMISSION,
+                        severity = com.jarvis.assistant.security.data.local.SecuritySeverity.CRITICAL,
+                        title = "App integrity warning",
+                        details = rep.tamperSignals.joinToString("; ")
+                    )
+                }
+            }
+        }.start()
         handleIncomingShare(intent)
         requestStartupPermissions()
 
         setContent {
             val isDark by controller.prefs.isDarkThemeFlow.collectAsState()
             val securityBriefing by securityVm.briefingSummary.collectAsState()
+            val latestDocument by com.jarvis.assistant.documents.DocumentStorage.latestDoc.collectAsState()
             val orbState by controller.orbState.collectAsState()
             val audioLevel by controller.audioLevel.collectAsState()
             val sessionActive by controller.sessionActive.collectAsState()
@@ -367,7 +381,12 @@ class MainActivity : ComponentActivity() {
                                 onOpenVoiceScreen = { route = Route.VOICE_STATES },
                                 securityScore = securityBriefing.score,
                                 securityStatusLabel = securityBriefing.statusLabel,
-                                onOpenSecurity = { route = Route.PRIVACY }
+                                onOpenSecurity = { route = Route.PRIVACY },
+                                latestDocument = latestDocument,
+                                onOpenDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.openDocument(this@MainActivity, doc) },
+                                onShareDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.shareDocument(this@MainActivity, doc) },
+                                onSendDocWhatsApp = { doc -> com.jarvis.assistant.whatsapp.WhatsAppHelper.sendDocument(this@MainActivity, doc, caption = doc.title) },
+                                onDismissDocument = { com.jarvis.assistant.documents.DocumentStorage.dismissLatest() }
                             )
 
                             Route.SCHEDULE -> ScheduleView(

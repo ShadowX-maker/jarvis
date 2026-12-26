@@ -462,6 +462,36 @@ fun SecurityCenterScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
+        // 4b. App Hardening & Integrity Status
+        val integrityReport = remember {
+            com.jarvis.assistant.security.hardening.IntegrityGuard.verify(context, viewModel.vault)
+        }
+        val lockReady = remember {
+            com.jarvis.assistant.security.hardening.DeviceLockGate.isDeviceSecure(context)
+        }
+        JarvisCard {
+            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("APP HARDENING & INTEGRITY", style = JarvisTypography.statusMono, color = palette.cyan)
+                Text(
+                    text = if (integrityReport.isClean) "Runtime Clean · Cert verified" else "Warning: ${integrityReport.tamperSignals.joinToString("; ")}",
+                    style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (integrityReport.isClean) palette.success else palette.accent
+                )
+                Text(
+                    text = "Cert SHA-256: ${integrityReport.certSha256.take(18)}... · HTTPS-Only · R8 Release",
+                    style = JarvisTypography.statusMono.copy(fontSize = 9.sp),
+                    color = palette.textMuted
+                )
+                Text(
+                    text = "Debugger: ${integrityReport.debuggerAttached} · Hooking: ${integrityReport.hookingDetected} · Root: ${integrityReport.rootIndicatorsFound} · Lock: ${if (lockReady) "Ready" else "Unset"}",
+                    style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+                    color = palette.secondary
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
         // 5. SAF Documents Folder + Diagnostics
         JarvisCard {
             Row(

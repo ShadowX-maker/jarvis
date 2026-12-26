@@ -142,7 +142,12 @@ fun HomeScreen(
     onOpenVoiceScreen: () -> Unit = {},
     securityScore: Int? = null,
     securityStatusLabel: String? = null,
-    onOpenSecurity: () -> Unit = {}
+    onOpenSecurity: () -> Unit = {},
+    latestDocument: com.jarvis.assistant.documents.GeneratedDocument? = null,
+    onOpenDocument: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
+    onShareDocument: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
+    onSendDocWhatsApp: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
+    onDismissDocument: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val haptics = LocalHapticFeedback.current
@@ -434,6 +439,18 @@ fun HomeScreen(
                         Text("×", style = JarvisTypography.labelLarge, color = palette.secondary, modifier = Modifier.clickable(onClick = onDismissShared))
                     }
                 }
+            }
+
+            // Generated Document Preview Card (PDF / DOCX / XLSX / CSV / MD)
+            if (latestDocument != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                com.jarvis.assistant.ui.components.DocumentPreviewCard(
+                    doc = latestDocument,
+                    onOpen = { onOpenDocument(latestDocument) },
+                    onShare = { onShareDocument(latestDocument) },
+                    onSendWhatsApp = { onSendDocWhatsApp(latestDocument) },
+                    onDismiss = onDismissDocument
+                )
             }
 
             Spacer(modifier = Modifier.height(14.dp))

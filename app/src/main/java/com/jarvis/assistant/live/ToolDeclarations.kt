@@ -968,6 +968,75 @@ object ToolDeclarations {
 
             add(
                 decl(
+                    "research_and_create_document",
+                    "End-to-end parallel multi-agent pipeline: researches a topic via Tavily, structures a report via Groq/Gemini, builds a .pdf/.docx/.xlsx/.csv/.md file in Documents/FRIDAY/, shows an in-app preview card, and optionally prepares WhatsApp dispatch.",
+                    props = mapOf(
+                        "topic" to prop("string", "Topic to research and turn into a formatted report"),
+                        "format" to prop("string", "Output format", listOf("pdf", "docx", "xlsx", "csv", "md")),
+                        "whatsapp_recipient" to prop("string", "Optional contact name to share the document with on WhatsApp"),
+                        "user_confirmed" to prop("boolean", "Pass true only after Boss confirms recipient and filename")
+                    ),
+                    required = listOf("topic")
+                )
+            )
+
+            add(
+                decl(
+                    "create_document",
+                    "Create a formatted .pdf, .docx, .xlsx, .csv, or .md document directly from provided title, summary, and bullet content inside Documents/FRIDAY/.",
+                    props = mapOf(
+                        "title" to prop("string", "Document title"),
+                        "format" to prop("string", "Output format", listOf("pdf", "docx", "xlsx", "csv", "md")),
+                        "summary" to prop("string", "Optional executive summary paragraph"),
+                        "content" to prop("string", "Body text or newline-separated bullet points")
+                    ),
+                    required = listOf("title", "content")
+                )
+            )
+
+            add(
+                decl(
+                    "send_whatsapp_document",
+                    "Attach and send the latest generated document (or named file in Documents/FRIDAY/) to a WhatsApp contact via FileProvider. ALWAYS confirm exact recipient and filename with Boss before passing user_confirmed=true.",
+                    props = mapOf(
+                        "recipient" to prop("string", "Contact name, alias, or recent WhatsApp chat name"),
+                        "file_query" to prop("string", "Optional filename/title hint; defaults to latest generated document"),
+                        "caption" to prop("string", "Optional caption text"),
+                        "user_confirmed" to prop("boolean", "Set true only after Boss confirms exact recipient and filename")
+                    ),
+                    required = listOf("recipient")
+                )
+            )
+
+            add(
+                decl(
+                    "reply_whatsapp_quick",
+                    "Send a zero-screen-flicker inline reply to an active WhatsApp notification via RemoteInput.",
+                    props = mapOf(
+                        "recipient" to prop("string", "Sender name or group name from recent WhatsApp notification"),
+                        "message" to prop("string", "Reply text to send")
+                    ),
+                    required = listOf("recipient", "message")
+                )
+            )
+
+            add(
+                decl(
+                    "summarize_whatsapp_unread",
+                    "Summarize recent unread WhatsApp notifications cleanly without opening WhatsApp (sanitized against prompt injection).",
+                    props = mapOf("limit" to prop("integer", "Maximum recent notifications to summarize (default 10)"))
+                )
+            )
+
+            add(
+                decl(
+                    "check_app_integrity",
+                    "Run IntegrityGuard tamper, APK signing certificate SHA-256, debugger, Frida/Xposed hooking, and root indicator checks."
+                )
+            )
+
+            add(
+                decl(
                     "task_done",
                     "Mark the multi-step phone task complete and reset the step budget.",
                     props = mapOf("summary" to prop("string", "Short plain-English summary")),

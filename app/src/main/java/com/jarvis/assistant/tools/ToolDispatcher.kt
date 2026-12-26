@@ -15,10 +15,18 @@ import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.data.RecentConversationStore
 import com.jarvis.assistant.data.StyleLearnerStore
+import com.jarvis.assistant.agents.DocumentAgent
+import com.jarvis.assistant.agents.OrchestratorAgent
+import com.jarvis.assistant.agents.WhatsAppAgent
+import com.jarvis.assistant.documents.DocumentFormat
+import com.jarvis.assistant.documents.DocumentStorage
+import com.jarvis.assistant.documents.ReportSection
+import com.jarvis.assistant.documents.StructuredReport
 import com.jarvis.assistant.security.data.local.SecurityCategory
 import com.jarvis.assistant.security.data.local.SecuritySeverity
 import com.jarvis.assistant.security.domain.scanners.OsintReconEngine
 import com.jarvis.assistant.security.domain.scanners.PhishingAnalyzer
+import com.jarvis.assistant.security.hardening.IntegrityGuard
 import com.jarvis.assistant.security.services.LockdownController
 import com.jarvis.assistant.security.ui.SecurityViewModel
 import com.jarvis.assistant.service.JarvisAccessibilityService
@@ -35,7 +43,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 90 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 96 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * self-healing retry engine, timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -346,6 +354,27 @@ class ToolDispatcher(
             "scan_phishing_url" -> handleScanPhishingUrl(args.str("input"))
             "check_domain_osint" -> handleCheckDomainOsint(args.str("domain"))
             "lockdown_mode" -> handleLockdownMode()
+            "research_and_create_document" -> handleResearchAndCreateDoc(
+                topic = args.str("topic"),
+                format = args.str("format", "pdf"),
+                recipient = args.str("whatsapp_recipient").ifBlank { null },
+                userConfirmed = args.bool("user_confirmed", false)
+            )
+            "create_document" -> handleCreateDocument(
+                title = args.str("title"),
+                format = args.str("format", "pdf"),
+                summary = args.str("summary"),
+                content = args.str("content")
+            )
+            "send_whatsapp_document" -> handleSendWhatsAppDocument(
+                recipient = args.str("recipient"),
+                fileQuery = args.str("file_query").ifBlank { null },
+                caption = args.str("caption"),
+                userConfirmed = args.bool("user_confirmed", false)
+            )
+            "reply_whatsapp_quick" -> handleReplyWhatsAppQuick(args.str("recipient"), args.str("message"))
+            "summarize_whatsapp_unread" -> handleSummarizeWhatsAppUnread(args.int("limit", 10))
+            "check_app_integrity" -> handleCheckAppIntegrity()
             "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
             "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
             "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)
@@ -1417,6 +1446,154 @@ class ToolDispatcher(
             addProperty("screen_locked", res.screenLocked)
             addProperty("opened_radio_panel", res.openedRadioPanel)
             addProperty("summary", res.summary)
+        }
+    }
+
+    private fun handleResearchAndCreateDoc(
+        topic: String,
+        format: String,
+        recipient: String?,
+        userConfirmed: Boolean
+    ): JsonObject {
+        if (topic.isBlank()) return fail("invalid_arg", "Provide a topic to research and export.")
+        val fmt = DocumentFormat.fromString(format)
+        val orchestrator = OrchestratorAgent.getInstance(appContext, prefs) {
+            contactStore.getAliases().associate { it.alias to it.target }
+        }
+        val outcome = runBlocking {
+            orchestrator.runResearchToDocumentPipeline(
+                topic = topic,
+                format = fmt,
+                whatsAppRecipient = recipient,
+                userConfirmedSend = userConfirmed
+            )
+        }
+        return outcome.getOrNull()?.let { p ->
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("file_name", p.document.fileName)
+                addProperty("format", p.document.format.extension)
+                addProperty("path", p.document.absolutePath)
+                addProperty("size_bytes", p.document.sizeBytes)
+                addProperty("sources_count", p.sourceCount)
+                if (p.whatsAppStatus.isNotBlank()) addProperty("whatsapp_status", p.whatsAppStatus)
+                addProperty("needs_whatsapp_confirm", p.needsWhatsAppConfirm)
+                addProperty("injection_flagged", p.injectionFlagged)
+                addProperty("message", "Created ${p.document.fileName} in Documents/FRIDAY/. Preview card shown on Home.")
+            }
+        } ?: outcome.toErrorJson()
+    }
+
+    private fun handleCreateDocument(
+        title: String,
+        format: String,
+        summary: String,
+        content: String
+    ): JsonObject {
+        if (title.isBlank() || content.isBlank()) {
+            return fail("invalid_arg", "Provide both title and content to create a document.")
+        }
+        val fmt = DocumentFormat.fromString(format)
+        val bullets = content.lines().map { it.trim().removePrefix("-").removePrefix("•").trim() }.filter { it.isNotEmpty() }
+        val report = StructuredReport(
+            title = title.trim(),
+            executiveSummary = summary.trim(),
+            sections = listOf(
+                ReportSection(
+                    heading = "Key Details",
+                    body = if (bullets.size <= 1) content.trim() else "",
+                    bullets = if (bullets.size > 1) bullets else emptyList()
+                )
+            )
+        )
+        val res = runBlocking {
+            DocumentAgent(appContext).execute(DocumentAgent.DocumentRequest(report, fmt))
+        }
+        return res.getOrNull()?.let { doc ->
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("file_name", doc.fileName)
+                addProperty("format", doc.format.extension)
+                addProperty("path", doc.absolutePath)
+                addProperty("size_bytes", doc.sizeBytes)
+                addProperty("message", "Saved ${doc.fileName} in Documents/FRIDAY/. Preview card ready.")
+            }
+        } ?: res.toErrorJson()
+    }
+
+    private fun handleSendWhatsAppDocument(
+        recipient: String,
+        fileQuery: String?,
+        caption: String,
+        userConfirmed: Boolean
+    ): JsonObject {
+        if (recipient.isBlank()) return fail("invalid_arg", "Provide the WhatsApp recipient name.")
+        val doc = DocumentStorage.findByNameOrLatest(appContext, fileQuery)
+            ?: return fail("doc_not_found", "No generated document found. Ask me to create a PDF/DOCX/XLSX first.")
+        val agent = WhatsAppAgent(appContext) {
+            contactStore.getAliases().associate { it.alias to it.target }
+        }
+        val res = runBlocking {
+            agent.execute(WhatsAppAgent.WhatsAppCommand.SendDocument(recipient, doc, caption, userConfirmed))
+        }
+        return res.getOrNull()?.let { out ->
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("summary", out.summary)
+                addProperty("file_name", doc.fileName)
+                addProperty("recipient", out.resolvedName.ifBlank { recipient })
+                addProperty("needs_confirmation", out.needsConfirmation)
+                if (out.ambiguousOptions.isNotEmpty()) {
+                    add("options", JsonArray().apply { out.ambiguousOptions.forEach { add(it) } })
+                }
+            }
+        } ?: res.toErrorJson()
+    }
+
+    private fun handleReplyWhatsAppQuick(recipient: String, message: String): JsonObject {
+        val agent = WhatsAppAgent(appContext)
+        val res = runBlocking { agent.execute(WhatsAppAgent.WhatsAppCommand.QuickReply(recipient, message)) }
+        return res.getOrNull()?.let { out ->
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("summary", out.summary)
+                addProperty("recipient", out.resolvedName)
+            }
+        } ?: res.toErrorJson()
+    }
+
+    private fun handleSummarizeWhatsAppUnread(limit: Int): JsonObject {
+        val agent = WhatsAppAgent(appContext)
+        val res = runBlocking { agent.execute(WhatsAppAgent.WhatsAppCommand.SummarizeUnread(limit)) }
+        return res.getOrNull()?.let { out ->
+            JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("summary", out.summary)
+                addProperty("injection_flagged", out.injectionFlagged)
+            }
+        } ?: res.toErrorJson()
+    }
+
+    private fun handleCheckAppIntegrity(): JsonObject {
+        val vm = SecurityViewModel.getInstance(appContext)
+        val rep = IntegrityGuard.verify(appContext, vm.vault)
+        if (!rep.isClean) {
+            vm.logEvent(
+                category = SecurityCategory.PERMISSION,
+                severity = SecuritySeverity.CRITICAL,
+                title = "Integrity check flagged issues",
+                details = rep.tamperSignals.joinToString("; ")
+            )
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("is_clean", rep.isClean)
+            addProperty("cert_sha256", rep.certSha256)
+            addProperty("cert_baseline_matched", rep.certBaselineMatched)
+            addProperty("debugger_attached", rep.debuggerAttached)
+            addProperty("hooking_detected", rep.hookingDetected)
+            addProperty("root_indicators", rep.rootIndicatorsFound)
+            add("signals", JsonArray().apply { rep.tamperSignals.forEach { add(it) } })
         }
     }
 
