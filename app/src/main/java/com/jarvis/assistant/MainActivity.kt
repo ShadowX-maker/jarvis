@@ -48,6 +48,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.jarvis.assistant.data.JarvisConstants
+import com.jarvis.assistant.security.services.ClipboardAutoClearService
+import com.jarvis.assistant.security.services.LockdownController
+import com.jarvis.assistant.security.ui.PermissionAuditScreen
+import com.jarvis.assistant.security.ui.ScannersSheet
+import com.jarvis.assistant.security.ui.SecurityCenterScreen
+import com.jarvis.assistant.security.ui.SecurityViewModel
 import com.jarvis.assistant.service.JarvisController
 import com.jarvis.assistant.ui.home.HomeScreen
 import com.jarvis.assistant.ui.settings.AccessibilityExplainerView
@@ -62,7 +68,6 @@ import com.jarvis.assistant.ui.settings.MediaView
 import com.jarvis.assistant.ui.settings.MemoryView
 import com.jarvis.assistant.ui.settings.NotificationsHubView
 import com.jarvis.assistant.ui.settings.OnboardingFlowView
-import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.ProactiveView
 import com.jarvis.assistant.ui.settings.ProfilePreferencesView
 import com.jarvis.assistant.ui.settings.RemindersView
@@ -97,6 +102,8 @@ class MainActivity : ComponentActivity() {
         HISTORY,
         PROACTIVE,
         PRIVACY,
+        PERMISSION_AUDIT,
+        SECURITY_SCANNERS,
         ACCESSIBILITY_EXPLAINER,
         VISION,
         WORKFLOW,
@@ -175,11 +182,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         controller = JarvisController.getInstance(applicationContext)
+        val securityVm = SecurityViewModel.getInstance(applicationContext)
+        ClipboardAutoClearService.start(applicationContext, securityVm)
         handleIncomingShare(intent)
         requestStartupPermissions()
 
         setContent {
             val isDark by controller.prefs.isDarkThemeFlow.collectAsState()
+            val securityBriefing by securityVm.briefingSummary.collectAsState()
             val orbState by controller.orbState.collectAsState()
             val audioLevel by controller.audioLevel.collectAsState()
             val sessionActive by controller.sessionActive.collectAsState()
@@ -259,6 +269,7 @@ class MainActivity : ComponentActivity() {
                         Route.KNOWLEDGE -> Route.HOME
                         Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING, Route.VOICE_STATES, Route.ROUTINES, Route.NOTIFICATIONS_HUB -> Route.HOME
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
+                        Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS -> Route.PRIVACY
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
@@ -346,7 +357,10 @@ class MainActivity : ComponentActivity() {
                                 nextReminderTimeMs = controller.reminderStore.listUpcoming().firstOrNull()?.triggerAtMs,
                                 onOpenProfile = { route = Route.PROFILE },
                                 onOpenRoutines = { route = Route.ROUTINES },
-                                onOpenVoiceScreen = { route = Route.VOICE_STATES }
+                                onOpenVoiceScreen = { route = Route.VOICE_STATES },
+                                securityScore = securityBriefing.score,
+                                securityStatusLabel = securityBriefing.statusLabel,
+                                onOpenSecurity = { route = Route.PRIVACY }
                             )
 
                             Route.SCHEDULE -> ScheduleView(
@@ -624,13 +638,28 @@ class MainActivity : ComponentActivity() {
                                 onSelectNavTab = navigateTab
                             )
 
-                            Route.PRIVACY -> PrivacyShieldView(
+                            Route.PRIVACY -> SecurityCenterScreen(
+                                viewModel = securityVm,
                                 hasApiKey = hasApiKey,
                                 docsFolderUri = docsFolderUri,
                                 onPickDocsFolder = { runCatching { docsFolderLauncher.launch(null) } },
                                 onClearDocsFolder = { controller.prefs.setDocsFolderUri(null) },
                                 onRunDiagnostics = { controller.runDiagnosticsSummary() },
-                                onBack = { route = Route.SETTINGS }
+                                onBack = { route = Route.SETTINGS },
+                                onOpenScanners = { route = Route.SECURITY_SCANNERS },
+                                onOpenPermissionAudit = { route = Route.PERMISSION_AUDIT },
+                                onTriggerLockdown = { LockdownController.activate(this@MainActivity, securityVm) }
+                            )
+
+                            Route.PERMISSION_AUDIT -> PermissionAuditScreen(
+                                viewModel = securityVm,
+                                onBack = { route = Route.PRIVACY }
+                            )
+
+                            Route.SECURITY_SCANNERS -> ScannersSheet(
+                                viewModel = securityVm,
+                                prefs = controller.prefs,
+                                onBack = { route = Route.PRIVACY }
                             )
 
                             Route.ACCESSIBILITY_EXPLAINER -> AccessibilityExplainerView(

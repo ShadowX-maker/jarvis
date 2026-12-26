@@ -943,6 +943,31 @@ object ToolDeclarations {
 
             add(
                 decl(
+                    "scan_phishing_url",
+                    "Deep-scan a suspicious URL, SMS, or phishing message using local heuristics, safe HTTP HEAD redirect expansion, Tavily reputation lookup, and AI verdict.",
+                    props = mapOf("input" to prop("string", "Suspicious URL, SMS, or email text to analyze")),
+                    required = listOf("input")
+                )
+            )
+
+            add(
+                decl(
+                    "check_domain_osint",
+                    "Inspect a domain's DNS IP addresses, SSL certificate validity/expiry, and optional web security reputation via Tavily.",
+                    props = mapOf("domain" to prop("string", "Domain name or URL (e.g., example.com)")),
+                    required = listOf("domain")
+                )
+            )
+
+            add(
+                decl(
+                    "lockdown_mode",
+                    "Emergency panic lockdown: silences media, clears clipboard secrets, locks screen via Accessibility when available, opens connectivity panel if needed, and logs a CRITICAL lockdown event."
+                )
+            )
+
+            add(
+                decl(
                     "task_done",
                     "Mark the multi-step phone task complete and reset the step budget.",
                     props = mapOf("summary" to prop("string", "Short plain-English summary")),

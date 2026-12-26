@@ -15,6 +15,12 @@ import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.data.RecentConversationStore
 import com.jarvis.assistant.data.StyleLearnerStore
+import com.jarvis.assistant.security.data.local.SecurityCategory
+import com.jarvis.assistant.security.data.local.SecuritySeverity
+import com.jarvis.assistant.security.domain.scanners.OsintReconEngine
+import com.jarvis.assistant.security.domain.scanners.PhishingAnalyzer
+import com.jarvis.assistant.security.services.LockdownController
+import com.jarvis.assistant.security.ui.SecurityViewModel
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import kotlinx.coroutines.runBlocking
@@ -29,7 +35,7 @@ import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Dispatches all 87 tools with safety guards, 25-step budget, 3-repeat stuck check,
+ * Dispatches all 90 tools with safety guards, 25-step budget, 3-repeat stuck check,
  * self-healing retry engine, timeout protection, cancel flag, and a 50-entry in-memory audit log.
  */
 class ToolDispatcher(
@@ -337,6 +343,9 @@ class ToolDispatcher(
             "save_research_note" -> handleSaveResearchNote(args)
             "set_driving_mode" -> handleSetDrivingMode(args.bool("enabled", false))
             "check_scam_risk" -> CyberGuardianHelper.checkScamRisk(args.str("text"))
+            "scan_phishing_url" -> handleScanPhishingUrl(args.str("input"))
+            "check_domain_osint" -> handleCheckDomainOsint(args.str("domain"))
+            "lockdown_mode" -> handleLockdownMode()
             "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
             "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
             "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)
@@ -1351,6 +1360,63 @@ class ToolDispatcher(
             addProperty("ok", true)
             addProperty("voice", matched)
             addProperty("message", "Voice switched to $matched.")
+        }
+    }
+
+    private fun handleScanPhishingUrl(input: String): JsonObject {
+        if (input.isBlank()) return fail("invalid_arg", "Provide the suspicious URL, SMS, or message to scan.")
+        val res = PhishingAnalyzer.analyze(prefs, input)
+        SecurityViewModel.getInstance(appContext).logEvent(
+            category = SecurityCategory.PHISHING,
+            severity = when (res.verdict) {
+                "DANGEROUS" -> SecuritySeverity.HIGH
+                "SUSPICIOUS" -> SecuritySeverity.MEDIUM
+                else -> SecuritySeverity.INFO
+            },
+            title = "Voice phishing scan: ${res.verdict} (${res.riskScore}/100)",
+            details = res.reason
+        )
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("risk_score", res.riskScore)
+            addProperty("verdict", res.verdict)
+            addProperty("reason", res.reason)
+            addProperty("action", res.action)
+            if (res.expandedUrls.isNotEmpty()) {
+                add("expanded_urls", JsonArray().apply { res.expandedUrls.forEach { add(it) } })
+            }
+        }
+    }
+
+    private fun handleCheckDomainOsint(domain: String): JsonObject {
+        if (domain.isBlank()) return fail("invalid_arg", "Provide a domain name (e.g., example.com).")
+        val rep = OsintReconEngine.reconDomain(prefs, domain)
+        SecurityViewModel.getInstance(appContext).logEvent(
+            category = SecurityCategory.OSINT,
+            severity = SecuritySeverity.INFO,
+            title = "Voice OSINT recon: ${rep.domain}",
+            details = "IPs=${rep.resolvedIps.size} · SSL valid=${rep.sslValid}"
+        )
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("domain", rep.domain)
+            add("resolved_ips", JsonArray().apply { rep.resolvedIps.forEach { add(it) } })
+            addProperty("ssl_valid", rep.sslValid)
+            addProperty("ssl_issuer", rep.sslIssuer)
+            addProperty("ssl_expires", rep.sslExpires)
+            addProperty("reputation_summary", rep.reputationSummary)
+        }
+    }
+
+    private fun handleLockdownMode(): JsonObject {
+        val vm = SecurityViewModel.getInstance(appContext)
+        val res = LockdownController.activate(appContext, vm)
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("media_silenced", res.mediaSilenced)
+            addProperty("screen_locked", res.screenLocked)
+            addProperty("opened_radio_panel", res.openedRadioPanel)
+            addProperty("summary", res.summary)
         }
     }
 

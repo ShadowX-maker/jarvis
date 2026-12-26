@@ -139,7 +139,10 @@ fun HomeScreen(
     nextReminderTimeMs: Long? = null,
     onOpenProfile: () -> Unit = {},
     onOpenRoutines: () -> Unit = {},
-    onOpenVoiceScreen: () -> Unit = {}
+    onOpenVoiceScreen: () -> Unit = {},
+    securityScore: Int? = null,
+    securityStatusLabel: String? = null,
+    onOpenSecurity: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val haptics = LocalHapticFeedback.current
@@ -468,12 +471,30 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // 5. TODAY'S BRIEFING 2x2 BENTO GRID
-            Text(
-                text = "TODAY'S BRIEFING",
-                style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                color = palette.textMuted,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "TODAY'S BRIEFING",
+                    style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                    color = palette.textMuted
+                )
+                if (securityScore != null) {
+                    val shieldColor = when {
+                        securityScore >= 80 -> palette.success
+                        securityScore >= 55 -> palette.warning
+                        else -> palette.accent
+                    }
+                    Text(
+                        text = "Shield $securityScore · ${securityStatusLabel ?: "Check"}",
+                        style = JarvisTypography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                        color = shieldColor,
+                        modifier = Modifier.clickable(onClick = onOpenSecurity)
+                    )
+                }
+            }
             val totalTasks = (pendingTasksCount + completedTodayCount).coerceAtLeast(0)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PosterBentoCard(
