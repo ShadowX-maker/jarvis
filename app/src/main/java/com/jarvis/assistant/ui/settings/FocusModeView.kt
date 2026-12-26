@@ -1,6 +1,7 @@
 package com.jarvis.assistant.ui.settings
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,16 +39,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.delay
 
 /**
- * Screen 19: Focus Mode — real circular countdown ring backed by FocusCoachHelper & JarvisPreferences.
+ * Screen 19: Focus Mode — real circular countdown ring with atmospheric focus backdrop artwork.
  */
 @Composable
 fun FocusModeView(
@@ -108,11 +112,28 @@ fun FocusModeView(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Glowing crimson circular countdown ring
+            // Glowing crimson circular countdown ring with real atmospheric backdrop
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(236.dp)
+                modifier = Modifier.size(244.dp)
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(204.dp)
+                        .clip(CircleShape)
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.focus_backdrop),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.48f))
+                    )
+                }
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val strokeW = 12.dp.toPx()
                     val inset = strokeW / 2f + 10.dp.toPx()

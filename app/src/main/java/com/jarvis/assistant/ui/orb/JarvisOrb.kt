@@ -49,9 +49,9 @@ fun JarvisOrb(
     val currentAudio by rememberUpdatedState(audioLevel.coerceIn(0f, 1f))
     val currentPulse by rememberUpdatedState(pulseEnabled)
 
-    // Precompute unit sphere points once for zero per-frame allocations.
+    // Precompute dense unit sphere points once for zero per-frame allocations (exact v5.0 dot-matrix orb).
     val meshPoints = remember {
-        val count = 210
+        val count = 420
         val goldenAngle = PI * (3.0 - sqrt(5.0))
         FloatArray(count * 3).also { arr ->
             for (i in 0 until count) {

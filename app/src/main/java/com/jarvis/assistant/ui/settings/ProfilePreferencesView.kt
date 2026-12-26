@@ -1,5 +1,6 @@
 package com.jarvis.assistant.ui.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,15 +33,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.assistant.R
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 
 /**
- * Screen 29: Profile & Preferences — editable preferred name, quick toggles,
+ * Screen 29: Profile & Preferences — avatar photo, editable preferred name, quick toggles,
  * and Replay Onboarding action.
  */
 @Composable
@@ -67,8 +71,6 @@ fun ProfilePreferencesView(
     var nameDraft by remember(userName) { mutableStateOf(userName) }
     var savedNotice by remember { mutableStateOf(false) }
 
-    val initials = userName.trim().takeIf { it.isNotEmpty() }?.first()?.uppercase() ?: "B"
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -87,21 +89,16 @@ fun ProfilePreferencesView(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Circular Avatar
-            Box(
-                contentAlignment = Alignment.Center,
+            // Real circular Avatar photo with crimson glow ring
+            Image(
+                painter = painterResource(R.drawable.user_avatar),
+                contentDescription = "Boss avatar",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(84.dp)
+                    .size(96.dp)
                     .clip(CircleShape)
-                    .background(palette.accentContainer)
-                    .border(2.dp, palette.accent.copy(alpha = 0.7f), CircleShape)
-            ) {
-                Text(
-                    text = initials,
-                    style = JarvisTypography.displayTitle.copy(fontSize = 34.sp, fontWeight = FontWeight.Bold),
-                    color = palette.cyan
-                )
-            }
+                    .border(2.2.dp, palette.accent, CircleShape)
+            )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = userName.ifBlank { "Boss" },

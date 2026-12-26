@@ -403,10 +403,17 @@ private fun PillNavItem(
     val tint = if (selected) palette.accent else palette.iconInactive
     val icon = when (tab) {
         JarvisNavTab.HOME -> JarvisIcons.Home
-        JarvisNavTab.SKILLS -> JarvisIcons.Skills
-        JarvisNavTab.MEMORY -> JarvisIcons.Memory
+        JarvisNavTab.SKILLS -> JarvisIcons.History
+        JarvisNavTab.MEMORY -> JarvisIcons.Globe
         JarvisNavTab.PROACTIVE -> JarvisIcons.Proactive
         JarvisNavTab.SETTINGS -> JarvisIcons.Settings
+    }
+    val label = when (tab) {
+        JarvisNavTab.HOME -> "Home"
+        JarvisNavTab.SKILLS -> "Schedule"
+        JarvisNavTab.MEMORY -> "Knowledge"
+        JarvisNavTab.PROACTIVE -> "Alerts"
+        JarvisNavTab.SETTINGS -> "Settings"
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -428,7 +435,7 @@ private fun PillNavItem(
         Spacer(modifier = Modifier.height(5.dp))
         Icon(
             imageVector = icon,
-            contentDescription = tab.label,
+            contentDescription = label,
             tint = tint,
             modifier = Modifier.size(21.dp)
         )

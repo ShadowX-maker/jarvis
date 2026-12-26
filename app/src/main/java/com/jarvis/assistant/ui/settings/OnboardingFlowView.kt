@@ -6,9 +6,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.jarvis.assistant.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -178,7 +182,15 @@ fun OnboardingFlowView(
                 }
 
                 1 -> { // 02 Intro / Meet Friday
-                    ArcReactorEmblem(sizeDp = 104)
+                    Image(
+                        painter = painterResource(R.drawable.friday_portrait),
+                        contentDescription = "F.R.I.D.A.Y.",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(144.dp)
+                            .clip(CircleShape)
+                            .border(2.2.dp, palette.accent, CircleShape)
+                    )
                     Spacer(modifier = Modifier.height(20.dp))
                     Text(
                         text = "Meet F.R.I.D.A.Y.",
@@ -231,7 +243,7 @@ fun OnboardingFlowView(
                     JarvisInlineEqualizer(active = true, color = palette.accent)
                 }
 
-                3 -> { // 04 Persona Select (2x2)
+                3 -> { // 04 Persona Select (2x2 with real portrait images!)
                     Text(
                         text = "Choose Voice Persona",
                         style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -243,22 +255,22 @@ fun OnboardingFlowView(
                         style = JarvisTypography.bodySmall,
                         color = palette.secondary
                     )
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     val personas = listOf(
-                        Triple("Aoede", "Warm · Expressive", "Female"),
-                        Triple("Kore", "Crisp · Focused", "Female"),
-                        Triple("Fenrir", "Bold · Deep", "Male"),
-                        Triple("Charon", "Calm · Grounded", "Male")
+                        Triple("Aoede", "Warm · Female", R.drawable.persona_aoede),
+                        Triple("Kore", "Crisp · Female", R.drawable.persona_kore),
+                        Triple("Fenrir", "Bold · Male", R.drawable.persona_fenrir),
+                        Triple("Charon", "Calm · Male", R.drawable.persona_charon)
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        personas.take(2).forEach { (name, desc, gender) ->
-                            PersonaTile(name, desc, gender, selectedVoice == name, { onSelectVoice(name) }, Modifier.weight(1f))
+                        personas.take(2).forEach { (name, desc, imgRes) ->
+                            PersonaTile(name, desc, imgRes, selectedVoice == name, { onSelectVoice(name) }, Modifier.weight(1f))
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        personas.drop(2).forEach { (name, desc, gender) ->
-                            PersonaTile(name, desc, gender, selectedVoice == name, { onSelectVoice(name) }, Modifier.weight(1f))
+                        personas.drop(2).forEach { (name, desc, imgRes) ->
+                            PersonaTile(name, desc, imgRes, selectedVoice == name, { onSelectVoice(name) }, Modifier.weight(1f))
                         }
                     }
                 }
@@ -603,36 +615,40 @@ private fun ArcReactorEmblem(sizeDp: Int) {
 private fun PersonaTile(
     name: String,
     desc: String,
-    gender: String,
+    imgRes: Int,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalJarvisPalette.current
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) palette.accentContainer else palette.surfaceVariant)
-            .border(1.5.dp, if (selected) palette.accent else palette.divider, RoundedCornerShape(16.dp))
+            .border(1.8.dp, if (selected) palette.accent else palette.divider, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(14.dp)
+            .padding(10.dp)
     ) {
-        Text(
-            text = gender.uppercase(),
-            style = JarvisTypography.statusMono.copy(fontSize = 9.sp),
-            color = if (selected) palette.cyan else palette.textMuted
+        Image(
+            painter = painterResource(imgRes),
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .clip(RoundedCornerShape(12.dp))
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = name,
-            style = JarvisTypography.titleLight.copy(fontWeight = FontWeight.Bold),
+            style = JarvisTypography.titleLight.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
             color = palette.primary
         )
-        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = desc,
             style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
-            color = palette.secondary
+            color = if (selected) palette.cyan else palette.secondary
         )
     }
 }

@@ -60,11 +60,13 @@ import com.jarvis.assistant.ui.settings.JarvisNavTab
 import com.jarvis.assistant.ui.settings.KnowledgeView
 import com.jarvis.assistant.ui.settings.MediaView
 import com.jarvis.assistant.ui.settings.MemoryView
+import com.jarvis.assistant.ui.settings.NotificationsHubView
 import com.jarvis.assistant.ui.settings.OnboardingFlowView
 import com.jarvis.assistant.ui.settings.PrivacyShieldView
 import com.jarvis.assistant.ui.settings.ProactiveView
 import com.jarvis.assistant.ui.settings.ProfilePreferencesView
 import com.jarvis.assistant.ui.settings.RemindersView
+import com.jarvis.assistant.ui.settings.RoutinesView
 import com.jarvis.assistant.ui.settings.ScheduleView
 import com.jarvis.assistant.ui.settings.SettingsScreen
 import com.jarvis.assistant.ui.settings.SidebarDrawerOverlay
@@ -74,6 +76,7 @@ import com.jarvis.assistant.ui.settings.TasksView
 import com.jarvis.assistant.ui.settings.UserNameEntryView
 import com.jarvis.assistant.ui.settings.VisionView
 import com.jarvis.assistant.ui.settings.VoicePickerScreen
+import com.jarvis.assistant.ui.settings.VoiceStatesView
 import com.jarvis.assistant.ui.settings.WorkflowView
 import com.jarvis.assistant.ui.theme.JarvisTheme
 import com.jarvis.assistant.ui.theme.JarvisTypography
@@ -105,7 +108,10 @@ class MainActivity : ComponentActivity() {
         TASKS,
         REMINDERS,
         PROFILE,
-        ONBOARDING
+        ONBOARDING,
+        VOICE_STATES,
+        ROUTINES,
+        NOTIFICATIONS_HUB
     }
 
     private lateinit var controller: JarvisController
@@ -237,9 +243,9 @@ class MainActivity : ComponentActivity() {
                 drawerOpen = false
                 route = when (tab) {
                     JarvisNavTab.HOME -> Route.HOME
-                    JarvisNavTab.SKILLS -> Route.SKILLS
-                    JarvisNavTab.MEMORY -> Route.MEMORY
-                    JarvisNavTab.PROACTIVE -> Route.PROACTIVE
+                    JarvisNavTab.SKILLS -> Route.SCHEDULE
+                    JarvisNavTab.MEMORY -> Route.KNOWLEDGE
+                    JarvisNavTab.PROACTIVE -> Route.NOTIFICATIONS_HUB
                     JarvisNavTab.SETTINGS -> Route.SETTINGS
                 }
             }
@@ -250,8 +256,8 @@ class MainActivity : ComponentActivity() {
                 } else {
                     route = when (route) {
                         Route.HISTORY -> historyReturnRoute
-                        Route.KNOWLEDGE -> Route.MEMORY
-                        Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING -> Route.HOME
+                        Route.KNOWLEDGE -> Route.HOME
+                        Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING, Route.VOICE_STATES, Route.ROUTINES, Route.NOTIFICATIONS_HUB -> Route.HOME
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
@@ -314,7 +320,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onOpenSchedule = { route = Route.SCHEDULE },
                                 onOpenKnowledgeGraph = { route = Route.KNOWLEDGE },
-                                onOpenProactive = { route = Route.PROACTIVE },
+                                onOpenProactive = { route = Route.NOTIFICATIONS_HUB },
                                 onOpenHistory = {
                                     historyReturnRoute = Route.HOME
                                     route = Route.HISTORY
@@ -337,7 +343,10 @@ class MainActivity : ComponentActivity() {
                                 onOpenConnectedApps = { route = Route.CONNECTED_APPS },
                                 onMediaAction = { action -> controller.sendMediaAction(action) },
                                 nextReminderTitle = controller.reminderStore.listUpcoming().firstOrNull()?.text,
-                                nextReminderTimeMs = controller.reminderStore.listUpcoming().firstOrNull()?.triggerAtMs
+                                nextReminderTimeMs = controller.reminderStore.listUpcoming().firstOrNull()?.triggerAtMs,
+                                onOpenProfile = { route = Route.PROFILE },
+                                onOpenRoutines = { route = Route.ROUTINES },
+                                onOpenVoiceScreen = { route = Route.VOICE_STATES }
                             )
 
                             Route.SCHEDULE -> ScheduleView(
@@ -773,6 +782,51 @@ class MainActivity : ComponentActivity() {
                                     route = Route.HOME
                                 }
                             )
+
+                            Route.VOICE_STATES -> VoiceStatesView(
+                                orbState = orbState,
+                                audioLevel = audioLevel,
+                                micMuted = micMuted,
+                                speakerEnabled = speakerEnabled,
+                                liveCaption = liveCaption,
+                                activeToolLabel = activeToolLabel,
+                                activeModelLabel = activeModelChip,
+                                transcript = transcriptEntries,
+                                onToggleMute = { controller.toggleMicMute() },
+                                onToggleSpeaker = { controller.toggleSpeaker() },
+                                onStopOrToggleSession = {
+                                    controller.toggleManualSession()
+                                    if (sessionActive) route = Route.HOME
+                                },
+                                onOpenWorkflow = { route = Route.WORKFLOW },
+                                onClose = { route = Route.HOME }
+                            )
+
+                            Route.ROUTINES -> RoutinesView(
+                                drivingModeEnabled = drivingModeEnabled,
+                                focusActive = focusActive,
+                                savedSkills = savedSkills,
+                                onRunRoutine = { key ->
+                                    controller.runQuickRoutine(key)
+                                    route = Route.HOME
+                                },
+                                onToggleDrivingMode = { controller.toggleDrivingMode() },
+                                onOpenFocus = { route = Route.FOCUS },
+                                onOpenAutomation = { route = Route.AUTOMATION },
+                                onOpenSkills = { route = Route.SKILLS },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
+
+                            Route.NOTIFICATIONS_HUB -> NotificationsHubView(
+                                reminders = controller.reminderStore.listUpcoming(),
+                                drivingModeEnabled = drivingModeEnabled,
+                                focusActive = focusActive,
+                                focusLabel = focusLabel,
+                                onOpenProactive = { route = Route.PROACTIVE },
+                                onBack = { route = Route.HOME },
+                                onSelectNavTab = navigateTab
+                            )
                         }
                     }
 
@@ -793,7 +847,7 @@ class MainActivity : ComponentActivity() {
                             onOpenWorkflow = { route = Route.WORKFLOW },
                             onOpenKnowledge = { route = Route.KNOWLEDGE },
                             onOpenMemory = { route = Route.MEMORY },
-                            onOpenSkills = { route = Route.SKILLS },
+                            onOpenSkills = { route = Route.ROUTINES },
                             onOpenAutomation = { route = Route.AUTOMATION },
                             onOpenConnectedApps = { route = Route.CONNECTED_APPS },
                             onOpenSecurity = { route = Route.PRIVACY },

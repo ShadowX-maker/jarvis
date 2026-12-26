@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,12 +40,13 @@ private data class AppIntegrationSpec(
     val name: String,
     val pkg: String,
     val description: String,
-    val letter: String
+    val badgeText: String,
+    val brandBg: Color,
+    val brandFg: Color
 )
 
 /**
- * Screen 23: Connected Apps & Integrations — checks REAL device install status via PackageManager.
- * Never displays fake "Connected" badges for uninstalled apps or missing OAuth integrations.
+ * Screen 23: Connected Apps & Integrations — crisp brand-colored tiles + REAL PackageManager status.
  */
 @Composable
 fun ConnectedAppsView(
@@ -57,15 +59,15 @@ fun ConnectedAppsView(
 
     val specs = remember {
         listOf(
-            AppIntegrationSpec("Google", "com.google.android.googlequicksearchbox", "Search & assistant bridge", "G"),
-            AppIntegrationSpec("WhatsApp", "com.whatsapp", "Confirmed message drafting", "W"),
-            AppIntegrationSpec("WhatsApp Business", "com.whatsapp.w4b", "Business chat drafting", "B"),
-            AppIntegrationSpec("YouTube", "com.google.android.youtube", "Video search & playback", "Y"),
-            AppIntegrationSpec("Google Maps", "com.google.android.apps.maps", "Directions & nearby search", "M"),
-            AppIntegrationSpec("Spotify", "com.spotify.music", "System media playback", "S"),
-            AppIntegrationSpec("Telegram", "org.telegram.messenger", "Messaging launch support", "T"),
-            AppIntegrationSpec("Notion", "notion.id", "Workspace launch support", "N"),
-            AppIntegrationSpec("Google Calendar", "com.google.android.calendar", "Schedule & event reading", "C")
+            AppIntegrationSpec("Google", "com.google.android.googlequicksearchbox", "Search & assistant bridge", "G", Color(0xFF4285F4), Color.White),
+            AppIntegrationSpec("WhatsApp", "com.whatsapp", "Confirmed message drafting", "W", Color(0xFF25D366), Color(0xFF0A0B0E)),
+            AppIntegrationSpec("WhatsApp Business", "com.whatsapp.w4b", "Business chat drafting", "WB", Color(0xFF128C7E), Color.White),
+            AppIntegrationSpec("YouTube", "com.google.android.youtube", "Video search & playback", "▶", Color(0xFFFF0000), Color.White),
+            AppIntegrationSpec("Google Maps", "com.google.android.apps.maps", "Directions & nearby search", "M", Color(0xFF34A853), Color.White),
+            AppIntegrationSpec("Spotify", "com.spotify.music", "System media playback", "S", Color(0xFF1DB954), Color(0xFF0A0B0E)),
+            AppIntegrationSpec("Telegram", "org.telegram.messenger", "Messaging launch support", "✈", Color(0xFF26A5E4), Color.White),
+            AppIntegrationSpec("Notion", "notion.id", "Workspace launch support", "N", Color(0xFFF5F2F2), Color(0xFF0A0B0E)),
+            AppIntegrationSpec("Google Calendar", "com.google.android.calendar", "Schedule & event reading", "31", Color(0xFF1A73E8), Color.White)
         )
     }
 
@@ -153,26 +155,29 @@ fun ConnectedAppsView(
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (installed) palette.accentContainer else palette.background)
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (installed) spec.brandBg else palette.surfaceElevated)
                                     .border(
                                         1.dp,
-                                        if (installed) palette.accent.copy(alpha = 0.45f) else palette.divider,
-                                        RoundedCornerShape(10.dp)
+                                        if (installed) spec.brandBg.copy(alpha = 0.6f) else palette.divider,
+                                        RoundedCornerShape(12.dp)
                                     )
                             ) {
                                 Text(
-                                    text = spec.letter,
-                                    style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = if (installed) palette.cyan else palette.textMuted
+                                    text = spec.badgeText,
+                                    style = JarvisTypography.labelLarge.copy(
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = if (spec.badgeText.length > 1) 12.sp else 16.sp
+                                    ),
+                                    color = if (installed) spec.brandFg else palette.textMuted
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = spec.name,
-                                    style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.Medium),
+                                    style = JarvisTypography.bodyLight.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.primary
                                 )
                                 Text(

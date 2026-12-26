@@ -1,8 +1,10 @@
 package com.jarvis.assistant.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
-import androidx.compose.foundation.Canvas
+import android.provider.Settings
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,22 +39,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.assistant.R
+import com.jarvis.assistant.tools.MediaSessionBridge
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.delay
 
 /**
- * Screen 20: Media & Entertainment — real system media key controls & AudioManager volume slider.
- * Shows honest system playback state without fabricating fake track metadata.
+ * Screen 20: Media & Entertainment — rebuilt fresh with real media_stage artwork,
+ * live MediaSession metadata (title/artist/progress/seek), and real AudioManager volume slider.
  */
 @Composable
 fun MediaView(
@@ -68,19 +74,20 @@ fun MediaView(
         audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     }
 
-    var isPlaying by remember { mutableStateOf(audioManager.isMusicActive) }
+    var nowPlaying by remember { mutableStateOf(MediaSessionBridge.readNowPlaying(context)) }
     var volumeFraction by remember {
         mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol.toFloat())
     }
-    var lastAction by remember { mutableStateOf("Ready for playback commands") }
 
     LaunchedEffect(Unit) {
         while (true) {
-            isPlaying = audioManager.isMusicActive
+            nowPlaying = MediaSessionBridge.readNowPlaying(context)
             volumeFraction = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxVol.toFloat()
-            delay(1500L)
+            delay(1000L)
         }
     }
+
+    val effectivePlaying = nowPlaying.isPlaying || audioManager.isMusicActive
 
     Column(
         modifier = Modifier
@@ -93,147 +100,179 @@ fun MediaView(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            SettingsTopBar(title = "Media Control", onBack = onBack)
+            SettingsTopBar(title = "Media Player", onBack = onBack)
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Obsidian holographic audio stage card
+            // Large square crimson-noir stage artwork matching Screen 20
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(palette.accentContainer, palette.surfaceVariant)
-                        )
-                    )
-                    .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 10.dp)
+                    .aspectRatio(1f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(1.2.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
             ) {
-                Canvas(modifier = Modifier.size(160.dp)) {
-                    val c = Offset(size.width / 2f, size.height / 2f)
-                    val r = size.minDimension / 2f
-                    drawCircle(
-                        color = palette.accent.copy(alpha = if (isPlaying) 0.22f else 0.1f),
-                        radius = r,
-                        center = c
-                    )
-                    drawCircle(
-                        color = palette.accent.copy(alpha = 0.6f),
-                        radius = r * 0.72f,
-                        center = c,
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-                    drawCircle(
-                        color = palette.cyan.copy(alpha = 0.45f),
-                        radius = r * 0.42f,
-                        center = c,
-                        style = Stroke(width = 1.5.dp.toPx())
-                    )
+                Image(
+                    painter = painterResource(R.drawable.media_stage),
+                    contentDescription = "Media artwork",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(16.dp)
+                ) {
+                    JarvisInlineEqualizer(active = effectivePlaying, color = palette.cyan)
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    JarvisInlineEqualizer(active = isPlaying, color = palette.cyan)
-                    Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Real track title & artist (or honest status if no active MediaSession)
+            Text(
+                text = when {
+                    nowPlaying.hasTrack -> nowPlaying.title
+                    effectivePlaying -> "Playing Audio"
+                    !nowPlaying.accessGranted -> "Enable Media Access"
+                    else -> "No Active Track"
+                },
+                style = JarvisTypography.titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                color = palette.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = when {
+                    nowPlaying.hasTrack -> listOf(nowPlaying.artist, nowPlaying.album).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Live Media Session" }
+                    !nowPlaying.accessGranted -> "Tap below to grant Notification Access for live song titles"
+                    else -> "Start Spotify, YouTube Music, or any player"
+                },
+                style = JarvisTypography.bodySmall.copy(fontSize = 13.sp),
+                color = palette.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            if (!nowPlaying.accessGranted) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.accentContainer)
+                        .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                        .clickable {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                })
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 7.dp)
+                ) {
                     Text(
-                        text = if (isPlaying) "Playing Now" else "Standby",
-                        style = JarvisTypography.titleLight.copy(fontWeight = FontWeight.Bold),
-                        color = palette.primary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "System Audio Output",
-                        style = JarvisTypography.bodySmall,
-                        color = palette.secondary
+                        text = "Grant Media & Notification Access",
+                        style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.cyan
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = lastAction,
-                style = JarvisTypography.statusMono.copy(fontSize = 11.sp),
-                color = if (isPlaying) palette.success else palette.textMuted
-            )
+            Spacer(modifier = Modifier.height(14.dp))
 
-            Spacer(modifier = Modifier.height(22.dp))
+            // Real Scrubber Bar when duration is known
+            if (nowPlaying.durationMs > 0L) {
+                Slider(
+                    value = nowPlaying.progressFraction,
+                    onValueChange = { frac ->
+                        val target = (frac * nowPlaying.durationMs).toLong()
+                        MediaSessionBridge.seekTo(context, target)
+                    },
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accent,
+                        activeTrackColor = palette.accent,
+                        inactiveTrackColor = palette.divider
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = MediaSessionBridge.formatMs(nowPlaying.positionMs),
+                        style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                        color = palette.textMuted
+                    )
+                    Text(
+                        text = MediaSessionBridge.formatMs(nowPlaying.durationMs),
+                        style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                        color = palette.textMuted
+                    )
+                }
+            }
 
-            // Transport controls wired to real KeyEvent media dispatch
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Transport Controls (Prev / Play-Pause / Next)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                MediaCircleButton(
-                    label = "Prev",
-                    icon = JarvisIcons.Back,
-                    large = false,
-                    accent = false
-                ) {
-                    onMediaAction("previous")
-                    lastAction = "Sent: Previous track"
+                MediaCircleBtn(JarvisIcons.Back, "Previous", large = false, accent = false) {
+                    if (!MediaSessionBridge.dispatchAction(context, "previous")) onMediaAction("previous")
                 }
-                MediaCircleButton(
-                    label = if (isPlaying) "Pause" else "Play",
-                    icon = if (isPlaying) JarvisIcons.StopSquare else JarvisIcons.SoundWave,
+                MediaCircleBtn(
+                    icon = if (effectivePlaying) JarvisIcons.StopSquare else JarvisIcons.SoundWave,
+                    label = if (effectivePlaying) "Pause" else "Play",
                     large = true,
                     accent = true
                 ) {
-                    onMediaAction("play_pause")
-                    isPlaying = !isPlaying
-                    lastAction = if (isPlaying) "Sent: Play" else "Sent: Pause"
+                    if (!MediaSessionBridge.dispatchAction(context, "play_pause")) onMediaAction("play_pause")
                 }
-                MediaCircleButton(
-                    label = "Next",
-                    icon = JarvisIcons.ChevronRight,
-                    large = false,
-                    accent = false
-                ) {
-                    onMediaAction("next")
-                    lastAction = "Sent: Next track"
+                MediaCircleBtn(JarvisIcons.ChevronRight, "Next", large = false, accent = false) {
+                    if (!MediaSessionBridge.dispatchAction(context, "next")) onMediaAction("next")
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Real AudioManager STREAM_MUSIC volume slider
+            // Real Volume Slider
             JarvisCard {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (volumeFraction > 0.01f) JarvisIcons.Speaker else JarvisIcons.SpeakerOff,
-                                contentDescription = null,
-                                tint = palette.cyan,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "MEDIA VOLUME",
-                                style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                                color = palette.secondary
-                            )
-                        }
-                        Text(
-                            text = "${(volumeFraction * 100).toInt()}%",
-                            style = JarvisTypography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.primary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (volumeFraction > 0.01f) JarvisIcons.Speaker else JarvisIcons.SpeakerOff,
+                        contentDescription = null,
+                        tint = palette.cyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Slider(
                         value = volumeFraction,
                         onValueChange = { v ->
                             volumeFraction = v
-                            val target = (v * maxVol).toInt().coerceIn(0, maxVol)
-                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, (v * maxVol).toInt().coerceIn(0, maxVol), 0)
                         },
                         valueRange = 0f..1f,
                         colors = SliderDefaults.colors(
@@ -241,24 +280,13 @@ fun MediaView(
                             activeTrackColor = palette.accent,
                             inactiveTrackColor = palette.divider
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.weight(1f)
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-            JarvisCard {
-                Column(modifier = Modifier.padding(16.dp)) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "VOICE TIP",
-                        style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
-                        color = palette.cyan
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Say \"pause music\", \"next song\", or \"volume 60\" anytime. Controls dispatch native media keys to your active player (Spotify, YouTube Music, etc.).",
-                        style = JarvisTypography.bodySmall,
-                        color = palette.secondary
+                        text = "${(volumeFraction * 100).toInt()}%",
+                        style = JarvisTypography.statusMono.copy(fontSize = 11.sp),
+                        color = palette.primary
                     )
                 }
             }
@@ -273,9 +301,9 @@ fun MediaView(
 }
 
 @Composable
-private fun MediaCircleButton(
-    label: String,
+private fun MediaCircleBtn(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
     large: Boolean,
     accent: Boolean,
     onClick: () -> Unit
@@ -288,11 +316,7 @@ private fun MediaCircleButton(
             .size(dim)
             .clip(CircleShape)
             .background(if (accent) palette.accent else palette.surfaceVariant)
-            .border(
-                1.dp,
-                if (accent) palette.cyan.copy(alpha = 0.7f) else palette.divider,
-                CircleShape
-            )
+            .border(1.dp, if (accent) palette.cyan.copy(alpha = 0.72f) else palette.divider, CircleShape)
             .clickable(onClick = onClick)
     ) {
         Icon(
