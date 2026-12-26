@@ -977,6 +977,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         controller.syncWakeWordServiceState()
+        val vm = SecurityViewModel.getInstance(applicationContext)
+        if (vm.vault.getBoolean(com.jarvis.assistant.security.data.local.EncryptedVaultManager.TOGGLE_SCAM_SHIELD, true)) {
+            Thread {
+                runCatching {
+                    com.jarvis.assistant.security.services.ScamShieldMonitor.runAudit(applicationContext, vm)
+                }
+            }.start()
+        }
     }
 
     private fun requestStartupPermissions() {

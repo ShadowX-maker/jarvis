@@ -1,8 +1,18 @@
 package com.jarvis.assistant.security.ui
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
+import android.net.VpnService
+import android.os.BatteryManager
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,9 +57,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.jarvis.assistant.security.data.local.EncryptedVaultManager
 import com.jarvis.assistant.security.data.local.SecurityCategory
 import com.jarvis.assistant.security.data.local.SecuritySeverity
+import com.jarvis.assistant.security.domain.scanners.FileExtensionWatcher
+import com.jarvis.assistant.security.services.LocalDnsMonitorService
+import com.jarvis.assistant.security.services.ScamShieldMonitor
+import com.jarvis.assistant.security.services.WifiSecurityMonitor
 import com.jarvis.assistant.ui.settings.HairlineDivider
 import com.jarvis.assistant.ui.settings.JarvisCard
 import com.jarvis.assistant.ui.settings.MonochromeSwitch
@@ -56,6 +72,8 @@ import com.jarvis.assistant.ui.settings.SettingsTopBar
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Upgraded Obsidian HUD Cyber Guardian / Security Center (replaces/enhances PrivacyShieldView).
@@ -84,6 +102,7 @@ fun SecurityCenterScreen(
     val toggles by viewModel.toggles.collectAsState()
     val logs by viewModel.recentLogs.collectAsState()
     val vips by viewModel.vipContacts.collectAsState()
+    val blockedApps by viewModel.blockedApps.collectAsState()
     val checklist by viewModel.checklist.collectAsState()
 
     var ghostSheetOpen by remember { mutableStateOf(false) }
@@ -93,7 +112,70 @@ fun SecurityCenterScreen(
     var expandThreat by remember { mutableStateOf(true) }
     var expandDevice by remember { mutableStateOf(false) }
     var expandNetwork by remember { mutableStateOf(false) }
+    var expandBanking by remember { mutableStateOf(false) }
     var expandChecklist by remember { mutableStateOf(false) }
+
+    val ghostPermissions = remember {
+        arrayOf(
+            Manifest.permission.RECEIVE_SMS,
+            Manifest.permission.SEND_SMS,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.CAMERA,
+            Manifest.permission.READ_PHONE_STATE
+        )
+    }
+    val ghostPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results.count { it.value }
+        val total = results.size
+        statusBanner = if (granted == total) {
+            "Ghost Beacon permissions ready ($granted/$total)."
+        } else {
+            "Ghost Beacon enabled ($granted/$total perms granted). Grant missing perms in App Settings for full recovery."
+        }
+    }
+
+    val vpnLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            runCatching {
+                context.startService(Intent(context, LocalDnsMonitorService::class.java))
+                viewModel.setToggle(EncryptedVaultManager.TOGGLE_DNS_MONITOR, true)
+                statusBanner = "Local DNS Guard VPN started."
+            }.onFailure {
+                viewModel.setToggle(EncryptedVaultManager.TOGGLE_DNS_MONITOR, false)
+                statusBanner = "Could not start Local DNS Guard: ${it.message}"
+            }
+        } else {
+            viewModel.setToggle(EncryptedVaultManager.TOGGLE_DNS_MONITOR, false)
+            statusBanner = "VPN permission cancelled — Local DNS Guard stayed off."
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            if (toggles.scamShieldEnabled) {
+                runCatching { ScamShieldMonitor.runAudit(context, viewModel) }
+            }
+            if (toggles.wifiMonitorEnabled) {
+                runCatching { WifiSecurityMonitor.inspectAndLog(context, viewModel) }
+            }
+            if (toggles.fileWatcherEnabled) {
+                val flagged = runCatching { FileExtensionWatcher.scanDownloads() }.getOrDefault(emptyList())
+                val high = flagged.filter { it.severity == "HIGH" }
+                if (high.isNotEmpty()) {
+                    viewModel.logEvent(
+                        category = SecurityCategory.APK,
+                        severity = SecuritySeverity.HIGH,
+                        title = "${high.size} suspicious download(s) spotted",
+                        details = high.take(3).joinToString(", ") { it.name }
+                    )
+                }
+            }
+        }
+    }
 
     val scoreColor = when {
         score >= 80 -> palette.success
@@ -258,6 +340,32 @@ fun SecurityCenterScreen(
                 SecurityToggleRow("Clipboard Auto-Clear (${toggles.clipboardTimeoutSec}s)", toggles.clipboardClearEnabled) {
                     viewModel.setToggle(EncryptedVaultManager.TOGGLE_CLIPBOARD_CLEAR, it)
                 }
+                if (toggles.clipboardClearEnabled) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(30, 45, 60).forEach { sec ->
+                            val selected = toggles.clipboardTimeoutSec == sec
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) palette.accent.copy(alpha = 0.2f) else palette.background)
+                                    .border(1.dp, if (selected) palette.accent else palette.divider, RoundedCornerShape(10.dp))
+                                    .clickable { viewModel.setClipboardTimeoutSec(sec) }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "${sec}s",
+                                    style = JarvisTypography.statusMono.copy(fontSize = 10.sp),
+                                    color = if (selected) palette.accent else palette.secondary
+                                )
+                            }
+                        }
+                    }
+                }
                 HairlineDivider()
                 SecurityToggleRow("File Extension Watcher", toggles.fileWatcherEnabled) {
                     viewModel.setToggle(EncryptedVaultManager.TOGGLE_FILE_WATCHER, it)
@@ -277,8 +385,44 @@ fun SecurityCenterScreen(
                     viewModel.setToggle(EncryptedVaultManager.TOGGLE_WIFI_MONITOR, it)
                 }
                 HairlineDivider()
-                SecurityToggleRow("Local DNS Monitor (VPN)", toggles.dnsMonitorEnabled) {
-                    viewModel.setToggle(EncryptedVaultManager.TOGGLE_DNS_MONITOR, it)
+                SecurityToggleRow("Local DNS Monitor (VPN)", toggles.dnsMonitorEnabled) { enabled ->
+                    if (enabled) {
+                        val prep = runCatching { VpnService.prepare(context) }.getOrNull()
+                        if (prep != null) {
+                            vpnLauncher.launch(prep)
+                        } else {
+                            runCatching {
+                                context.startService(Intent(context, LocalDnsMonitorService::class.java))
+                                viewModel.setToggle(EncryptedVaultManager.TOGGLE_DNS_MONITOR, true)
+                                statusBanner = "Local DNS Guard VPN started."
+                            }.onFailure {
+                                statusBanner = "VPN service error: ${it.message}"
+                            }
+                        }
+                    } else {
+                        runCatching {
+                            context.startService(Intent(context, LocalDnsMonitorService::class.java).apply {
+                                action = LocalDnsMonitorService.ACTION_STOP
+                            })
+                        }
+                        viewModel.setToggle(EncryptedVaultManager.TOGGLE_DNS_MONITOR, false)
+                        statusBanner = "Local DNS Guard VPN stopped."
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        CollapsibleHeader("BANKING & UPI SHIELD APPS (${blockedApps.count { it.shieldEnabled }}/${blockedApps.size})", expandBanking) {
+            expandBanking = !expandBanking
+        }
+        if (expandBanking) {
+            JarvisCard {
+                blockedApps.forEachIndexed { idx, app ->
+                    SecurityToggleRow(app.appName, app.shieldEnabled) { enabled ->
+                        viewModel.toggleBlockedApp(app.packageName, app.appName, enabled)
+                    }
+                    if (idx < blockedApps.lastIndex) HairlineDivider()
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -402,19 +546,48 @@ fun SecurityCenterScreen(
             vipContacts = vips,
             initialTelegramToken = viewModel.vault.getTelegramBotToken(),
             initialTelegramChatId = viewModel.vault.getTelegramChatId(),
-            onToggleEnabled = { viewModel.setToggle(EncryptedVaultManager.TOGGLE_GHOST_BEACON, it) },
+            onToggleEnabled = { enable ->
+                viewModel.setToggle(EncryptedVaultManager.TOGGLE_GHOST_BEACON, enable)
+                if (enable) {
+                    val missing = ghostPermissions.filter {
+                        ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+                    }
+                    if (missing.isNotEmpty()) {
+                        ghostPermLauncher.launch(missing.toTypedArray())
+                    } else {
+                        statusBanner = "Ghost Beacon active — all recovery permissions granted."
+                    }
+                }
+            },
             onAddVip = { name, phone -> viewModel.addVipContact(name, phone) },
             onRemoveVip = { id -> viewModel.removeVipContact(id) },
             onSaveTriggerPhrase = { phrase -> viewModel.saveGhostBeaconTrigger(phrase) },
             onSaveTelegram = { tok, chat -> viewModel.saveTelegramDelivery(tok, chat) },
             onDryRunTest = {
+                val grantedCount = ghostPermissions.count {
+                    ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+                }
+                val batIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val lvl = batIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = batIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                val batPct = if (lvl >= 0 && scale > 0) ((lvl * 100f) / scale).toInt() else -1
+                val hasLocPerm = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val gpsCached = if (hasLocPerm) {
+                    runCatching {
+                        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                        listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+                            .any { p -> lm.getLastKnownLocation(p) != null }
+                    }.getOrDefault(false)
+                } else false
+                val details = "Perms=$grantedCount/${ghostPermissions.size} | Battery=$batPct% | CachedGPS=$gpsCached | VIP=${vips.size} | TriggerHash=${viewModel.vault.hasTriggerPhrase()}"
                 viewModel.logEvent(
                     category = SecurityCategory.GHOST_BEACON,
                     severity = SecuritySeverity.INFO,
-                    title = "Dry-run test triggered",
-                    details = "Verified ${vips.size} VIP contact(s), trigger hash=${viewModel.vault.hasTriggerPhrase()}."
+                    title = "Dry-run readiness check",
+                    details = details
                 )
-                statusBanner = "Dry-run logged to Incident Timeline."
+                statusBanner = "Dry-run OK (no SMS sent): $details"
                 ghostSheetOpen = false
             },
             onDismiss = { ghostSheetOpen = false }
