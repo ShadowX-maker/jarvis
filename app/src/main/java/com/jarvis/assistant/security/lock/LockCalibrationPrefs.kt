@@ -46,7 +46,7 @@ class LockCalibrationPrefs(context: Context) {
         }.getOrDefault(UnlockMethod.PATTERN)
         set(value) = prefs.edit().putString(KEY_METHOD, value.name).apply()
 
-    private val oemPreset: LockGridResolver.OemCalibrationPreset by lazy {
+    private val resolvedOemPreset: LockGridResolver.OemCalibrationPreset by lazy {
         LockGridResolver.presetForManufacturer()
     }
 
@@ -55,24 +55,24 @@ class LockCalibrationPrefs(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_AUTO_DETECT_BOUNDS, value).apply()
 
     var verticalOffsetFraction: Float
-        get() = prefs.getFloat(KEY_VERTICAL_OFFSET, oemPreset.verticalOffsetFraction).coerceIn(0.30f, 0.85f)
+        get() = prefs.getFloat(KEY_VERTICAL_OFFSET, resolvedOemPreset.verticalOffsetFraction).coerceIn(0.30f, 0.85f)
         set(value) = prefs.edit().putFloat(KEY_VERTICAL_OFFSET, value.coerceIn(0.30f, 0.85f)).apply()
 
     var gridSizeFraction: Float
-        get() = prefs.getFloat(KEY_GRID_SIZE, oemPreset.gridSizeFraction).coerceIn(0.40f, 0.90f)
+        get() = prefs.getFloat(KEY_GRID_SIZE, resolvedOemPreset.gridSizeFraction).coerceIn(0.40f, 0.90f)
         set(value) = prefs.edit().putFloat(KEY_GRID_SIZE, value.coerceIn(0.40f, 0.90f)).apply()
 
     var strokeSpeedMsPerSegment: Long
-        get() = prefs.getLong(KEY_STROKE_SPEED_MS, oemPreset.strokeSpeedMsPerSegment).coerceIn(100L, 400L)
+        get() = prefs.getLong(KEY_STROKE_SPEED_MS, resolvedOemPreset.strokeSpeedMsPerSegment).coerceIn(100L, 400L)
         set(value) = prefs.edit().putLong(KEY_STROKE_SPEED_MS, value.coerceIn(100L, 400L)).apply()
 
-    fun getOemPreset(): LockGridResolver.OemCalibrationPreset = oemPreset
+    fun getOemPreset(): LockGridResolver.OemCalibrationPreset = resolvedOemPreset
 
     fun resetCalibrationToOem() {
         prefs.edit()
-            .putFloat(KEY_VERTICAL_OFFSET, oemPreset.verticalOffsetFraction)
-            .putFloat(KEY_GRID_SIZE, oemPreset.gridSizeFraction)
-            .putLong(KEY_STROKE_SPEED_MS, oemPreset.strokeSpeedMsPerSegment)
+            .putFloat(KEY_VERTICAL_OFFSET, resolvedOemPreset.verticalOffsetFraction)
+            .putFloat(KEY_GRID_SIZE, resolvedOemPreset.gridSizeFraction)
+            .putLong(KEY_STROKE_SPEED_MS, resolvedOemPreset.strokeSpeedMsPerSegment)
             .putBoolean(KEY_AUTO_DETECT_BOUNDS, true)
             .apply()
     }
