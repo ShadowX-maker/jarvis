@@ -13,6 +13,8 @@
 -keep class okio.** { *; }
 
 # Suppress R8 missing-class errors for optional JVM / desktop classes referenced by JNA, Tink, OkHttp, and Vosk
+-ignorewarnings
+-dontwarn **
 -dontwarn okio.**
 -dontwarn okhttp3.**
 -dontwarn javax.annotation.**
