@@ -24,25 +24,66 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     private var handlerThread: HandlerThread? = null
     private var serviceHandler: Handler? = null
+    private var powerReceiverRegistered = false
+
+    @Volatile
+    var isScreenInteractive: Boolean = true
+        private set
+
+    private val screenPowerReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: android.content.Intent?) {
+            when (intent?.action) {
+                android.content.Intent.ACTION_SCREEN_OFF -> {
+                    isScreenInteractive = false
+                    serviceHandler?.removeCallbacksAndMessages(null)
+                    com.jarvis.assistant.accessibility.perception.ScreenDiffEngine.reset()
+                }
+                android.content.Intent.ACTION_SCREEN_ON -> {
+                    isScreenInteractive = true
+                }
+            }
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         val thread = HandlerThread("JarvisAccessibilityThread").apply { start() }
         handlerThread = thread
         serviceHandler = Handler(thread.looper)
+        val filter = android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_SCREEN_OFF)
+            addAction(android.content.Intent.ACTION_SCREEN_ON)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(this, screenPowerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            powerReceiverRegistered = true
+        }
         instance = this
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Screen state is inspected on demand via rootInActiveWindow.
+        if (!isScreenInteractive || event == null) return
+        // Lightweight atomic timestamp feed for event-driven UiSettler (zero tree walk when idle).
+        val type = event.eventType
+        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ) {
+            com.jarvis.assistant.accessibility.action.UiSettler.onContentChanged()
+        }
     }
 
     override fun onInterrupt() {
-        // Nothing ongoing to interrupt.
+        serviceHandler?.removeCallbacksAndMessages(null)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        if (powerReceiverRegistered) {
+            runCatching { unregisterReceiver(screenPowerReceiver) }
+            powerReceiverRegistered = false
+        }
+        serviceHandler?.removeCallbacksAndMessages(null)
+        com.jarvis.assistant.accessibility.perception.ScreenDiffEngine.reset()
         if (instance === this) {
             instance = null
         }
@@ -54,6 +95,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun getInspectorHandler(): Handler? = serviceHandler
 
     fun currentForegroundPackage(): String? = runCatching {
+        if (!isScreenInteractive) return null
         rootInActiveWindow?.packageName?.toString()
     }.getOrNull()
 

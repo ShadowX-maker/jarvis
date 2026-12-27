@@ -128,5 +128,20 @@ class LocalIntentRouter(private val context: Context) {
                 else -> LocalKind.NONE
             }
         }
+
+        /** Maps a local command kind to its required Voice ID permission. */
+        fun requiredVoicePermission(kind: LocalKind): com.jarvis.assistant.security.voiceid.data.VoicePermission? = when (kind) {
+            LocalKind.LOCK_PHONE, LocalKind.UNLOCK_PHONE ->
+                com.jarvis.assistant.security.voiceid.data.VoicePermission.DEVICE_LOCK_UNLOCK
+            LocalKind.MUSIC_CONTROL ->
+                com.jarvis.assistant.security.voiceid.data.VoicePermission.MUSIC_MEDIA_CONTROL
+            LocalKind.TIME_DATE, LocalKind.BATTERY ->
+                com.jarvis.assistant.security.voiceid.data.VoicePermission.ALARM_TIMER_TIME_BATTERY
+            LocalKind.FILE_SEARCH ->
+                com.jarvis.assistant.security.voiceid.data.VoicePermission.DRIVE_FILES_ACCESS
+            LocalKind.RIDE_PREP ->
+                com.jarvis.assistant.security.voiceid.data.VoicePermission.RIDE_BOOKING
+            LocalKind.NONE -> null
+        }
     }
 }

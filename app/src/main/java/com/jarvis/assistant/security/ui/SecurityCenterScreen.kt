@@ -92,7 +92,8 @@ fun SecurityCenterScreen(
     onOpenScanners: () -> Unit = {},
     onOpenPermissionAudit: () -> Unit = {},
     onTriggerLockdown: () -> Unit = {},
-    onOpenVoiceUnlock: () -> Unit = {}
+    onOpenVoiceUnlock: () -> Unit = {},
+    onOpenVoiceProfiles: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
@@ -297,6 +298,33 @@ fun SecurityCenterScreen(
                     )
                 }
                 Text("Open →", color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        JarvisCard(elevated = false) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenVoiceProfiles)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Voice ID & Family Profiles",
+                        color = palette.primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Offline speaker verification · Role-based permissions",
+                        color = palette.secondary,
+                        fontSize = 11.sp
+                    )
+                }
+                Text("Open →", color = palette.success, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

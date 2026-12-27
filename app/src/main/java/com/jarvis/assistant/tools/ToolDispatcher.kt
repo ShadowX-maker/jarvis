@@ -149,6 +149,7 @@ class ToolDispatcher(
         if (name != "task_done") {
             stepsUsed++
         }
+        val nearLimit = stepsUsed == 15 && name != "task_done"
 
         val timeoutSec = if (name == "see_camera") CAMERA_TIMEOUT_SECONDS else TOOL_TIMEOUT_SECONDS
 
@@ -175,6 +176,9 @@ class ToolDispatcher(
             }
         }
         result = ToolRetryEngine.enrichFailure(name, result, retried)
+        if (nearLimit) {
+            result.addProperty("step_warning", "Approaching 25-step limit ($stepsUsed/25). Finish efficiently or ask user.")
+        }
         val elapsedMs = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
 
         return recordAndReturn(name, result, elapsedMs)
@@ -492,7 +496,15 @@ class ToolDispatcher(
         val sender = imageSender
             ?: return fail("session_inactive", "Live vision stream is not ready yet.")
 
-        val capture = service.captureScreenshotJpeg()
+        val decision = com.jarvis.assistant.accessibility.perception.VisionGate.evaluate(
+            meaningfulNodeCount = if (question.isBlank()) 4 else 0,
+            unlabeledClickableCount = 0,
+            question = question
+        )
+        val capture = service.captureScreenshotJpeg(
+            maxDimension = decision.maxDimensionPx,
+            jpegQuality = decision.jpegQuality
+        )
         return capture.fold(
             onSuccess = { (jpegBytes, pkg) ->
                 sender(jpegBytes)
@@ -500,10 +512,11 @@ class ToolDispatcher(
                     addProperty("ok", true)
                     addProperty("foreground_app", pkg)
                     addProperty("bytes_sent", jpegBytes.size)
+                    addProperty("vision_reason", decision.reason)
                     if (question.isNotBlank()) {
                         addProperty("focus", question.trim())
                     }
-                    addProperty("message", "Visual screenshot captured and streamed. Describe or answer based on the image frame.")
+                    addProperty("message", "Visual screenshot captured (${decision.maxDimensionPx}px @ ${decision.jpegQuality}%). Describe or answer based on the frame.")
                 }
             },
             onFailure = { err ->

@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
         PERMISSION_AUDIT,
         SECURITY_SCANNERS,
         VOICE_UNLOCK_SETUP,
+        VOICE_PROFILES,
         CONTEXT_AUTOMATION,
         ACCESSIBILITY_EXPLAINER,
         VISION,
@@ -335,7 +336,7 @@ class MainActivity : ComponentActivity() {
                         Route.KNOWLEDGE -> Route.HOME
                         Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING, Route.VOICE_STATES, Route.ROUTINES, Route.NOTIFICATIONS_HUB -> Route.HOME
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
-                        Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS, Route.VOICE_UNLOCK_SETUP -> Route.PRIVACY
+                        Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS, Route.VOICE_UNLOCK_SETUP, Route.VOICE_PROFILES -> Route.PRIVACY
                         Route.CONTEXT_AUTOMATION -> Route.ROUTINES
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE, Route.THEME_SELECTOR -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
@@ -759,7 +760,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenScanners = { route = Route.SECURITY_SCANNERS },
                                 onOpenPermissionAudit = { route = Route.PERMISSION_AUDIT },
                                 onTriggerLockdown = { LockdownController.activate(this@MainActivity, securityVm) },
-                                onOpenVoiceUnlock = { route = Route.VOICE_UNLOCK_SETUP }
+                                onOpenVoiceUnlock = { route = Route.VOICE_UNLOCK_SETUP },
+                                onOpenVoiceProfiles = { route = Route.VOICE_PROFILES }
                             )
 
                             Route.PERMISSION_AUDIT -> PermissionAuditScreen(
@@ -774,6 +776,10 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Route.VOICE_UNLOCK_SETUP -> com.jarvis.assistant.security.lock.VoiceUnlockSetupScreen(
+                                onBack = { route = Route.PRIVACY }
+                            )
+
+                            Route.VOICE_PROFILES -> com.jarvis.assistant.security.voiceid.ui.VoiceProfilesScreen(
                                 onBack = { route = Route.PRIVACY }
                             )
 
