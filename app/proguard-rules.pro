@@ -12,14 +12,28 @@
 -keep class okhttp3.** { *; }
 -keep class okio.** { *; }
 
+# Suppress R8 missing-class errors for optional JVM / desktop classes referenced by JNA, Tink, OkHttp, and Vosk
 -dontwarn okio.**
+-dontwarn okhttp3.**
 -dontwarn javax.annotation.**
+-dontwarn javax.xml.**
+-dontwarn javax.swing.**
+-dontwarn javax.lang.**
+-dontwarn java.awt.**
+-dontwarn java.beans.**
+-dontwarn java.lang.management.**
+-dontwarn java.nio.file.**
+-dontwarn sun.misc.**
 -dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn com.google.auto.value.**
+-dontwarn com.google.android.gms.**
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
--dontwarn java.lang.management.**
--dontwarn java.beans.**
+-dontwarn org.slf4j.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn com.sun.jna.**
 
 # Keep all serialized data models & SQLite/Gson entities intact so field names never rename under R8
 -keep class com.jarvis.assistant.data.** { *; }
