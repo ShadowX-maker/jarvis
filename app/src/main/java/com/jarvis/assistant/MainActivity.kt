@@ -125,7 +125,8 @@ class MainActivity : ComponentActivity() {
         ONBOARDING,
         VOICE_STATES,
         ROUTINES,
-        NOTIFICATIONS_HUB
+        NOTIFICATIONS_HUB,
+        THEME_SELECTOR
     }
 
     private lateinit var controller: JarvisController
@@ -225,6 +226,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val isDark by controller.prefs.isDarkThemeFlow.collectAsState()
+            val themePrefs = remember { com.jarvis.assistant.ui.theme.ThemePreferences.getInstance(applicationContext) }
+            val storedThemeId by themePrefs.themeIdFlow.collectAsState()
+            val followSystemTheme by themePrefs.followSystemFlow.collectAsState()
+            val systemIsDark = androidx.compose.foundation.isSystemInDarkTheme()
+            val activeThemeId = if (followSystemTheme) {
+                if (systemIsDark) com.jarvis.assistant.ui.theme.FridayThemeId.OBSIDIAN_CRIMSON
+                else com.jarvis.assistant.ui.theme.FridayThemeId.ARCTIC_LIGHT
+            } else storedThemeId
             val securityBriefing by securityVm.briefingSummary.collectAsState()
             val swarmSnapshot by com.jarvis.assistant.tools.ToolDispatcher.swarmStateFlow.collectAsState()
             val contextMode by contextVm.activeMode.collectAsState()
@@ -326,7 +335,7 @@ class MainActivity : ComponentActivity() {
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
                         Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS, Route.VOICE_UNLOCK_SETUP -> Route.PRIVACY
                         Route.CONTEXT_AUTOMATION -> Route.ROUTINES
-                        Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
+                        Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE, Route.THEME_SELECTOR -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                         Route.SPLASH, Route.HOME -> Route.HOME
@@ -339,8 +348,9 @@ class MainActivity : ComponentActivity() {
             }
             val activeModelChip = if (activeModelShortLabel == "Auto") "Live 1 · Auto" else activeModelShortLabel
 
-            JarvisTheme(isDark = isDark) {
-                Box(modifier = Modifier.fillMaxSize()) {
+            JarvisTheme(themeId = activeThemeId) {
+                com.jarvis.assistant.ui.responsive.FridayScaledContent {
+                    Box(modifier = Modifier.fillMaxSize()) {
                     AnimatedContent(
                         targetState = route,
                         transitionSpec = {
@@ -515,7 +525,13 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onToggleTheme = { dark ->
                                     controller.prefs.setDarkTheme(dark)
+                                    themePrefs.setThemeId(
+                                        if (dark) com.jarvis.assistant.ui.theme.FridayThemeId.OBSIDIAN_CRIMSON
+                                        else com.jarvis.assistant.ui.theme.FridayThemeId.ARCTIC_LIGHT
+                                    )
                                 },
+                                activeThemeLabel = activeThemeId.displayName,
+                                onOpenThemeSelector = { route = Route.THEME_SELECTOR },
                                 onOpenPhoneControlExplainer = {
                                     route = Route.ACCESSIBILITY_EXPLAINER
                                 },
@@ -870,7 +886,13 @@ class MainActivity : ComponentActivity() {
                                     controller.syncWakeWordServiceState()
                                 },
                                 onToggleSoundFx = { enabled -> controller.setSoundFxEnabled(enabled) },
-                                onToggleTheme = { dark -> controller.prefs.setDarkTheme(dark) },
+                                onToggleTheme = { dark ->
+                                    controller.prefs.setDarkTheme(dark)
+                                    themePrefs.setThemeId(
+                                        if (dark) com.jarvis.assistant.ui.theme.FridayThemeId.OBSIDIAN_CRIMSON
+                                        else com.jarvis.assistant.ui.theme.FridayThemeId.ARCTIC_LIGHT
+                                    )
+                                },
                                 onReplayOnboarding = { route = Route.ONBOARDING },
                                 onBack = { route = Route.SETTINGS },
                                 onSelectNavTab = navigateTab
@@ -938,6 +960,12 @@ class MainActivity : ComponentActivity() {
                                 onOpenProactive = { route = Route.PROACTIVE },
                                 onBack = { route = Route.HOME },
                                 onSelectNavTab = navigateTab
+                            )
+
+                            Route.THEME_SELECTOR -> com.jarvis.assistant.ui.theme.ThemeSelectorScreen(
+                                themePrefs = themePrefs,
+                                activeThemeId = activeThemeId,
+                                onBack = { route = Route.SETTINGS }
                             )
                         }
                     }
@@ -1036,6 +1064,7 @@ class MainActivity : ComponentActivity() {
                             message = activeBackupMsg,
                             onDismiss = { backupStatusMessage = null }
                         )
+                    }
                     }
                 }
             }

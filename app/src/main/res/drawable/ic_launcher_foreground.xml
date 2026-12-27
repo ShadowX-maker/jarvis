@@ -4,40 +4,74 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer machined crimson ring -->
+
+    <!-- Outer soft crimson ambient hex glow -->
+    <path
+        android:fillColor="#26FF3B30"
+        android:pathData="M54,19 L84,36.5 L84,71.5 L54,89 L24,71.5 L24,36.5 Z" />
+
+    <!-- Primary Obsidian Hexagonal Shield Body -->
+    <path
+        android:fillColor="#111319"
+        android:strokeColor="#FF3B30"
+        android:strokeWidth="2.8"
+        android:strokeLineJoin="round"
+        android:pathData="M54,23 L80.5,38.5 L80.5,69.5 L54,85 L27.5,69.5 L27.5,38.5 Z" />
+
+    <!-- Secondary inner holographic bevel ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#55FF6B5E"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="round"
+        android:pathData="M54,29 L75.2,41.3 L75.2,66.7 L54,79 L32.8,66.7 L32.8,41.3 Z" />
+
+    <!-- Top crown precision tech accent -->
+    <path
+        android:fillColor="#FF3B30"
+        android:pathData="M48,27.5 L60,27.5 L57,30.5 L51,30.5 Z" />
+
+    <!-- Stylized sharp geometric "F" spine & top wing (crisp white with crimson shadow) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#66FF3B30"
+        android:strokeWidth="9.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M42.5,69 L42.5,42 L47.5,38 L66.5,38" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF7F6"
+        android:strokeWidth="5.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M42.5,69 L42.5,42 L47.5,38 L66.5,38" />
+
+    <!-- Angled glowing crimson-coral middle blade of "F" -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FF3B30"
-        android:strokeWidth="1.9"
-        android:pathData="M26.20,54.00 a27.8,27.8 0 1,0 55.6,0 a27.8,27.8 0 1,0 -55.6,0" />
-    <!-- 10 segmented arc-reactor coil wedges -->
+        android:strokeWidth="5.8"
+        android:strokeLineCap="round"
+        android:pathData="M42.5,54 L61,51.5" />
     <path
-        android:fillColor="#FF3B30"
-        android:pathData="M55.96,29.08 A25.00,25.00 0 0,1 67.06,32.68 L64.19,37.37 A19.50,19.50 0 0,0 55.53,34.56 Z M70.24,34.99 A25.00,25.00 0 0,1 77.10,44.43 L72.02,46.54 A19.50,19.50 0 0,0 66.66,39.17 Z M78.31,48.16 A25.00,25.00 0 0,1 78.31,59.84 L72.96,58.55 A19.50,19.50 0 0,0 72.96,49.45 Z M77.10,63.57 A25.00,25.00 0 0,1 70.24,73.01 L66.66,68.83 A19.50,19.50 0 0,0 72.02,61.46 Z M67.06,75.32 A25.00,25.00 0 0,1 55.96,78.92 L55.53,73.44 A19.50,19.50 0 0,0 64.19,70.63 Z M52.04,78.92 A25.00,25.00 0 0,1 40.94,75.32 L43.81,70.63 A19.50,19.50 0 0,0 52.47,73.44 Z M37.76,73.01 A25.00,25.00 0 0,1 30.90,63.57 L35.98,61.46 A19.50,19.50 0 0,0 41.34,68.83 Z M29.69,59.84 A25.00,25.00 0 0,1 29.69,48.16 L35.04,49.45 A19.50,19.50 0 0,0 35.04,58.55 Z M30.90,44.43 A25.00,25.00 0 0,1 37.76,34.99 L41.34,39.17 A19.50,19.50 0 0,0 35.98,46.54 Z M40.94,32.68 A25.00,25.00 0 0,1 52.04,29.08 L52.47,34.56 A19.50,19.50 0 0,0 43.81,37.37 Z" />
-    <!-- Inner framing ring -->
+        android:fillColor="#00000000"
+        android:strokeColor="#FFD2CC"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:pathData="M44,53.8 L59.5,51.7" />
+
+    <!-- Diagonal neural circuit trace & glowing node -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FF6B5E"
-        android:strokeWidth="1.35"
-        android:pathData="M37.20,54.00 a16.8,16.8 0 1,0 33.6,0 a16.8,16.8 0 1,0 -33.6,0" />
-    <!-- Outer crimson glow inverted triangle -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF3B30"
-        android:strokeWidth="4.2"
-        android:strokeLineJoin="round"
+        android:strokeWidth="1.6"
         android:strokeLineCap="round"
-        android:pathData="M42.78,48.26 L65.22,48.26 L54.00,65.82 Z" />
-    <!-- Crisp hot-white inner inverted triangle core -->
+        android:pathData="M52,69 L63,62" />
     <path
-        android:fillColor="#1A090A"
-        android:strokeColor="#FFEDE8"
-        android:strokeWidth="1.35"
-        android:strokeLineJoin="round"
-        android:strokeLineCap="round"
-        android:pathData="M44.80,49.40 L63.20,49.40 L54.00,63.80 Z" />
-    <!-- Radiant center energy dot -->
+        android:fillColor="#FF3B30"
+        android:pathData="M62.6,59.4 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
     <path
-        android:fillColor="#FFEDE8"
-        android:pathData="M52.3,54.6 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0" />
+        android:fillColor="#FFF5F3"
+        android:pathData="M64.4,59.4 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0" />
 </vector>

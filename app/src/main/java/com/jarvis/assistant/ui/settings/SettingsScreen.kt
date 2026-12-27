@@ -74,6 +74,8 @@ fun SettingsScreen(
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleSoundFx: (Boolean) -> Unit,
     onToggleTheme: (Boolean) -> Unit,
+    activeThemeLabel: String = if (isDarkTheme) "Obsidian Crimson" else "Arctic Light",
+    onOpenThemeSelector: () -> Unit = { onToggleTheme(!isDarkTheme) },
     onOpenPhoneControlExplainer: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit,
     onOpenProfile: () -> Unit = {},
@@ -147,13 +149,6 @@ fun SettingsScreen(
                 )
                 HairlineDivider(Modifier.padding(start = 50.dp))
                 JarvisListRow(
-                    icon = JarvisIcons.Person,
-                    label = "Name",
-                    value = userName.ifBlank { "Not set" },
-                    onClick = onOpenUserName
-                )
-                HairlineDivider(Modifier.padding(start = 50.dp))
-                JarvisListRow(
                     icon = JarvisIcons.Globe,
                     label = "Language",
                     value = selectedLanguage.replaceFirstChar { it.uppercase() },
@@ -223,9 +218,9 @@ fun SettingsScreen(
                 HairlineDivider(Modifier.padding(start = 50.dp))
                 JarvisListRow(
                     icon = if (isDarkTheme) JarvisIcons.Moon else JarvisIcons.Sun,
-                    label = "Theme",
-                    value = if (isDarkTheme) "Black" else "White",
-                    onClick = { onToggleTheme(!isDarkTheme) }
+                    label = "Theme Studio",
+                    value = activeThemeLabel,
+                    onClick = onOpenThemeSelector
                 )
             }
 

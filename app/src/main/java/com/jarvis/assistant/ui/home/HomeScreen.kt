@@ -24,7 +24,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import com.jarvis.assistant.ui.orb.FridayBrandMark
+import com.jarvis.assistant.ui.responsive.LocalFridayDimens
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -150,6 +153,7 @@ fun HomeScreen(
     onDismissDocument: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
+    val dimens = LocalFridayDimens.current
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
 
@@ -212,16 +216,17 @@ fun HomeScreen(
                 )
             }
             .statusBarsPadding()
+            .displayCutoutPadding()
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = dimens.horizontalPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. EXACT POSTER TOP HEADER (Greeting + Live Location/Weather/AQI + Circular Avatar)
+            // 1. RESPONSIVE TOP HEADER (Bespoke F.R.I.D.A.Y. Brand Logo + Greeting + Alerts + Avatar)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -231,35 +236,37 @@ fun HomeScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 ) {
-                    // Drawer Arc Emblem button
+                    // Bespoke Hexagonal Neural F.R.I.D.A.Y. Brand Emblem (opens drawer)
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(palette.surfaceVariant)
-                            .border(1.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                            .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                             .clickable(onClick = onOpenDrawer)
                     ) {
-                        Canvas(modifier = Modifier.size(18.dp)) {
-                            val r = size.minDimension / 2f
-                            drawCircle(palette.accent, r, style = Stroke(width = 1.8.dp.toPx()))
-                            drawCircle(palette.cyan.copy(alpha = 0.7f), r * 0.48f, style = Stroke(width = 1.2.dp.toPx()))
-                        }
+                        FridayBrandMark(
+                            modifier = Modifier.size(30.dp),
+                            primaryColor = palette.accent,
+                            glowColor = palette.cyan,
+                            coreBg = palette.background
+                        )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = greetingPrefix,
-                            style = JarvisTypography.titleLight.copy(fontSize = 18.sp, fontWeight = FontWeight.Medium),
-                            color = palette.primary,
-                            maxLines = 1
+                            style = JarvisTypography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            color = palette.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = displayName,
-                            style = JarvisTypography.displayTitle.copy(fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 25.sp),
+                            style = JarvisTypography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 23.sp),
                             color = palette.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -343,7 +350,7 @@ fun HomeScreen(
             FridayV5Orb(
                 state = orbState,
                 audioLevel = audioLevel,
-                size = 246.dp,
+                size = dimens.orbSize,
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (sessionActive) onOpenVoiceScreen() else onOrbTap()

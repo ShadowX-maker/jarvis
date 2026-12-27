@@ -2,8 +2,6 @@ package com.jarvis.assistant.ui.theme
 
 import android.app.Activity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -27,14 +25,14 @@ data class JarvisPalette(
     val primary: Color,          // High-contrast primary text (onSurface)
     val secondary: Color,        // Supporting text (onSurfaceVariant)
     val divider: Color,          // Subtle outline / hairline
-    val accent: Color,           // Signature crimson accent (#FF3B30)
-    val accentBlue: Color,       // Primary glow / active controls (#FF4D4D)
+    val accent: Color,           // Signature theme accent
+    val accentBlue: Color,       // Primary glow / active controls
     val accentContainer: Color,  // Subtle tinted container fill
-    val cyan: Color,             // Secondary highlight (#FF6B5E)
-    val teal: Color,             // Tertiary warm highlight
+    val cyan: Color,             // Secondary highlight
+    val teal: Color,             // Tertiary highlight
     val error: Color,
-    val stopBg: Color,           // Crimson stop button surface
-    val stopFg: Color,           // Crimson stop icon/text
+    val stopBg: Color,           // Stop button surface
+    val stopFg: Color,           // Stop icon/text
     val success: Color,
     val warning: Color,
     val orbStandby: Color,
@@ -48,59 +46,8 @@ data class JarvisPalette(
     val iconInactive: Color = Color(0xFF8E95A2)
 )
 
-val DarkJarvisPalette = JarvisPalette(
-    background = Color(0xFF0A0B0E),
-    surfaceVariant = Color(0xFF13151B),
-    primary = Color(0xFFF5F2F2),
-    secondary = Color(0xFF9FA6B2),
-    divider = Color(0xFF2A1B1D),
-    accent = Color(0xFFFF3B30),
-    accentBlue = Color(0xFFFF4D4D),
-    accentContainer = Color(0xFF2B1215),
-    cyan = Color(0xFFFF6B5E),
-    teal = Color(0xFFFF8A65),
-    error = Color(0xFFFFB74D),
-    stopBg = Color(0xFF3B1317),
-    stopFg = Color(0xFFFF5A52),
-    success = Color(0xFF3DDC97),
-    warning = Color(0xFFFFC857),
-    orbStandby = Color(0xFFB3322E),
-    orbListening = Color(0xFFFF3B30),
-    orbThinking = Color(0xFFFF6B5E),
-    orbSpeakingStart = Color(0xFFFF3B30),
-    orbSpeakingEnd = Color(0xFFFF9A8B),
-    isDark = true,
-    surfaceElevated = Color(0xFF1A1D26),
-    textMuted = Color(0xFF6B7280),
-    iconInactive = Color(0xFF8E95A2)
-)
-
-val LightJarvisPalette = JarvisPalette(
-    background = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFF7F4F4),
-    primary = Color(0xFF141112),
-    secondary = Color(0xFF665D60),
-    divider = Color(0xFFE6D6D8),
-    accent = Color(0xFFD92D20),
-    accentBlue = Color(0xFFE53935),
-    accentContainer = Color(0xFFFEECEB),
-    cyan = Color(0xFFFF5247),
-    teal = Color(0xFFC2410C),
-    error = Color(0xFFB45309),
-    stopBg = Color(0xFFFDECEC),
-    stopFg = Color(0xFFDC2626),
-    success = Color(0xFF059669),
-    warning = Color(0xFFD97706),
-    orbStandby = Color(0xFFD9534F),
-    orbListening = Color(0xFFE53935),
-    orbThinking = Color(0xFFFF5A52),
-    orbSpeakingStart = Color(0xFFD92D20),
-    orbSpeakingEnd = Color(0xFFFF7A70),
-    isDark = false,
-    surfaceElevated = Color(0xFFEEE8E9),
-    textMuted = Color(0xFF8B8285),
-    iconInactive = Color(0xFF7D7477)
-)
+val DarkJarvisPalette = fridayColorsFor(FridayThemeId.OBSIDIAN_CRIMSON).toJarvisPalette()
+val LightJarvisPalette = fridayColorsFor(FridayThemeId.ARCTIC_LIGHT).toJarvisPalette()
 
 val LocalJarvisPalette = staticCompositionLocalOf { DarkJarvisPalette }
 
@@ -179,63 +126,45 @@ object JarvisTypography {
 
 @Composable
 fun JarvisTheme(
-    isDark: Boolean,
+    themeId: FridayThemeId,
     content: @Composable () -> Unit
 ) {
-    val palette = if (isDark) DarkJarvisPalette else LightJarvisPalette
+    val extended = fridayColorsFor(themeId)
+    val palette = extended.toJarvisPalette()
     val view = LocalView.current
 
     if (!view.isInEditMode) {
         SideEffect {
             val activity = view.context as? Activity ?: return@SideEffect
             val window = activity.window
-            val bgArgb = palette.background.toArgb()
+            val bgArgb = extended.background.toArgb()
             window.statusBarColor = bgArgb
             window.navigationBarColor = bgArgb
             val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = !isDark
-            controller.isAppearanceLightNavigationBars = !isDark
+            controller.isAppearanceLightStatusBars = extended.isLight
+            controller.isAppearanceLightNavigationBars = extended.isLight
         }
     }
 
-    val materialColors = if (isDark) {
-        darkColorScheme(
-            primary = palette.accent,
-            onPrimary = Color.White,
-            primaryContainer = palette.accentContainer,
-            background = palette.background,
-            onBackground = palette.primary,
-            surface = palette.background,
-            onSurface = palette.primary,
-            surfaceVariant = palette.surfaceVariant,
-            onSurfaceVariant = palette.secondary,
-            secondary = palette.cyan,
-            tertiary = palette.teal,
-            outline = palette.divider,
-            error = palette.error
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.accent,
-            onPrimary = Color.White,
-            primaryContainer = palette.accentContainer,
-            background = palette.background,
-            onBackground = palette.primary,
-            surface = palette.background,
-            onSurface = palette.primary,
-            surfaceVariant = palette.surfaceVariant,
-            onSurfaceVariant = palette.secondary,
-            secondary = palette.cyan,
-            tertiary = palette.teal,
-            outline = palette.divider,
-            error = palette.error
-        )
-    }
-
-    CompositionLocalProvider(LocalJarvisPalette provides palette) {
+    CompositionLocalProvider(
+        LocalFridayColors provides extended,
+        LocalJarvisPalette provides palette
+    ) {
         MaterialTheme(
-            colorScheme = materialColors,
+            colorScheme = extended.toMaterialColorScheme(),
             content = content
         )
     }
+}
+
+/** Backward-compatible overload mapping dark/light boolean to default curated themes. */
+@Composable
+fun JarvisTheme(
+    isDark: Boolean,
+    content: @Composable () -> Unit
+) {
+    JarvisTheme(
+        themeId = if (isDark) FridayThemeId.OBSIDIAN_CRIMSON else FridayThemeId.ARCTIC_LIGHT,
+        content = content
+    )
 }
