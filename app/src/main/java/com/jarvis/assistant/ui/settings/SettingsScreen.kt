@@ -73,6 +73,8 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     onToggleWakeWord: (Boolean) -> Unit,
     onToggleSoundFx: (Boolean) -> Unit,
+    callAnnounceEnabled: Boolean = true,
+    onToggleCallAnnounce: (Boolean) -> Unit = {},
     onToggleTheme: (Boolean) -> Unit,
     activeThemeLabel: String = if (isDarkTheme) "Obsidian Crimson" else "Arctic Light",
     onOpenThemeSelector: () -> Unit = { onToggleTheme(!isDarkTheme) },
@@ -214,6 +216,13 @@ fun SettingsScreen(
                     label = "Sound Effects",
                     checked = soundFxEnabled,
                     onCheckedChange = onToggleSoundFx
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                SettingsToggleRow(
+                    icon = JarvisIcons.PhoneControl,
+                    label = "Call Announce (TTS)",
+                    checked = callAnnounceEnabled,
+                    onCheckedChange = onToggleCallAnnounce
                 )
                 HairlineDivider(Modifier.padding(start = 50.dp))
                 JarvisListRow(

@@ -272,6 +272,7 @@ class MainActivity : ComponentActivity() {
             val proactiveUrgentBurst by controller.prefs.proactiveUrgentBurstFlow.collectAsState()
             val proactiveQuietHours by controller.prefs.proactiveQuietHoursFlow.collectAsState()
             val callBriefingEnabled by controller.prefs.callBriefingEnabledFlow.collectAsState()
+            val callAnnounceEnabled by controller.prefs.callAnnounceEnabledFlow.collectAsState()
             val commuteModeEnabled by controller.prefs.commuteModeEnabledFlow.collectAsState()
             val focusActive by controller.prefs.focusActiveFlow.collectAsState()
             val focusLabel by controller.prefs.focusLabelFlow.collectAsState()
@@ -522,6 +523,10 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onToggleSoundFx = { enabled ->
                                     controller.setSoundFxEnabled(enabled)
+                                },
+                                callAnnounceEnabled = callAnnounceEnabled,
+                                onToggleCallAnnounce = { enabled ->
+                                    controller.prefs.setCallAnnounceEnabled(enabled)
                                 },
                                 onToggleTheme = { dark ->
                                     controller.prefs.setDarkTheme(dark)

@@ -27,7 +27,9 @@ class CallStateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
         val prefs = JarvisPreferences(context)
-        if (!prefs.isCallBriefingEnabled()) return
+        val briefingOn = prefs.isCallBriefingEnabled()
+        val announceOn = prefs.isCallAnnounceEnabled()
+        if (!briefingOn && !announceOn) return
 
         val stateStr = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: return
         @Suppress("DEPRECATION")
@@ -55,14 +57,26 @@ class CallStateReceiver : BroadcastReceiver() {
                     return
                 }
 
-                val briefing = buildCallerBriefing(context, displayName)
-                postBriefing(
-                    context = context,
-                    notifId = NOTIF_INCOMING_ID,
-                    title = if (isVip) "VIP Call: $displayName" else "Caller Briefing: $displayName",
-                    body = briefing,
-                    highPriority = isVip
-                )
+                if (announceOn) {
+                    val announceIntent = Intent(context, CallAnnounceService::class.java).apply {
+                        action = CallAnnounceService.ACTION_START_ANNOUNCE
+                        putExtra(CallAnnounceService.EXTRA_CALLER_NAME, displayName)
+                        putExtra(CallAnnounceService.EXTRA_IS_VIP, isVip)
+                        putExtra(CallAnnounceService.EXTRA_LANGUAGE, prefs.getLanguage())
+                    }
+                    runCatching { androidx.core.content.ContextCompat.startForegroundService(context, announceIntent) }
+                }
+
+                if (briefingOn) {
+                    val briefing = buildCallerBriefing(context, displayName)
+                    postBriefing(
+                        context = context,
+                        notifId = NOTIF_INCOMING_ID,
+                        title = if (isVip) "VIP Call: $displayName" else "Caller Briefing: $displayName",
+                        body = briefing,
+                        highPriority = isVip
+                    )
+                }
                 statePrefs.edit()
                     .putString(KEY_LAST_STATE, stateStr)
                     .putString(KEY_LAST_CALLER, displayName)
@@ -70,11 +84,13 @@ class CallStateReceiver : BroadcastReceiver() {
             }
 
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
+                stopAnnouncer(context)
                 statePrefs.edit().putString(KEY_LAST_STATE, stateStr).apply()
             }
 
             TelephonyManager.EXTRA_STATE_IDLE -> {
-                if (lastState == TelephonyManager.EXTRA_STATE_OFFHOOK && lastCaller.isNotBlank()) {
+                stopAnnouncer(context)
+                if (briefingOn && lastState == TelephonyManager.EXTRA_STATE_OFFHOOK && lastCaller.isNotBlank()) {
                     postBriefing(
                         context = context,
                         notifId = NOTIF_POSTCALL_ID,
@@ -89,6 +105,13 @@ class CallStateReceiver : BroadcastReceiver() {
                     .apply()
             }
         }
+    }
+
+    private fun stopAnnouncer(context: Context) {
+        val stopIntent = Intent(context, CallAnnounceService::class.java).apply {
+            action = CallAnnounceService.ACTION_STOP_ANNOUNCE
+        }
+        runCatching { context.stopService(stopIntent) }
     }
 
     private fun buildCallerBriefing(context: Context, callerName: String): String {
