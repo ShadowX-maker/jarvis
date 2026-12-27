@@ -81,4 +81,32 @@ class SentryGuardTest {
         assertTrue(SentryGuardController.formatReturnSummary(2, TriggerReason.UNPLUGGED).contains("charger nikala"))
         assertTrue(SentryGuardController.formatReturnSummary(1, TriggerReason.TOUCH).contains("screen chhui"))
     }
+
+    @Test
+    fun voiceCache_parsesSampleRateAndWritesValidWavHeader() {
+        val rate = com.jarvis.assistant.security.sentry.SentryVoiceCache.parseSampleRate("audio/L16;codec=pcm;rate=24000")
+        assertEquals(24_000, rate)
+        assertEquals(24_000, com.jarvis.assistant.security.sentry.SentryVoiceCache.parseSampleRate("audio/pcm"))
+
+        val fakePcm = ByteArray(100) { 1 }
+        val wav = com.jarvis.assistant.security.sentry.SentryVoiceCache.wrapPcm16MonoAsWav(fakePcm, 24_000)
+        assertEquals(144, wav.size)
+        assertEquals("RIFF", String(wav, 0, 4, Charsets.US_ASCII))
+        assertEquals("WAVE", String(wav, 8, 4, Charsets.US_ASCII))
+        assertEquals("data", String(wav, 36, 4, Charsets.US_ASCII))
+
+        val sampleJson = """
+            {"candidates":[{"content":{"parts":[{"inlineData":{"mimeType":"audio/L16;rate=24000","data":"AQID"}}]}}]}
+        """.trimIndent()
+        val parsed = com.jarvis.assistant.security.sentry.SentryVoiceCache.parseInlineAudio(sampleJson)
+        assertEquals("AQID", parsed?.base64Data)
+        assertEquals("audio/L16;rate=24000", parsed?.mimeType)
+    }
+
+    @Test
+    fun silentIntruderCamera_extractsExplicitLensLabels() {
+        assertEquals("FRONT", com.jarvis.assistant.security.sentry.SilentIntruderCamera.lensLabelFromPath("/data/files/intruders/intruder_123_front_c1.jpg"))
+        assertEquals("BACK", com.jarvis.assistant.security.sentry.SilentIntruderCamera.lensLabelFromPath("/data/files/intruders/intruder_123_back_c0.jpg"))
+        assertEquals("CAM", com.jarvis.assistant.security.sentry.SilentIntruderCamera.lensLabelFromPath("/data/files/intruders/old.jpg"))
+    }
 }

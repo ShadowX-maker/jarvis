@@ -68,6 +68,25 @@ class SentryGuardController private constructor(context: Context) {
 
     init {
         refreshEvents()
+        refreshVoiceCacheStatus()
+    }
+
+    fun refreshVoiceCacheStatus() {
+        _snapshot.update { it.copy(voiceCacheStatus = SentryVoiceCache.getStatusSummary(appContext)) }
+    }
+
+    fun syncFridayVoice(forceRefresh: Boolean = false, onDone: (String) -> Unit = {}) {
+        _snapshot.update { it.copy(voiceCacheStatus = "Syncing Friday's voice clips...") }
+        scope.launch {
+            val (count, err) = SentryVoiceCache.warmCache(appContext, forceRefresh)
+            val status = if (count == SentryVoiceCache.ClipKey.entries.size) {
+                SentryVoiceCache.getStatusSummary(appContext)
+            } else {
+                err ?: SentryVoiceCache.getStatusSummary(appContext)
+            }
+            _snapshot.update { it.copy(voiceCacheStatus = status) }
+            onDone(status)
+        }
     }
 
     fun refreshEvents() {
@@ -121,7 +140,7 @@ class SentryGuardController private constructor(context: Context) {
 
         val ack = "Theek hai Boss, $grace second mein Sentry Guard on kar rahi hoon. Aaram se jao."
         if (speakAck && !cfg.silentCaptureOnly) {
-            alarmPlayer.speakMessage(ack)
+            alarmPlayer.speakClipOrFallback(SentryVoiceCache.ClipKey.ARM, ack)
         }
 
         graceJob = scope.launch {
@@ -202,8 +221,9 @@ class SentryGuardController private constructor(context: Context) {
         }
 
         scope.launch {
-            val (photo1, photo2) = SilentIntruderCamera.captureFrontPhotos(
+            val (photo1, photo2) = SilentIntruderCamera.captureFrontAndBackPhotos(
                 context = appContext,
+                captureBackCamera = cfg.captureBackCamera,
                 doubleShot = cfg.doubleShotEnabled && !forceBypassArmed
             )
             dao.insert(
@@ -215,9 +235,13 @@ class SentryGuardController private constructor(context: Context) {
                 )
             )
             refreshEvents()
+            val lensInfo = listOfNotNull(
+                photo1?.let { SilentIntruderCamera.lensLabelFromPath(it.absolutePath) },
+                photo2?.let { SilentIntruderCamera.lensLabelFromPath(it.absolutePath) }
+            ).joinToString("+").ifBlank { "none" }
             logSecurityCenter(
                 title = "Sentry Alert: ${reason.label}",
-                details = "Photo captured: ${if (photo1 != null) "yes" else "no"}, silentMode=${cfg.silentCaptureOnly}",
+                details = "Captured: $lensInfo, silentMode=${cfg.silentCaptureOnly}",
                 severity = if (reason == TriggerReason.MANUAL_TEST) "INFO" else "HIGH"
             )
         }
@@ -243,6 +267,9 @@ class SentryGuardController private constructor(context: Context) {
                 eventsSinceArm = 0,
                 returnSummary = summary
             )
+        }
+        if (prevCount == 0 && by != "volume_down_x3") {
+            alarmPlayer.speakClipOrFallback(SentryVoiceCache.ClipKey.DISARM_CLEAN, summary)
         }
         scope.launch {
             if (prevCount > 0) dao.markUndismissedAsDismissed()
@@ -273,6 +300,7 @@ class SentryGuardController private constructor(context: Context) {
         silentCaptureOnly = prefs.getBoolean("silent_only", false),
         voiceWarningEnabled = prefs.getBoolean("voice_warn", true),
         doubleShotEnabled = prefs.getBoolean("double_shot", true),
+        captureBackCamera = prefs.getBoolean("capture_back", true),
         sensitivity = runCatching {
             SentrySensitivity.valueOf(prefs.getString("sensitivity", SentrySensitivity.MEDIUM.name)!!)
         }.getOrDefault(SentrySensitivity.MEDIUM),
@@ -289,6 +317,7 @@ class SentryGuardController private constructor(context: Context) {
             .putBoolean("silent_only", cfg.silentCaptureOnly)
             .putBoolean("voice_warn", cfg.voiceWarningEnabled)
             .putBoolean("double_shot", cfg.doubleShotEnabled)
+            .putBoolean("capture_back", cfg.captureBackCamera)
             .putString("sensitivity", cfg.sensitivity.name)
             .putInt("alarm_vol", cfg.alarmVolumePct)
             .putInt("grace_sec", cfg.graceSeconds)

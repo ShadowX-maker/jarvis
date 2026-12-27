@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -15,13 +16,17 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
 import java.util.Locale
+import kotlin.coroutines.resume
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Overrides Silent/Vibrate using AudioAttributes.USAGE_ALARM to emit a crisp warning siren
- * and optional spoken TTS warning ("Warning! Yeh Boss ka phone hai. Turant neeche rakh do!").
+ * Plays Friday's OWN cached voice clips (from SentryVoiceCache) over AudioAttributes.USAGE_ALARM
+ * so alerts override Silent/Vibrate without robotic overlap. Sequences voice warning FIRST, then
+ * alternating siren pulses. Falls back gracefully to native Android TTS only if uncached/offline.
  */
 class SentryAlarmPlayer(context: Context) {
 
@@ -30,6 +35,7 @@ class SentryAlarmPlayer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private var alarmJob: Job? = null
+    private var mediaPlayer: MediaPlayer? = null
     private var previousAlarmVolume: Int? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -38,60 +44,129 @@ class SentryAlarmPlayer(context: Context) {
         stop()
         boostAlarmVolume(volumePct)
 
-        if (voiceWarningEnabled) {
-            speakWarning()
-        }
-
         alarmJob = scope.launch {
-            val sampleRate = 22_050
-            val chunkSamples = sampleRate / 2 // 0.5s sweep
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-            val format = AudioFormat.Builder()
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .setSampleRate(sampleRate)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .build()
-            val bufBytes = AudioTrack.getMinBufferSize(
-                sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
-            ).coerceAtLeast(chunkSamples * 2)
-
-            val track = runCatching {
-                AudioTrack.Builder()
-                    .setAudioAttributes(attrs)
-                    .setAudioFormat(format)
-                    .setBufferSizeInBytes(bufBytes)
-                    .setTransferMode(AudioTrack.MODE_STREAM)
-                    .build()
-            }.getOrNull() ?: return@launch
-
-            val pcm = ShortArray(chunkSamples)
-            var highTone = true
             try {
-                track.play()
-                // Repeat alternating warning siren for up to ~20s or until disarmed
-                repeat(28) {
-                    if (!isActive) return@launch
-                    val freq = if (highTone) 1_180.0 else 760.0
-                    highTone = !highTone
-                    for (i in 0 until chunkSamples) {
-                        val s = sin(2.0 * PI * freq * i / sampleRate)
-                        pcm[i] = (s * 24_000.0).toInt().toShort()
+                // Step 1: Speak Friday's OWN warning cleanly FIRST (no harsh siren overlap)
+                if (voiceWarningEnabled) {
+                    val cached = SentryVoiceCache.getCachedClip(appContext, SentryVoiceCache.ClipKey.WARN)
+                    if (cached != null) {
+                        playWavFileAwait(cached)
+                    } else {
+                        speakFallbackTts("Warning! Yeh Boss ka phone hai. Turant neeche rakh do!")
+                        delay(2_600L)
                     }
-                    track.write(pcm, 0, pcm.size)
-                    delay(80L)
+                    if (!isActive) return@launch
+                }
+
+                // Step 2: Emit alternating siren sweep pulses, repeating voice warning periodically
+                val sampleRate = 22_050
+                val chunkSamples = sampleRate / 2
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val format = AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(sampleRate)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+                val bufBytes = AudioTrack.getMinBufferSize(
+                    sampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+                ).coerceAtLeast(chunkSamples * 2)
+
+                val track = runCatching {
+                    AudioTrack.Builder()
+                        .setAudioAttributes(attrs)
+                        .setAudioFormat(format)
+                        .setBufferSizeInBytes(bufBytes)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
+                        .build()
+                }.getOrNull() ?: return@launch
+
+                val pcm = ShortArray(chunkSamples)
+                var highTone = true
+                try {
+                    track.play()
+                    repeat(20) { cycle ->
+                        if (!isActive) return@launch
+                        if (voiceWarningEnabled && cycle > 0 && cycle % 6 == 0) {
+                            val clip = SentryVoiceCache.getCachedClip(appContext, SentryVoiceCache.ClipKey.WARN)
+                            if (clip != null) {
+                                runCatching { track.pause() }
+                                playWavFileAwait(clip)
+                                if (!isActive) return@launch
+                                runCatching { track.play() }
+                            }
+                        }
+                        val freq = if (highTone) 1_180.0 else 760.0
+                        highTone = !highTone
+                        for (i in 0 until chunkSamples) {
+                            val s = sin(2.0 * PI * freq * i / sampleRate)
+                            pcm[i] = (s * 24_000.0).toInt().toShort()
+                        }
+                        track.write(pcm, 0, pcm.size)
+                        delay(80L)
+                    }
+                } finally {
+                    runCatching { track.stop() }
+                    runCatching { track.release() }
                 }
             } finally {
-                runCatching { track.stop() }
-                runCatching { track.release() }
                 restoreAlarmVolume()
             }
         }
     }
 
-    fun speakMessage(text: String) {
+    /**
+     * Plays a cached Friday voice clip if available; otherwise falls back cleanly to Android TTS.
+     */
+    fun speakClipOrFallback(clip: SentryVoiceCache.ClipKey, fallbackText: String) {
+        val file = SentryVoiceCache.getCachedClip(appContext, clip)
+        if (file != null) {
+            scope.launch {
+                playWavFileAwait(file)
+            }
+        } else {
+            speakFallbackTts(fallbackText)
+        }
+    }
+
+    fun speakMessage(text: String) = speakFallbackTts(text)
+
+    private suspend fun playWavFileAwait(file: File): Boolean = suspendCancellableCoroutine { cont ->
+        val mp = MediaPlayer()
+        mediaPlayer = mp
+        fun finish(ok: Boolean) {
+            runCatching {
+                if (mp.isPlaying) mp.stop()
+                mp.release()
+            }
+            if (mediaPlayer === mp) mediaPlayer = null
+            if (cont.isActive) cont.resume(ok)
+        }
+        cont.invokeOnCancellation { finish(false) }
+
+        runCatching {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            mp.setDataSource(file.absolutePath)
+            mp.setOnCompletionListener { finish(true) }
+            mp.setOnErrorListener { _, _, _ ->
+                finish(false)
+                true
+            }
+            mp.prepare()
+            mp.start()
+        }.onFailure {
+            finish(false)
+        }
+    }
+
+    private fun speakFallbackTts(text: String) {
         val engine = tts
         if (engine != null && ttsReady) {
             dispatchSpeak(engine, text)
@@ -113,10 +188,6 @@ class SentryAlarmPlayer(context: Context) {
                 }
             }
         }
-    }
-
-    private fun speakWarning() {
-        speakMessage("Warning! Yeh Boss ka phone hai. Turant neeche rakh do!")
     }
 
     private fun dispatchSpeak(engine: TextToSpeech, text: String) {
@@ -155,6 +226,13 @@ class SentryAlarmPlayer(context: Context) {
     fun stop() {
         alarmJob?.cancel()
         alarmJob = null
+        runCatching {
+            mediaPlayer?.let {
+                if (it.isPlaying) it.stop()
+                it.release()
+            }
+        }
+        mediaPlayer = null
         runCatching { tts?.stop() }
         restoreAlarmVolume()
     }

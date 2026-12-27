@@ -8,7 +8,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.hardware.biometrics.BiometricPrompt
+import android.media.ExifInterface
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -76,6 +78,7 @@ import com.jarvis.assistant.security.sentry.IntruderEventEntity
 import com.jarvis.assistant.security.sentry.SentryGuardController
 import com.jarvis.assistant.security.sentry.SentrySensitivity
 import com.jarvis.assistant.security.sentry.SentryState
+import com.jarvis.assistant.security.sentry.SilentIntruderCamera
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.io.File
@@ -96,13 +99,14 @@ fun SentryGuardScreen(onBack: () -> Unit) {
     val cfg = snap.config
 
     var statusBanner by remember { mutableStateOf("") }
-    var fullScreenPhoto by remember { mutableStateOf<String?>(null) }
+    var fullScreenEvent by remember { mutableStateOf<IntruderEventEntity?>(null) }
+    var activeModalPath by remember { mutableStateOf<String?>(null) }
 
     val cameraPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         statusBanner = if (granted) {
-            "Camera permission granted. Silent front capture ready."
+            "Camera permission granted. Silent front+back capture ready."
         } else {
             "Camera permission denied — siren/logs will work, photos won't capture."
         }
@@ -121,6 +125,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
 
     DisposableEffect(Unit) {
         controller.refreshEvents()
+        controller.refreshVoiceCacheStatus()
         controller.startLiveMeterPreview()
         onDispose {
             controller.stopLiveMeterPreviewIfDisarmed()
@@ -405,6 +410,49 @@ fun SentryGuardScreen(onBack: () -> Unit) {
 
         Spacer(Modifier.height(12.dp))
 
+        // Friday Own Voice Cache Card (Replaces robotic Android TTS)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.surfaceVariant)
+                .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text("Friday Alert Voice", color = palette.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        snap.voiceCacheStatus.ifBlank { "Tap Sync to cache Friday's own voice offline" },
+                        color = if (snap.voiceCacheStatus.contains("ready", ignoreCase = true)) palette.success else palette.warning,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        controller.syncFridayVoice(forceRefresh = true) { msg ->
+                            statusBanner = msg
+                        }
+                    }
+                ) {
+                    Text("Sync Voice", color = palette.primary, fontSize = 11.sp)
+                }
+            }
+            Text(
+                "Caches warning, arm & welcome-back clips offline using your selected Friday voice (0 tokens per alert, plays before siren).",
+                color = palette.secondary,
+                fontSize = 11.sp
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
         // Trigger & Response Toggles
         Column(
             modifier = Modifier
@@ -425,13 +473,16 @@ fun SentryGuardScreen(onBack: () -> Unit) {
             SentryToggleRow("Screen Touch / Wake", "Detects wake, unlock, or screen touch", cfg.touchEnabled) { v ->
                 controller.updateConfig { it.copy(touchEnabled = v) }
             }
-            SentryToggleRow("Silent Capture Only", "Photo + log only (no siren or TTS warning)", cfg.silentCaptureOnly) { v ->
+            SentryToggleRow("Capture Back Camera Too", "Saves BOTH Front selfie + Back camera shots", cfg.captureBackCamera) { v ->
+                controller.updateConfig { it.copy(captureBackCamera = v) }
+            }
+            SentryToggleRow("Silent Capture Only", "Photo + log only (no siren or voice warning)", cfg.silentCaptureOnly) { v ->
                 controller.updateConfig { it.copy(silentCaptureOnly = v) }
             }
-            SentryToggleRow("Voice Warning Message", "Speaks \"Turant neeche rakh do!\" over alarm", cfg.voiceWarningEnabled) { v ->
+            SentryToggleRow("Voice Warning Message", "Plays Friday warning cleanly before siren", cfg.voiceWarningEnabled) { v ->
                 controller.updateConfig { it.copy(voiceWarningEnabled = v) }
             }
-            SentryToggleRow("Double-Shot Capture", "Snaps 2 front photos (0s & 1.5s)", cfg.doubleShotEnabled) { v ->
+            SentryToggleRow("Double-Shot Front Fallback", "If back camera is off, snaps 2 front frames (0s & 1.5s)", cfg.doubleShotEnabled) { v ->
                 controller.updateConfig { it.copy(doubleShotEnabled = v) }
             }
             SentryToggleRow("Volume Down ×3 Disarm", "Emergency silent disarm within 1 second", cfg.volumeDownEmergencyDisarm) { v ->
@@ -485,7 +536,10 @@ fun SentryGuardScreen(onBack: () -> Unit) {
             events.forEach { ev ->
                 IntruderEventCard(
                     event = ev,
-                    onView = { path -> fullScreenPhoto = path },
+                    onView = { path ->
+                        fullScreenEvent = ev
+                        activeModalPath = path
+                    },
                     onShare = { path -> shareIntruderPhoto(context, path) },
                     onDelete = { controller.deleteEvent(ev.id) }
                 )
@@ -495,9 +549,11 @@ fun SentryGuardScreen(onBack: () -> Unit) {
         Spacer(Modifier.height(24.dp))
     }
 
-    fullScreenPhoto?.let { path ->
-        val bmp = remember(path) { decodeSampledBitmap(path, 1280) }
-        Dialog(onDismissRequest = { fullScreenPhoto = null }) {
+    fullScreenEvent?.let { ev ->
+        val shots = listOfNotNull(ev.photoPath, ev.secondaryPhotoPath)
+        val shownPath = activeModalPath?.takeIf { it in shots } ?: shots.firstOrNull()
+        val bmp = remember(shownPath) { shownPath?.let { decodeSampledBitmap(it, 1280) } }
+        Dialog(onDismissRequest = { fullScreenEvent = null; activeModalPath = null }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -508,6 +564,35 @@ fun SentryGuardScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                if (shots.size > 1) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        shots.forEach { shotPath ->
+                            val selected = shotPath == shownPath
+                            val lens = SilentIntruderCamera.lensLabelFromPath(shotPath)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) palette.accent else palette.background)
+                                    .border(1.dp, if (selected) palette.accent else palette.divider, RoundedCornerShape(10.dp))
+                                    .clickable { activeModalPath = shotPath }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    lens,
+                                    color = if (selected) Color.White else palette.primary,
+                                    fontSize = 11.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
@@ -519,11 +604,14 @@ fun SentryGuardScreen(onBack: () -> Unit) {
                     Text("Image file missing.", color = palette.secondary, fontSize = 12.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { shareIntruderPhoto(context, path) }, modifier = Modifier.weight(1f)) {
+                    OutlinedButton(
+                        onClick = { shownPath?.let { shareIntruderPhoto(context, it) } },
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Text("Share", color = palette.primary)
                     }
                     Button(
-                        onClick = { fullScreenPhoto = null },
+                        onClick = { fullScreenEvent = null; activeModalPath = null },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
                     ) {
@@ -578,6 +666,8 @@ private fun IntruderEventCard(
         "MOTION" -> palette.cyan
         else -> palette.success
     }
+    val lens1 = event.photoPath?.let { SilentIntruderCamera.lensLabelFromPath(it) }
+    val lens2 = event.secondaryPhotoPath?.let { SilentIntruderCamera.lensLabelFromPath(it) }
 
     Row(
         modifier = Modifier
@@ -624,8 +714,19 @@ private fun IntruderEventCard(
                         .background(badgeColor.copy(alpha = 0.16f))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 )
-                if (event.secondaryPhotoPath != null) {
-                    Text("2 shots", color = palette.secondary, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                val lensTag = listOfNotNull(lens1, lens2).joinToString("+")
+                if (lensTag.isNotBlank()) {
+                    Text(
+                        lensTag,
+                        color = palette.primary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(palette.background)
+                            .border(1.dp, palette.divider, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
                 }
             }
             Text(fmt.format(Date(event.timestamp)), color = palette.primary, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
@@ -647,7 +748,23 @@ private fun decodeSampledBitmap(path: String, reqSize: Int): Bitmap? = runCatchi
     BitmapFactory.decodeFile(path, bounds)
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > reqSize * 2) sample *= 2
-    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+    val raw = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+
+    // Respect EXIF orientation so FRONT/BACK captures always render upright
+    val exifOrientation = runCatching {
+        ExifInterface(path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+    val degrees = when (exifOrientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+    if (degrees == 0f) return raw
+    val matrix = Matrix().apply { postRotate(degrees) }
+    val rotated = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+    if (rotated !== raw) raw.recycle()
+    rotated
 }.getOrNull()
 
 private fun shareIntruderPhoto(context: Context, path: String) {

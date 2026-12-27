@@ -38,6 +38,7 @@ data class SentryConfig(
     val silentCaptureOnly: Boolean = false,
     val voiceWarningEnabled: Boolean = true,
     val doubleShotEnabled: Boolean = true,
+    val captureBackCamera: Boolean = true,
     val sensitivity: SentrySensitivity = SentrySensitivity.MEDIUM,
     val alarmVolumePct: Int = 90,
     val graceSeconds: Int = 8,
@@ -60,6 +61,7 @@ data class SentrySnapshot(
     val liveAccelDelta: Float = 0f,
     val eventsSinceArm: Int = 0,
     val returnSummary: String? = null,
+    val voiceCacheStatus: String = "",
     val isChargingAtArm: Boolean = false,
     val config: SentryConfig = SentryConfig()
 )
