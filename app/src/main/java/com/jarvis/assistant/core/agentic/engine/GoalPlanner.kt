@@ -105,7 +105,8 @@ class GoalPlanner(context: Context) {
                 val nodes = mutableListOf<SubTaskNode>()
                 for (i in 0 until minOf(arr.size(), MAX_PLAN_STEPS)) {
                     val obj = arr[i].asJsonObject
-                    val tool = obj.get("toolName")?.asString?.trim().orEmpty().ifBlank { continue }
+                    val tool = obj.get("toolName")?.asString?.trim().orEmpty()
+                    if (tool.isBlank()) continue
                     val id = obj.get("id")?.asString?.trim().orEmpty().ifBlank { "s${i + 1}" }
                     val title = obj.get("title")?.asString?.trim().orEmpty().ifBlank { tool }
                     val args = mutableMapOf<String, String>()
