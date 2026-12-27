@@ -18,13 +18,18 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Real Multimodal Lens Vision engine for F.R.I.D.A.Y. v4.7.
- * Analyzes live camera frames and gallery images using Gemini 2.5 Flash REST Vision
- * with zero extra Gradle dependencies (OkHttp 4.12 + Gson 2.11).
+ * Real Multimodal Lens Vision engine for F.R.I.D.A.Y.
+ * Uses Gemini 2.5 Flash with thinkingBudget=0 (prevents empty text when thinking eats output tokens)
+ * and automatic fallback across Gemini vision models if a model returns 404/400/429/503/empty output.
  */
 object LensVisionHelper {
 
-    private const val VISION_MODEL = "gemini-2.5-flash"
+    internal val VISION_MODELS = listOf(
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-1.5-flash"
+    )
     private const val MAX_DIMENSION_PX = 1024
     private const val JPEG_QUALITY = 82
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
@@ -51,7 +56,52 @@ object LensVisionHelper {
         val prompt = buildLensPrompt(mode, question)
         val b64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
 
-        val body = JsonObject().apply {
+        var lastError: String? = null
+        for (model in VISION_MODELS) {
+            val body = buildVisionRequestBody(model = model, prompt = prompt, jpegBase64 = b64)
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey"
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .post(body.toString().toRequestBody(JSON_MEDIA))
+                    .build()
+                httpClient.newCall(req).execute().use { resp ->
+                    val raw = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        val msg = parseApiErrorMessage(raw, resp.code)
+                        lastError = "[$model] $msg"
+                        // If key itself is invalid (401/403), don't waste calls on fallback models
+                        if (resp.code == 401 || resp.code == 403 || msg.contains("API key invalid", ignoreCase = true)) {
+                            return Result.failure(IllegalStateException(msg))
+                        }
+                        if (shouldFallbackToNextModel(resp.code, raw)) {
+                            return@use
+                        }
+                        return Result.failure(IllegalStateException(msg))
+                    }
+                    val parsed = parseGeminiVisionResponse(raw)
+                    if (parsed.isNullOrBlank()) {
+                        lastError = "[$model] Empty response returned."
+                        return@use
+                    }
+                    val finalText = if (AutoMemoryExtractor.containsSensitiveSecret(parsed)) {
+                        "Sensitive text (OTP/PIN/card/password) detected and hidden for your safety."
+                    } else {
+                        parsed
+                    }
+                    return Result.success(finalText)
+                }
+            } catch (t: Throwable) {
+                lastError = "[$model] ${t.message ?: "Network error"}"
+            }
+        }
+        return Result.failure(
+            IllegalStateException(lastError ?: "No visual explanation returned. Try holding the camera steadier.")
+        )
+    }
+
+    internal fun buildVisionRequestBody(model: String, prompt: String, jpegBase64: String): JsonObject =
+        JsonObject().apply {
             add(
                 "contents",
                 JsonArray().apply {
@@ -67,7 +117,7 @@ object LensVisionHelper {
                                                 "inline_data",
                                                 JsonObject().apply {
                                                     addProperty("mime_type", "image/jpeg")
-                                                    addProperty("data", b64)
+                                                    addProperty("data", jpegBase64)
                                                 }
                                             )
                                         }
@@ -82,32 +132,22 @@ object LensVisionHelper {
                 "generationConfig",
                 JsonObject().apply {
                     addProperty("temperature", 0.25)
-                    addProperty("maxOutputTokens", 512)
+                    addProperty("maxOutputTokens", 1024)
+                    // Gemini 2.5 models enable thinking by default, which can consume maxOutputTokens
+                    // and return empty visible parts unless thinkingBudget is set to 0.
+                    if (model.startsWith("gemini-2.5")) {
+                        add("thinkingConfig", JsonObject().apply { addProperty("thinkingBudget", 0) })
+                    }
                 }
             )
         }
 
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$VISION_MODEL:generateContent?key=$cleanKey"
-        return runCatching {
-            val req = Request.Builder()
-                .url(url)
-                .post(body.toString().toRequestBody(JSON_MEDIA))
-                .build()
-            httpClient.newCall(req).execute().use { resp ->
-                val raw = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    val msg = parseApiErrorMessage(raw, resp.code)
-                    error(msg)
-                }
-                val parsed = parseGeminiVisionResponse(raw)
-                    ?: error("No visual explanation returned. Try holding the camera steadier.")
-                if (AutoMemoryExtractor.containsSensitiveSecret(parsed)) {
-                    "Sensitive text (OTP/PIN/card/password) detected and hidden for your safety."
-                } else {
-                    parsed
-                }
-            }
+    internal fun shouldFallbackToNextModel(httpCode: Int, rawBody: String): Boolean {
+        if (httpCode in listOf(400, 404, 429, 500, 502, 503, 504)) {
+            if (httpCode == 400 && rawBody.contains("API_KEY_INVALID", ignoreCase = true)) return false
+            return true
         }
+        return false
     }
 
     fun compressBitmapToJpeg(bitmap: Bitmap): ByteArray {
@@ -180,7 +220,10 @@ object LensVisionHelper {
                 ?.getAsJsonObject("content")
                 ?.getAsJsonArray("parts") ?: return null
             val text = parts.mapNotNull { el ->
-                el.asJsonObject.get("text")?.asString?.trim()
+                val obj = el.asJsonObject
+                // Skip hidden thought parts returned by Gemini 2.5 reasoning models
+                if (obj.get("thought")?.asBoolean == true) return@mapNotNull null
+                obj.get("text")?.asString?.trim()
             }.filter { it.isNotEmpty() }.joinToString("\n")
             text.ifBlank { null }
         }.getOrNull()

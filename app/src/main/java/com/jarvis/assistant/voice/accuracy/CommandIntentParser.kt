@@ -97,6 +97,28 @@ object CommandIntentParser {
             else -> null
         }
 
+        // Natural-Language Sentry Guard Arm/Disarm (Anti-Touch Intruder Guard)
+        if (isSentryDisarmPhrase(lower)) {
+            return ParsedCommand(
+                rawText = raw,
+                normalizedText = normalized,
+                intent = "sentry_disarm",
+                riskLevel = RiskLevel.SENSITIVE,
+                confidence = 0.90f,
+                requiresConfirmation = false
+            )
+        }
+        if (isSentryArmPhrase(lower)) {
+            return ParsedCommand(
+                rawText = raw,
+                normalizedText = normalized,
+                intent = "sentry_arm",
+                riskLevel = RiskLevel.LOW,
+                confidence = 0.91f,
+                requiresConfirmation = false
+            )
+        }
+
         // Voice Unlock (Sensitive)
         if (lower.contains("unlock") || lower.contains("kholo phone") || lower.contains("phone khol")) {
             return ParsedCommand(
@@ -226,5 +248,37 @@ object CommandIntentParser {
             System.arraycopy(curr, 0, prev, 0, prev.size)
         }
         return prev[b.length]
+    }
+
+    /**
+     * Detects natural-language Sentry Guard arm phrases without requiring robotic keywords.
+     * Supports Hinglish, Hindi, English, and Gujarati contextual phrasing.
+     */
+    fun isSentryArmPhrase(lower: String): Boolean {
+        val phrases = listOf(
+            "dhyaan rakhna", "dhyan rakhna", "dhyan rakhjo", "dhyan rakho",
+            "koi chhuye nahi", "koi chhune na", "koi touch na", "koi dekhe nahi",
+            "phone sambhal lena", "phone sambhalna", "phone sambhal",
+            "charge mein rakh", "charge pe rakh", "charging pe rakh", "charging mein rakh",
+            "paani peene ja raha", "pani peene ja raha", "bahar ja raha", "bahaar ja raha",
+            "thodi der ja raha", "washroom ja raha", "kitchen ja raha",
+            "guard my phone", "watch my phone", "keep an eye on my phone",
+            "anti touch on", "sentry guard on", "sentry on", "touch guard on",
+            "ध्यान रखना", "कोई छुए नहीं", "फ़ोन संभाल लेना", "फोन संभाल लेना"
+        )
+        return phrases.any { lower.contains(it) }
+    }
+
+    /**
+     * Detects natural-language Sentry Guard disarm phrases.
+     */
+    fun isSentryDisarmPhrase(lower: String): Boolean {
+        val phrases = listOf(
+            "main aa gaya", "mai aa gaya", "me aa gaya", "i am back", "i'm back",
+            "guard band", "sentry band", "sentry off", "touch guard off", "anti touch off",
+            "stand down", "disarm sentry", "disarm guard", "alarm band", "siren band",
+            "मैं आ गया", "गार्ड बंद"
+        )
+        return phrases.any { lower.contains(it) }
     }
 }

@@ -69,6 +69,14 @@ class JarvisAccessibilityService : AccessibilityService() {
             type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
         ) {
             com.jarvis.assistant.accessibility.action.UiSettler.onContentChanged()
+            if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                runCatching {
+                    val sentry = com.jarvis.assistant.security.sentry.SentryGuardController.getInstance(applicationContext)
+                    if (sentry.snapshot.value.state == com.jarvis.assistant.security.sentry.SentryState.ARMED) {
+                        sentry.onScreenInteraction()
+                    }
+                }
+            }
         }
     }
 

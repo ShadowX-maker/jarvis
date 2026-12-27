@@ -2,5 +2,6 @@
 <paths>
     <cache-path name="shared_cache" path="." />
     <files-path name="friday_internal_docs" path="FRIDAY/" />
+    <files-path name="friday_intruders" path="intruders/" />
     <external-files-path name="friday_docs" path="Documents/FRIDAY/" />
 </paths>

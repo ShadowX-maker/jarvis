@@ -93,7 +93,8 @@ fun SecurityCenterScreen(
     onOpenPermissionAudit: () -> Unit = {},
     onTriggerLockdown: () -> Unit = {},
     onOpenVoiceUnlock: () -> Unit = {},
-    onOpenVoiceProfiles: () -> Unit = {}
+    onOpenVoiceProfiles: () -> Unit = {},
+    onOpenSentryGuard: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
@@ -325,6 +326,33 @@ fun SecurityCenterScreen(
                     )
                 }
                 Text("Open →", color = palette.success, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        JarvisCard(elevated = false) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenSentryGuard)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Sentry Guard (Anti-Touch)",
+                        color = palette.primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Motion · Charger Unplug · Silent intruder front photo",
+                        color = palette.secondary,
+                        fontSize = 11.sp
+                    )
+                }
+                Text("Open →", color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

@@ -52,4 +52,33 @@ class LensVisionHelperTest {
             ).contains("API key invalid")
         )
     }
+
+    @Test
+    fun buildVisionRequestBody_disablesThinkingOnGemini25AndSkipsThoughtParts() {
+        val req25 = LensVisionHelper.buildVisionRequestBody("gemini-2.5-flash", "describe", "AAAA")
+        val genCfg25 = req25.getAsJsonObject("generationConfig")
+        assertEquals(0, genCfg25.getAsJsonObject("thinkingConfig").get("thinkingBudget").asInt)
+        assertEquals(1024, genCfg25.get("maxOutputTokens").asInt)
+
+        val req20 = LensVisionHelper.buildVisionRequestBody("gemini-2.0-flash", "describe", "AAAA")
+        assertNull(req20.getAsJsonObject("generationConfig").get("thinkingConfig"))
+
+        val withThought = """
+            {
+              "candidates": [{
+                "content": {
+                  "parts": [
+                    {"text": "internal reasoning...", "thought": true},
+                    {"text": "This is a mechanical keyboard."}
+                  ]
+                }
+              }]
+            }
+        """.trimIndent()
+        assertEquals("This is a mechanical keyboard.", LensVisionHelper.parseGeminiVisionResponse(withThought))
+
+        assertTrue(LensVisionHelper.shouldFallbackToNextModel(404, ""))
+        assertTrue(LensVisionHelper.shouldFallbackToNextModel(429, ""))
+        assertTrue(!LensVisionHelper.shouldFallbackToNextModel(400, """{"error":{"status":"API_KEY_INVALID"}}"""))
+    }
 }

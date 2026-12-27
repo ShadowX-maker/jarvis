@@ -32,6 +32,8 @@ class LocalIntentRouter(private val context: Context) {
         BATTERY,
         FILE_SEARCH,
         RIDE_PREP,
+        SENTRY_ARM,
+        SENTRY_DISARM,
         NONE
     }
 
@@ -43,6 +45,8 @@ class LocalIntentRouter(private val context: Context) {
         val text = when (kind) {
             LocalKind.LOCK_PHONE -> LockController.lockScreen().message
             LocalKind.UNLOCK_PHONE -> PatternUnlockEngine.unlock(appContext).message
+            LocalKind.SENTRY_ARM -> com.jarvis.assistant.security.sentry.SentryGuardController.getInstance(appContext).arm(speakAck = true)
+            LocalKind.SENTRY_DISARM -> com.jarvis.assistant.security.sentry.SentryGuardController.getInstance(appContext).disarm(by = "voice")
             LocalKind.MUSIC_CONTROL -> {
                 val parsed = CommandIntentParser.parse(prompt)
                 val res = when {
@@ -113,6 +117,8 @@ class LocalIntentRouter(private val context: Context) {
             if (lower.contains(" and ") && lower.split(" and ").size >= 3) return LocalKind.NONE
 
             return when {
+                CommandIntentParser.isSentryDisarmPhrase(lower) -> LocalKind.SENTRY_DISARM
+                CommandIntentParser.isSentryArmPhrase(lower) -> LocalKind.SENTRY_ARM
                 lower.contains("unlock phone") || lower.contains("phone unlock") -> LocalKind.UNLOCK_PHONE
                 (lower.contains("lock phone") || lower.contains("phone lock") || lower.contains("screen lock")) -> LocalKind.LOCK_PHONE
                 lower.contains("battery") || lower.contains("charge kitna") -> LocalKind.BATTERY
@@ -131,8 +137,10 @@ class LocalIntentRouter(private val context: Context) {
 
         /** Maps a local command kind to its required Voice ID permission. */
         fun requiredVoicePermission(kind: LocalKind): com.jarvis.assistant.security.voiceid.data.VoicePermission? = when (kind) {
-            LocalKind.LOCK_PHONE, LocalKind.UNLOCK_PHONE ->
+            LocalKind.LOCK_PHONE, LocalKind.UNLOCK_PHONE, LocalKind.SENTRY_DISARM ->
                 com.jarvis.assistant.security.voiceid.data.VoicePermission.DEVICE_LOCK_UNLOCK
+            LocalKind.SENTRY_ARM ->
+                com.jarvis.assistant.security.voiceid.data.VoicePermission.ALARM_TIMER_TIME_BATTERY
             LocalKind.MUSIC_CONTROL ->
                 com.jarvis.assistant.security.voiceid.data.VoicePermission.MUSIC_MEDIA_CONTROL
             LocalKind.TIME_DATE, LocalKind.BATTERY ->
