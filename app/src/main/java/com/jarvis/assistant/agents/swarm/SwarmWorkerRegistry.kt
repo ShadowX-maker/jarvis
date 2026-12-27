@@ -54,6 +54,11 @@ class SwarmWorkerRegistry(
                         res.latencyMs,
                         res.source
                     )
+                    is AgentResult.Partial -> AgentResult.Partial(
+                        res.data.combinedAnswer.ifBlank { "Found ${res.data.sources.size} source(s) for $topic." },
+                        res.warning,
+                        res.latencyMs
+                    )
                     is AgentResult.Failure -> res
                 }
             }
@@ -70,6 +75,7 @@ class SwarmWorkerRegistry(
                 val res = documentAgent.execute(DocumentAgent.DocumentRequest(report, format))
                 when (res) {
                     is AgentResult.Success -> AgentResult.Success("Created ${res.data.fileName}", res.latencyMs, res.source)
+                    is AgentResult.Partial -> AgentResult.Partial("Created ${res.data.fileName}", res.warning, res.latencyMs)
                     is AgentResult.Failure -> res
                 }
             }
@@ -99,6 +105,7 @@ class SwarmWorkerRegistry(
                     val res = whatsAppAgent.execute(WhatsAppAgent.WhatsAppCommand.SummarizeUnread(5))
                     when (res) {
                         is AgentResult.Success -> AgentResult.Success(res.data.summary, res.latencyMs, res.source)
+                        is AgentResult.Partial -> AgentResult.Partial(res.data.summary, res.warning, res.latencyMs)
                         is AgentResult.Failure -> res
                     }
                 }
@@ -150,6 +157,7 @@ class SwarmWorkerRegistry(
                 )
                 when (res) {
                     is AgentResult.Success -> AgentResult.Success(res.data.message, res.latencyMs, res.source)
+                    is AgentResult.Partial -> AgentResult.Partial(res.data.message, res.warning, res.latencyMs)
                     is AgentResult.Failure -> res
                 }
             }

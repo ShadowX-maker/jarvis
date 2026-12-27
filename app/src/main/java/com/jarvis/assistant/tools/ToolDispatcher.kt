@@ -1791,9 +1791,10 @@ class ToolDispatcher(
         results.forEach { (id, res) ->
             summaryArr.add(JsonObject().apply {
                 addProperty("task_id", id)
-                addProperty("ok", res is AgentResult.Success)
+                addProperty("ok", res.isSuccess)
                 addProperty("summary", when (res) {
                     is AgentResult.Success -> res.data
+                    is AgentResult.Partial -> res.data
                     is AgentResult.Failure -> res.message
                 })
             })
@@ -1802,7 +1803,7 @@ class ToolDispatcher(
             addProperty("ok", true)
             addProperty("task_count", tasks.size)
             add("results", summaryArr)
-            addProperty("message", "Parallel swarm finished ${results.count { it.value is AgentResult.Success }}/${tasks.size} tasks.")
+            addProperty("message", "Parallel swarm finished ${results.count { it.value.isSuccess }}/${tasks.size} tasks.")
         }
     }
 
@@ -1818,6 +1819,7 @@ class ToolDispatcher(
         }
         return when (res) {
             is AgentResult.Success -> res.data.toJson()
+            is AgentResult.Partial -> res.data.toJson()
             is AgentResult.Failure -> fail(res.code, res.message)
         }
     }

@@ -244,7 +244,7 @@ object PatternUnlockEngine {
         val info = wm.connectionInfo ?: return false
         val ssid = info.ssid?.removeSurrounding("\"").orEmpty()
         if (ssid.isBlank() || ssid == "<unknown ssid>") return false
-        val trusted = SecurityDatabase.getInstance(context).dao.getTrustedWifi(ssid)
+        val trusted = SecurityDatabase.getInstance(context).dao.findTrustedWifi(ssid)
         trusted != null
     }.getOrDefault(false)
 

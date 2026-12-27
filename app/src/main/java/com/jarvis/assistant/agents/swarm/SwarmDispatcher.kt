@@ -168,6 +168,11 @@ class SwarmDispatcher(
                                     elapsedMs = elapsed,
                                     shortSummary = outcome.data.take(80)
                                 )
+                                is AgentResult.Partial -> statusMap[task.id]!!.copy(
+                                    state = AgentWorkerState.COMPLETED,
+                                    elapsedMs = elapsed,
+                                    shortSummary = outcome.data.take(80)
+                                )
                                 is AgentResult.Failure -> statusMap[task.id]!!.copy(
                                     state = AgentWorkerState.FAILED,
                                     elapsedMs = elapsed,
