@@ -66,6 +66,7 @@ fun MemoryView(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onOpenKnowledgeGraph: () -> Unit,
+    onOpenMemoryVault: () -> Unit = {},
     onClearAll: () -> Unit,
     onBack: () -> Unit,
     onSelectNavTab: (JarvisNavTab) -> Unit
@@ -118,15 +119,27 @@ fun MemoryView(
                     Spacer(modifier = Modifier.width(10.dp))
                     Text("Memory", style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold), color = palette.primary)
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.accentContainer)
-                        .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
-                        .clickable(onClick = onOpenKnowledgeGraph)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text("Graph", style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.cyan)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.accentContainer)
+                            .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                            .clickable(onClick = onOpenMemoryVault)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("Vault", style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.accent)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.accentContainer)
+                            .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                            .clickable(onClick = onOpenKnowledgeGraph)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("Graph", style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.cyan)
+                    }
                 }
             }
 

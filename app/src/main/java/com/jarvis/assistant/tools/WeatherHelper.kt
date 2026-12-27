@@ -39,10 +39,7 @@ object WeatherHelper {
     private const val KEY_TIME = "updated_ms"
     private const val CACHE_TTL_MS = 30 * 60_000L
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(5, TimeUnit.SECONDS)
-        .build()
+    private val httpClient get() = com.jarvis.assistant.core.HttpClientPool.shared
 
     fun getCached(context: Context): WeatherSnapshot? {
         val sp = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

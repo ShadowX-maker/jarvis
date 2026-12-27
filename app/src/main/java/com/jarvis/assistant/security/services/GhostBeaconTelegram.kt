@@ -26,11 +26,7 @@ object GhostBeaconTelegram {
     private const val QUEUE_DIR = "ghost_queue"
     private const val QUEUE_FILE = "pending.json"
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(25, TimeUnit.SECONDS)
-        .build()
+    private val httpClient get() = com.jarvis.assistant.core.HttpClientPool.researchClient
 
     data class QueueItem(
         val type: String, // "message" | "photo" | "audio"

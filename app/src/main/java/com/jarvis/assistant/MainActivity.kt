@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
         VOICE_PICKER,
         USER_NAME,
         MEMORY,
+        MEMORY_VAULT,
         SKILLS,
         HISTORY,
         PROACTIVE,
@@ -237,6 +238,8 @@ class MainActivity : ComponentActivity() {
             } else storedThemeId
             val securityBriefing by securityVm.briefingSummary.collectAsState()
             val swarmSnapshot by com.jarvis.assistant.tools.ToolDispatcher.swarmStateFlow.collectAsState()
+            val agenticController = remember { com.jarvis.assistant.core.agentic.engine.AutonomousLoopController.getInstance(applicationContext) }
+            val agenticSnapshot by agenticController.snapshot.collectAsState()
             val contextMode by contextVm.activeMode.collectAsState()
             val latestDocument by com.jarvis.assistant.documents.DocumentStorage.latestDoc.collectAsState()
             val recentDocs by com.jarvis.assistant.documents.DocumentStorage.recentDocs.collectAsState()
@@ -340,6 +343,7 @@ class MainActivity : ComponentActivity() {
                         Route.CONTEXT_AUTOMATION -> Route.ROUTINES
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE, Route.THEME_SELECTOR -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                        Route.MEMORY_VAULT -> Route.MEMORY
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                         Route.SPLASH, Route.HOME -> Route.HOME
                     }
@@ -620,9 +624,14 @@ class MainActivity : ComponentActivity() {
                                     runCatching { backupImportLauncher.launch(arrayOf("application/json", "text/*")) }
                                 },
                                 onOpenKnowledgeGraph = { route = Route.KNOWLEDGE },
+                                onOpenMemoryVault = { route = Route.MEMORY_VAULT },
                                 onClearAll = { controller.memoryStore.clearAll() },
                                 onBack = { route = Route.HOME },
                                 onSelectNavTab = navigateTab
+                            )
+
+                            Route.MEMORY_VAULT -> com.jarvis.assistant.core.agentic.ui.MemoryVaultScreen(
+                                onBack = { route = Route.MEMORY }
                             )
 
                             Route.SKILLS -> SkillsView(
@@ -1035,6 +1044,27 @@ class MainActivity : ComponentActivity() {
                                 snapshot = snap,
                                 onAbort = { com.jarvis.assistant.tools.ToolDispatcher.abortActiveSwarm() },
                                 onDismiss = { com.jarvis.assistant.tools.ToolDispatcher.dismissActiveSwarm() }
+                            )
+                        }
+                    }
+
+                    agenticSnapshot?.let { snap ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .padding(
+                                    start = 14.dp,
+                                    end = 14.dp,
+                                    top = if (swarmSnapshot != null) 180.dp else 56.dp
+                                )
+                        ) {
+                            com.jarvis.assistant.core.agentic.ui.AgenticPlanOverlayCard(
+                                snapshot = snap,
+                                onTogglePause = { agenticController.togglePause() },
+                                onAbort = { agenticController.abort() },
+                                onConfirmStep = { ok -> agenticController.confirmActiveStep(ok) },
+                                onDismiss = { agenticController.dismiss() }
                             )
                         }
                     }

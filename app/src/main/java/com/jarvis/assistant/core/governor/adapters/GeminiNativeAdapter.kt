@@ -56,6 +56,9 @@ class GeminiNativeAdapter : LlmProviderAdapter {
             add("generationConfig", JsonObject().apply {
                 addProperty("temperature", request.temperature)
                 addProperty("maxOutputTokens", effectiveMaxTokens)
+                if (config.modelName.startsWith("gemini-2.5")) {
+                    add("thinkingConfig", JsonObject().apply { addProperty("thinkingBudget", 0) })
+                }
             })
         }
 

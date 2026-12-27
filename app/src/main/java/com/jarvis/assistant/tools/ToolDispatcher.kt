@@ -43,7 +43,9 @@ import com.jarvis.assistant.google_workspace.GoogleAuthManager
 import com.jarvis.assistant.google_workspace.GoogleCalendarService
 import com.jarvis.assistant.media.MediaControlManager
 import com.jarvis.assistant.rides.RideBookingAgent
+import com.jarvis.assistant.core.agentic.engine.AutonomousLoopController
 import com.jarvis.assistant.security.lock.LockController
+import com.jarvis.assistant.security.sentry.SentryGuardController
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +57,7 @@ import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -169,12 +172,13 @@ class ToolDispatcher(
         var retried = false
         if (ToolRetryEngine.shouldRetry(name, result) && !cancelled.get()) {
             retried = true
-            runCatching { Thread.sleep(450L) }
+            runCatching { Thread.sleep(220L) }
             if (!cancelled.get()) {
                 result = runOnce()
             }
         }
         result = ToolRetryEngine.enrichFailure(name, result, retried)
+        result = ToolOutputCompactor.compact(name, result)
         if (nearLimit) {
             result.addProperty("step_warning", "Approaching 25-step limit ($stepsUsed/25). Finish efficiently or ask user.")
         }
@@ -268,7 +272,7 @@ class ToolDispatcher(
                 userConfirmed = args.bool("user_confirmed", false),
                 simSlot = args.optInt("sim_slot")
             )
-            "get_device_status" -> directTools.getDeviceStatus()
+            "get_device_status" -> cachedToolCall("get_device_status", 15_000L) { directTools.getDeviceStatus() }
             "open_settings_panel" -> directTools.openSettingsPanel(args.str("panel"))
             "send_whatsapp_message" -> directTools.sendWhatsappMessage(
                 recipient = args.str("recipient"),
@@ -449,7 +453,16 @@ class ToolDispatcher(
                 recipientName = args.str("recipient_name"),
                 userConfirmed = args.bool("user_confirmed", false)
             )
-            "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
+            "tavily_search" -> {
+                val query = args.str("query")
+                val includeImages = args.bool("include_images", true)
+                val cacheKey = "tavily:${query.trim().lowercase(Locale.US)}:$includeImages"
+                cachedToolCall(cacheKey, 30 * 60_000L) { TavilySearchHelper.search(prefs, query, includeImages) }
+            }
+            "arm_sentry_guard" -> handleArmSentryGuard()
+            "disarm_sentry_guard" -> handleDisarmSentryGuard()
+            "sentry_status" -> handleSentryStatus()
+            "run_agentic_goal" -> handleRunAgenticGoal(args.str("goal"))
             "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
             "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)
             "search_doc_brain" -> DocBrainIndexer.search(appContext, prefs, args.str("query"))
@@ -1477,6 +1490,27 @@ class ToolDispatcher(
 
     private fun handleScanPhishingUrl(input: String): JsonObject {
         if (input.isBlank()) return fail("invalid_arg", "Provide the suspicious URL, SMS, or message to scan.")
+        val fast = LocalPhishingFastCheck.inspect(input)
+        if (fast.resolvedLocally) {
+            SecurityViewModel.getInstance(appContext).logEvent(
+                category = SecurityCategory.PHISHING,
+                severity = when (fast.verdict) {
+                    "DANGEROUS" -> SecuritySeverity.HIGH
+                    "SUSPICIOUS" -> SecuritySeverity.MEDIUM
+                    else -> SecuritySeverity.INFO
+                },
+                title = "Fast phishing check: ${fast.verdict} (${fast.riskScore}/100)",
+                details = "${fast.reason} [0 tokens]"
+            )
+            return JsonObject().apply {
+                addProperty("ok", true)
+                addProperty("risk_score", fast.riskScore)
+                addProperty("verdict", fast.verdict)
+                addProperty("reason", fast.reason)
+                addProperty("fast_path_local", true)
+                addProperty("action", if (fast.verdict == "DANGEROUS") "Do NOT open or reply. Delete/block sender." else "Looks safe.")
+            }
+        }
         val res = PhishingAnalyzer.analyze(prefs, input)
         SecurityViewModel.getInstance(appContext).logEvent(
             category = SecurityCategory.PHISHING,
@@ -1893,6 +1927,72 @@ class ToolDispatcher(
         val arr = runCatching { getAsJsonArray(key) }.getOrNull() ?: return emptyList()
         return arr.mapNotNull { el ->
             runCatching { el.asString.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private data class CachedToolResult(val json: String, val expiresAtMs: Long)
+    private val toolMicroCache = ConcurrentHashMap<String, CachedToolResult>()
+
+    private fun cachedToolCall(cacheKey: String, ttlMs: Long, loader: () -> JsonObject): JsonObject {
+        val now = System.currentTimeMillis()
+        toolMicroCache[cacheKey]?.let { entry ->
+            if (now < entry.expiresAtMs) {
+                return runCatching {
+                    com.google.gson.JsonParser.parseString(entry.json).asJsonObject.apply {
+                        addProperty("cached_local", true)
+                    }
+                }.getOrElse { loader() }
+            }
+        }
+        val fresh = loader()
+        if (!fresh.has("ok") || fresh.get("ok").asBoolean) {
+            if (toolMicroCache.size > 48) {
+                toolMicroCache.entries.removeIf { now >= it.value.expiresAtMs }
+            }
+            toolMicroCache[cacheKey] = CachedToolResult(fresh.toString(), now + ttlMs)
+        }
+        return fresh
+    }
+
+    private fun handleArmSentryGuard(): JsonObject {
+        val msg = SentryGuardController.getInstance(appContext).arm(speakAck = true)
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("state", "ARMING_GRACE")
+            addProperty("grace_seconds", 8)
+            addProperty("message", msg)
+        }
+    }
+
+    private fun handleDisarmSentryGuard(): JsonObject {
+        val summary = SentryGuardController.getInstance(appContext).disarm(by = "voice")
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("state", "DISARMED")
+            addProperty("message", summary)
+        }
+    }
+
+    private fun handleSentryStatus(): JsonObject {
+        val snap = SentryGuardController.getInstance(appContext).snapshot.value
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("state", snap.state.name)
+            addProperty("events_since_arm", snap.eventsSinceArm)
+            addProperty("last_trigger_reason", snap.lastTriggerReason?.name ?: "NONE")
+            addProperty("message", "Sentry Guard is ${snap.state.name} (${snap.eventsSinceArm} events since arm).")
+        }
+    }
+
+    private fun handleRunAgenticGoal(goal: String): JsonObject {
+        if (goal.isBlank()) return fail("missing_goal", "Provide the multi-step goal for the autonomous agent.")
+        val controller = AutonomousLoopController.getInstance(appContext)
+        controller.startGoal(goal) { tName, tArgs -> executeTool(tName, tArgs) }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("status", "PLANNING")
+            addProperty("goal", goal)
+            addProperty("message", "Autonomous agentic plan started. Live progress and confirmation gates are visible on the HUD.")
         }
     }
 

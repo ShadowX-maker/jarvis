@@ -3,13 +3,12 @@ package com.jarvis.assistant.data
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.jarvis.assistant.core.HttpClientPool
 import com.jarvis.assistant.tools.BlockedApps
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * Dual-Side Auto-Memory Engine for F.R.I.D.A.Y. v4.0.
@@ -37,10 +36,7 @@ object AutoMemoryExtractor {
         "project", "people", "goal", "habit", "preference", "watchlist", "general"
     )
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .build()
+    private val httpClient get() = HttpClientPool.shared
 
     private val EXPLICIT_REMEMBER_PATTERNS = listOf(
         Regex("\\byaad\\s+rakh(?:na|o|lo|le|iye)?\\b", RegexOption.IGNORE_CASE),
@@ -185,6 +181,7 @@ object AutoMemoryExtractor {
                     JsonObject().apply {
                         addProperty("temperature", 0.1)
                         addProperty("maxOutputTokens", 512)
+                        add("thinkingConfig", JsonObject().apply { addProperty("thinkingBudget", 0) })
                     }
                 )
             }

@@ -105,21 +105,6 @@ object ToolDeclarations {
 
             add(
                 decl(
-                    "media_control",
-                    "Control active media playback.",
-                    props = mapOf(
-                        "action" to prop(
-                            "string",
-                            "Media action",
-                            listOf("play", "pause", "play_pause", "next", "previous", "stop")
-                        )
-                    ),
-                    required = listOf("action")
-                )
-            )
-
-            add(
-                decl(
                     "set_volume",
                     "Set or adjust media volume.",
                     props = mapOf(
@@ -654,22 +639,6 @@ object ToolDeclarations {
 
             add(
                 decl(
-                    "get_calendar_events",
-                    "Read upcoming events from the user's Android calendar (read-only).",
-                    props = mapOf("days_ahead" to prop("integer", "Number of days ahead to inspect (1..7, default 1)"))
-                )
-            )
-
-            add(
-                decl(
-                    "search_files",
-                    "Search files inside the user-selected Documents folder (SAF, privacy-safe). Returns matching filenames, sizes, and short text snippets for small text/markdown files.",
-                    props = mapOf("query" to prop("string", "Filename keyword to search (empty lists files)"))
-                )
-            )
-
-            add(
-                decl(
                     "get_clipboard_text",
                     "Read the current clipboard text on demand (automatically scrubs OTPs and payment card numbers)."
                 )
@@ -1070,6 +1039,32 @@ object ToolDeclarations {
                     "Decompose a complex multi-part request (3-5 tasks) into a parallel DAG and run independent sub-agents concurrently.",
                     props = mapOf("command" to prop("string", "Full multi-part user command to decompose and execute")),
                     required = listOf("command")
+                )
+            )
+            add(
+                decl(
+                    "run_agentic_goal",
+                    "Run an autonomous multi-step PLAN -> ACT -> VERIFY -> RECOVER workflow for dependent cross-app goals (e.g., find email PDF, summarize, draft WhatsApp).",
+                    props = mapOf("goal" to prop("string", "Natural-language multi-step goal for the autonomous agentic brain")),
+                    required = listOf("goal")
+                )
+            )
+            add(
+                decl(
+                    "arm_sentry_guard",
+                    "Arm anti-touch Sentry Guard with an 8-second grace countdown (use when Boss says 'charge mein rakh raha hoon dhyaan rakhna', 'watch my phone', etc.)."
+                )
+            )
+            add(
+                decl(
+                    "disarm_sentry_guard",
+                    "Disarm Sentry Guard and return a summary of any intruder events recorded while Boss was away."
+                )
+            )
+            add(
+                decl(
+                    "sentry_status",
+                    "Check current Sentry Guard state (DISARMED/ARMING_GRACE/ARMED/TRIGGERED) and intruder event count."
                 )
             )
             add(

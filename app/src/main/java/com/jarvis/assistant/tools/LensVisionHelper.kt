@@ -34,10 +34,7 @@ object LensVisionHelper {
     private const val JPEG_QUALITY = 82
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .build()
+    private val httpClient get() = com.jarvis.assistant.core.HttpClientPool.researchClient
 
     fun analyzeImageJpeg(
         apiKey: String,

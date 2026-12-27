@@ -45,10 +45,7 @@ object SentryVoiceCache {
         "gemini-2.5-pro-preview-tts"
     )
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
-    private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .build()
+    private val httpClient get() = com.jarvis.assistant.core.HttpClientPool.researchClient
 
     fun getCacheDir(context: Context): File =
         File(context.applicationContext.filesDir, "sentry_audio").apply { if (!exists()) mkdirs() }
