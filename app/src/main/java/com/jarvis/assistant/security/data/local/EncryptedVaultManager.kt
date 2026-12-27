@@ -80,6 +80,15 @@ class EncryptedVaultManager(context: Context) {
     fun setSimHash(hash: String) = vault.edit().putString(KEY_SIM_HASH, hash).apply()
     fun getSimHash(): String = vault.getString(KEY_SIM_HASH, "").orEmpty()
 
+    fun setGhostLastDelivery(status: String) =
+        vault.edit().putString(KEY_GHOST_LAST_DELIVERY, status).apply()
+
+    fun getGhostLastDelivery(): String =
+        vault.getString(KEY_GHOST_LAST_DELIVERY, "No beacons sent yet").orEmpty()
+
+    fun setLastGaspSentAt(ts: Long) = vault.edit().putLong(KEY_LAST_GASP_TS, ts).apply()
+    fun getLastGaspSentAt(): Long = vault.getLong(KEY_LAST_GASP_TS, 0L)
+
     // --- Notification Listener Integrity Snapshot ---
     fun setKnownListenersSnapshot(value: String) =
         vault.edit().putString(KEY_KNOWN_LISTENERS, value).apply()
@@ -106,10 +115,14 @@ class EncryptedVaultManager(context: Context) {
         private const val KEY_SMTP_PASS = "smtp_pass"
         private const val KEY_SMTP_TO = "smtp_to"
         private const val KEY_SIM_HASH = "initial_sim_hash"
+        private const val KEY_GHOST_LAST_DELIVERY = "ghost_last_delivery"
+        private const val KEY_LAST_GASP_TS = "ghost_last_gasp_ts"
         private const val KEY_KNOWN_LISTENERS = "known_notif_listeners"
         private const val KEY_CLIPBOARD_TIMEOUT_SEC = "clipboard_timeout_sec"
 
         const val TOGGLE_GHOST_BEACON = "toggle_ghost_beacon"
+        const val TOGGLE_GHOST_DUAL_CAM = "toggle_ghost_dual_cam"
+        const val TOGGLE_GHOST_LAST_GASP = "toggle_ghost_last_gasp"
         const val TOGGLE_PHISHING_GUARD = "toggle_phishing_guard"
         const val TOGGLE_SCAM_SHIELD = "toggle_scam_shield"
         const val TOGGLE_CLIPBOARD_CLEAR = "toggle_clipboard_clear"
