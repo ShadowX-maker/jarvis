@@ -143,43 +143,53 @@ object PatternUnlockEngine {
             delay(450L)
 
             // Step 3: Draw saved Pattern or tap saved PIN digits sequentially
+            var sourceLabel = "calibrated_grid"
             val gestureOk = when (prefs.method) {
                 LockCalibrationPrefs.UnlockMethod.PATTERN -> {
                     val seq = prefs.getPattern()
-                    val points = computePatternPoints(
-                        screenWidth = width,
-                        screenHeight = height,
-                        verticalOffsetFraction = prefs.verticalOffsetFraction,
-                        gridSizeFraction = prefs.gridSizeFraction
-                    )
                     if (seq.size < 4) return UnlockOutcome(false, "Saved pattern is too short.", "no_credential")
-                    val path = Path().apply {
-                        val first = points[seq.first()]
-                        moveTo(first.x, first.y)
-                        for (i in 1 until seq.size) {
-                            val pt = points[seq[i]]
-                            lineTo(pt.x, pt.y)
-                        }
+
+                    val autoGrid = if (prefs.autoDetectBounds) {
+                        runCatching { LockGridResolver.findPatternGridBounds(service, width, height) }.getOrNull()
+                    } else null
+
+                    val points = if (autoGrid != null) {
+                        sourceLabel = "auto_detected_pattern_grid"
+                        autoGrid.points
+                    } else {
+                        sourceLabel = "calibrated_pattern_grid"
+                        computePatternPoints(
+                            screenWidth = width,
+                            screenHeight = height,
+                            verticalOffsetFraction = prefs.verticalOffsetFraction,
+                            gridSizeFraction = prefs.gridSizeFraction
+                        )
                     }
-                    val totalDuration = ((seq.size - 1).coerceAtLeast(1) * prefs.strokeSpeedMsPerSegment)
-                        .coerceIn(300L, 3_500L)
-                    val gesture = GestureDescription.Builder()
-                        .addStroke(GestureDescription.StrokeDescription(path, 0L, totalDuration))
-                        .build()
-                    dispatchGestureAwait(service, gesture)
+
+                    val schedule = LockGridResolver.buildStrokeSchedule(
+                        points = points,
+                        sequence = seq,
+                        segmentDurationMs = prefs.strokeSpeedMsPerSegment
+                    )
+                    dispatchChainedStrokes(service, schedule)
                 }
                 LockCalibrationPrefs.UnlockMethod.PIN -> {
                     val pin = prefs.getPin()
                     if (pin.length < 4) return UnlockOutcome(false, "Saved PIN is too short.", "no_credential")
+                    var autoHits = 0
                     var allSent = true
                     for (ch in pin) {
-                        val pt = computePinDigitPoint(
+                        val detected = if (prefs.autoDetectBounds) {
+                            runCatching { LockGridResolver.findPinDigitCenter(service, ch, width, height) }.getOrNull()
+                        } else null
+                        val pt = detected ?: computePinDigitPoint(
                             digit = ch,
                             screenWidth = width,
                             screenHeight = height,
                             verticalOffsetFraction = prefs.verticalOffsetFraction,
                             gridSizeFraction = prefs.gridSizeFraction
                         ) ?: continue
+                        if (detected != null) autoHits++
                         val tapPath = Path().apply { moveTo(pt.x, pt.y) }
                         val tap = GestureDescription.Builder()
                             .addStroke(GestureDescription.StrokeDescription(tapPath, 0L, 55L))
@@ -187,19 +197,30 @@ object PatternUnlockEngine {
                         if (!dispatchGestureAwait(service, tap)) allSent = false
                         delay(110L)
                     }
+                    sourceLabel = if (autoHits == pin.length) "auto_detected_pin_pad" else if (autoHits > 0) "mixed_pin_pad" else "calibrated_pin_pad"
                     allSent
                 }
             }
 
-            delay(350L)
+            delay(380L)
             val unlocked = km == null || !km.isKeyguardLocked
             if (unlocked) {
-                UnlockOutcome(ok = true, message = "Unlocked, Boss.")
+                val via = when (sourceLabel) {
+                    "auto_detected_pattern_grid" -> "auto-detected pattern grid"
+                    "auto_detected_pin_pad" -> "auto-detected PIN keypad"
+                    else -> "calibrated layout"
+                }
+                UnlockOutcome(ok = true, message = "Unlocked via $via, Boss.")
             } else if (gestureOk) {
+                val hint = if (sourceLabel == "auto_detected_pattern_grid") {
+                    "Auto-detected pattern grid, but lockscreen stayed locked. Try slower Drawing Speed or turn off Auto-Detect to calibrate manually."
+                } else {
+                    "Gesture dispatched ($sourceLabel), but lockscreen stayed locked. Check live mini preview and tune Vertical Position & Grid Size (or switch to PIN)."
+                }
                 UnlockOutcome(
                     ok = false,
                     code = "calibration_needed",
-                    message = "Gesture dispatched, but lockscreen stayed locked. Fine-tune Vertical Position & Grid Size in Voice Unlock Setup."
+                    message = hint
                 )
             } else {
                 UnlockOutcome(
@@ -249,6 +270,67 @@ object PatternUnlockEngine {
         val trusted = SecurityDatabase.getInstance(context).dao.findTrustedWifi(ssid)
         trusted != null
     }.getOrDefault(false)
+
+    /**
+     * Dispatches a multi-segment pattern gesture using StrokeDescription.continueStroke()
+     * so the virtual finger stays pressed across sharp 90-degree corners with stationary dwell.
+     */
+    private suspend fun dispatchChainedStrokes(
+        service: AccessibilityService,
+        schedule: List<LockGridResolver.StrokeStep>
+    ): Boolean {
+        if (schedule.isEmpty()) return false
+        return suspendCancellableCoroutine { cont ->
+            fun buildPath(step: LockGridResolver.StrokeStep): Path = Path().apply {
+                moveTo(step.start.x, step.start.y)
+                if (step.isDwell) {
+                    // Micro round-trip keeps the finger pinned without creating a 0-length path
+                    lineTo(step.start.x + 0.6f, step.start.y)
+                    lineTo(step.start.x, step.start.y)
+                } else {
+                    lineTo(step.end.x, step.end.y)
+                }
+            }
+
+            fun dispatchStep(index: Int, prevStroke: GestureDescription.StrokeDescription?) {
+                if (!cont.isActive) return
+                val step = schedule[index]
+                val hasMore = index < schedule.lastIndex
+                val path = buildPath(step)
+                val stroke = if (prevStroke == null) {
+                    GestureDescription.StrokeDescription(path, 0L, step.durationMs, hasMore)
+                } else {
+                    prevStroke.continueStroke(path, 0L, step.durationMs, hasMore)
+                }
+                val gesture = GestureDescription.Builder().addStroke(stroke).build()
+                val dispatched = runCatching {
+                    service.dispatchGesture(
+                        gesture,
+                        object : AccessibilityService.GestureResultCallback() {
+                            override fun onCompleted(gestureDescription: GestureDescription?) {
+                                if (!cont.isActive) return
+                                if (hasMore) {
+                                    dispatchStep(index + 1, stroke)
+                                } else {
+                                    cont.resume(true)
+                                }
+                            }
+
+                            override fun onCancelled(gestureDescription: GestureDescription?) {
+                                if (cont.isActive) cont.resume(false)
+                            }
+                        },
+                        null
+                    )
+                }.getOrDefault(false)
+                if (!dispatched && cont.isActive) {
+                    cont.resume(false)
+                }
+            }
+
+            dispatchStep(0, null)
+        }
+    }
 
     private suspend fun dispatchGestureAwait(
         service: AccessibilityService,

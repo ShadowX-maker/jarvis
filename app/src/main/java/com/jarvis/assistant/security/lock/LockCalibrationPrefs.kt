@@ -46,17 +46,36 @@ class LockCalibrationPrefs(context: Context) {
         }.getOrDefault(UnlockMethod.PATTERN)
         set(value) = prefs.edit().putString(KEY_METHOD, value.name).apply()
 
+    private val oemPreset: LockGridResolver.OemCalibrationPreset by lazy {
+        LockGridResolver.presetForManufacturer()
+    }
+
+    var autoDetectBounds: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_DETECT_BOUNDS, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_DETECT_BOUNDS, value).apply()
+
     var verticalOffsetFraction: Float
-        get() = prefs.getFloat(KEY_VERTICAL_OFFSET, 0.62f).coerceIn(0.30f, 0.85f)
+        get() = prefs.getFloat(KEY_VERTICAL_OFFSET, oemPreset.verticalOffsetFraction).coerceIn(0.30f, 0.85f)
         set(value) = prefs.edit().putFloat(KEY_VERTICAL_OFFSET, value.coerceIn(0.30f, 0.85f)).apply()
 
     var gridSizeFraction: Float
-        get() = prefs.getFloat(KEY_GRID_SIZE, 0.68f).coerceIn(0.40f, 0.90f)
+        get() = prefs.getFloat(KEY_GRID_SIZE, oemPreset.gridSizeFraction).coerceIn(0.40f, 0.90f)
         set(value) = prefs.edit().putFloat(KEY_GRID_SIZE, value.coerceIn(0.40f, 0.90f)).apply()
 
     var strokeSpeedMsPerSegment: Long
-        get() = prefs.getLong(KEY_STROKE_SPEED_MS, 170L).coerceIn(100L, 350L)
-        set(value) = prefs.edit().putLong(KEY_STROKE_SPEED_MS, value.coerceIn(100L, 350L)).apply()
+        get() = prefs.getLong(KEY_STROKE_SPEED_MS, oemPreset.strokeSpeedMsPerSegment).coerceIn(100L, 400L)
+        set(value) = prefs.edit().putLong(KEY_STROKE_SPEED_MS, value.coerceIn(100L, 400L)).apply()
+
+    fun getOemPreset(): LockGridResolver.OemCalibrationPreset = oemPreset
+
+    fun resetCalibrationToOem() {
+        prefs.edit()
+            .putFloat(KEY_VERTICAL_OFFSET, oemPreset.verticalOffsetFraction)
+            .putFloat(KEY_GRID_SIZE, oemPreset.gridSizeFraction)
+            .putLong(KEY_STROKE_SPEED_MS, oemPreset.strokeSpeedMsPerSegment)
+            .putBoolean(KEY_AUTO_DETECT_BOUNDS, true)
+            .apply()
+    }
 
     fun savePattern(sequence: List<Int>): Boolean {
         val cleaned = sequence.filter { it in 0..8 }.distinct()
@@ -103,6 +122,7 @@ class LockCalibrationPrefs(context: Context) {
         private const val PREFS_NAME = "friday_voice_lock_vault"
         private const val KEY_ENABLED = "voice_unlock_enabled"
         private const val KEY_TRUSTED_WIFI_ONLY = "trusted_wifi_only"
+        private const val KEY_AUTO_DETECT_BOUNDS = "auto_detect_bounds"
         private const val KEY_METHOD = "unlock_method"
         private const val KEY_PATTERN_SEQ = "pattern_sequence"
         private const val KEY_PIN_VALUE = "pin_sequence"

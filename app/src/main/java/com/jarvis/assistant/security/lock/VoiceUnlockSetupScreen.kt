@@ -47,9 +47,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -62,7 +65,6 @@ import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.hypot
 
 /**
  * Obsidian HUD calibration screen for Voice Lock & Pattern/PIN Unlock.
@@ -74,9 +76,11 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val prefs = remember { LockCalibrationPrefs(context) }
+    val oemPreset = remember { prefs.getOemPreset() }
 
     var enabled by remember { mutableStateOf(prefs.isEnabled) }
     var trustedWifiOnly by remember { mutableStateOf(prefs.trustedWifiOnly) }
+    var autoDetectBounds by remember { mutableStateOf(prefs.autoDetectBounds) }
     var method by remember { mutableStateOf(prefs.method) }
     var verticalOffset by remember { mutableFloatStateOf(prefs.verticalOffsetFraction) }
     var gridSize by remember { mutableFloatStateOf(prefs.gridSizeFraction) }
@@ -84,6 +88,8 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
     var pinInput by remember { mutableStateOf("") }
     val patternNodes = remember { mutableStateListOf<Int>() }
     var hasSaved by remember { mutableStateOf(prefs.hasCredential()) }
+    var savedPatternCount by remember { mutableStateOf(prefs.getPattern().size) }
+    var showSavedOrder by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf("") }
 
     Column(
@@ -175,6 +181,24 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
                     colors = SwitchDefaults.colors(checkedTrackColor = palette.success)
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Auto-Detect Lockscreen Grid", color = palette.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Reads exact Pattern/PIN bounds automatically across phones (falls back to sliders)", color = palette.secondary, fontSize = 11.sp)
+                }
+                Switch(
+                    checked = autoDetectBounds,
+                    onCheckedChange = {
+                        autoDetectBounds = it
+                        prefs.autoDetectBounds = it
+                    },
+                    colors = SwitchDefaults.colors(checkedTrackColor = palette.accent)
+                )
+            }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -218,16 +242,24 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
 
             if (method == LockCalibrationPrefs.UnlockMethod.PATTERN) {
                 Text(
-                    if (patternNodes.isEmpty()) "Draw your lock pattern below (min 4 dots)"
-                    else "Pattern captured: ${patternNodes.size} dots",
-                    color = palette.secondary,
-                    fontSize = 12.sp
+                    if (patternNodes.isEmpty()) "Draw your lock pattern below (4–9 dots, fast drag safe)"
+                    else "Captured (${patternNodes.size} dots): ${LockGridResolver.formatHumanSequence(patternNodes)}",
+                    color = if (patternNodes.size >= 4) palette.success else palette.secondary,
+                    fontSize = 12.sp,
+                    fontFamily = if (patternNodes.isNotEmpty()) FontFamily.Monospace else FontFamily.Default
                 )
                 PatternInputPad(
                     selected = patternNodes,
                     accent = palette.accent,
                     muted = palette.secondary,
                     onUpdate = { idx ->
+                        val prev = patternNodes.lastOrNull()
+                        if (prev != null) {
+                            val mid = LockGridResolver.midpointDot(prev, idx)
+                            if (mid != null && !patternNodes.contains(mid)) {
+                                patternNodes.add(mid)
+                            }
+                        }
                         if (!patternNodes.contains(idx)) patternNodes.add(idx)
                     },
                     onStartNew = { patternNodes.clear() }
@@ -239,9 +271,11 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
                     ) { Text("Clear", color = palette.primary) }
                     Button(
                         onClick = {
-                            if (prefs.savePattern(patternNodes.toList())) {
+                            val captured = patternNodes.toList()
+                            if (prefs.savePattern(captured)) {
                                 hasSaved = true
-                                statusText = "Pattern encrypted & saved (${patternNodes.size} dots)."
+                                savedPatternCount = captured.size
+                                statusText = "Pattern encrypted & saved (${captured.size} dots: ${LockGridResolver.formatHumanSequence(captured)})."
                                 patternNodes.clear()
                             } else {
                                 statusText = "Connect at least 4 dots first."
@@ -251,7 +285,35 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
                     ) { Text("Save Pattern", color = Color.White) }
                 }
+                if (hasSaved && savedPatternCount >= 4) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (showSavedOrder) "Saved: ${LockGridResolver.formatHumanSequence(prefs.getPattern())}"
+                            else "Saved: $savedPatternCount dots (hidden)",
+                            color = palette.secondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            if (showSavedOrder) "Hide" else "Show Order",
+                            color = palette.cyan,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { showSavedOrder = !showSavedOrder }
+                        )
+                    }
+                }
             } else {
+                Text(
+                    "Tip: PIN works most reliably across different phones because keypad digit buttons are auto-detected.",
+                    color = palette.success,
+                    fontSize = 11.sp
+                )
                 OutlinedTextField(
                     value = pinInput,
                     onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) pinInput = it },
@@ -296,6 +358,8 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
                         modifier = Modifier.clickable {
                             prefs.clearCredentials()
                             hasSaved = false
+                            savedPatternCount = 0
+                            showSavedOrder = false
                             enabled = false
                             statusText = "Saved lock credential wiped."
                         }
@@ -316,35 +380,78 @@ fun VoiceUnlockSetupScreen(onBack: () -> Unit) {
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text("Gesture Calibration", color = palette.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-
-            CalibrationSlider(
-                label = "Vertical Position",
-                valueLabel = "${(verticalOffset * 100).toInt()}%",
-                value = verticalOffset,
-                range = 0.35f..0.82f,
-                accent = palette.accent
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                verticalOffset = it
-                prefs.verticalOffsetFraction = it
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Gesture Calibration", color = palette.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Preset: ${oemPreset.label} (${(oemPreset.verticalOffsetFraction * 100).toInt()}% / ${(oemPreset.gridSizeFraction * 100).toInt()}%)",
+                        color = palette.secondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Text(
+                    "Reset Preset",
+                    color = palette.cyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable {
+                        prefs.resetCalibrationToOem()
+                        autoDetectBounds = prefs.autoDetectBounds
+                        verticalOffset = prefs.verticalOffsetFraction
+                        gridSize = prefs.gridSizeFraction
+                        speedMs = prefs.strokeSpeedMsPerSegment
+                        statusText = "Reset to ${oemPreset.label} defaults."
+                    }
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Scaled Mini Phone Preview so user sees exact grid placement relative to phone screen
+                MiniLockscreenPreview(
+                    verticalOffset = verticalOffset,
+                    gridSize = gridSize,
+                    accent = palette.accent,
+                    muted = palette.secondary
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CalibrationSlider(
+                        label = "Vertical Position",
+                        valueLabel = "${(verticalOffset * 100).toInt()}%",
+                        value = verticalOffset,
+                        range = 0.35f..0.82f,
+                        accent = palette.accent
+                    ) {
+                        verticalOffset = it
+                        prefs.verticalOffsetFraction = it
+                    }
+
+                    CalibrationSlider(
+                        label = "Grid Size",
+                        valueLabel = "${(gridSize * 100).toInt()}%",
+                        value = gridSize,
+                        range = 0.45f..0.88f,
+                        accent = palette.accent
+                    ) {
+                        gridSize = it
+                        prefs.gridSizeFraction = it
+                    }
+                }
             }
 
             CalibrationSlider(
-                label = "Grid Size",
-                valueLabel = "${(gridSize * 100).toInt()}%",
-                value = gridSize,
-                range = 0.45f..0.88f,
-                accent = palette.accent
-            ) {
-                gridSize = it
-                prefs.gridSizeFraction = it
-            }
-
-            CalibrationSlider(
-                label = "Drawing Speed",
+                label = "Drawing Speed (with corner dwell)",
                 valueLabel = "${speedMs}ms / seg",
                 value = speedMs.toFloat(),
-                range = 100f..350f,
+                range = 100f..400f,
                 accent = palette.accent
             ) {
                 speedMs = it.toLong()
@@ -462,6 +569,61 @@ private fun CalibrationSlider(
 }
 
 @Composable
+private fun MiniLockscreenPreview(
+    verticalOffset: Float,
+    gridSize: Float,
+    accent: Color,
+    muted: Color
+) {
+    val palette = LocalJarvisPalette.current
+    Canvas(
+        modifier = Modifier
+            .width(66.dp)
+            .height(142.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.background)
+            .border(1.dp, palette.divider, RoundedCornerShape(10.dp))
+    ) {
+        // Subtle status bar / notch pill
+        drawRoundRect(
+            color = muted.copy(alpha = 0.25f),
+            topLeft = Offset(size.width * 0.34f, size.height * 0.03f),
+            size = Size(size.width * 0.32f, 4f),
+            cornerRadius = CornerRadius(4f, 4f)
+        )
+        // Compute 3x3 box using exact same math as PatternUnlockEngine.computePatternPoints
+        val gridPx = minOf(size.width, size.height) * gridSize.coerceIn(0.40f, 0.90f)
+        val left = (size.width - gridPx) / 2f
+        val centerY = size.height * verticalOffset.coerceIn(0.30f, 0.85f)
+        val top = centerY - gridPx / 2f
+
+        drawRoundRect(
+            color = accent.copy(alpha = 0.14f),
+            topLeft = Offset(left, top),
+            size = Size(gridPx, gridPx),
+            cornerRadius = CornerRadius(6f, 6f)
+        )
+        drawRoundRect(
+            color = accent.copy(alpha = 0.75f),
+            topLeft = Offset(left, top),
+            size = Size(gridPx, gridPx),
+            cornerRadius = CornerRadius(6f, 6f),
+            style = Stroke(width = 1.5f)
+        )
+        val cell = gridPx / 3f
+        for (i in 0..8) {
+            val r = i / 3
+            val c = i % 3
+            drawCircle(
+                color = accent,
+                radius = 2.6f,
+                center = Offset(left + cell * c + cell / 2f, top + cell * r + cell / 2f)
+            )
+        }
+    }
+}
+
+@Composable
 private fun PatternInputPad(
     selected: List<Int>,
     accent: Color,
@@ -470,7 +632,9 @@ private fun PatternInputPad(
     onStartNew: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
-    Canvas(
+    var lastDragPos by remember { mutableStateOf<Offset?>(null) }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
@@ -481,52 +645,83 @@ private fun PatternInputPad(
                 detectDragGestures(
                     onDragStart = { offset ->
                         onStartNew()
-                        hitTestDot(offset, size.width.toFloat(), size.height.toFloat())?.let(onUpdate)
+                        lastDragPos = offset
+                        LockGridResolver.hitTestDot(
+                            x = offset.x,
+                            y = offset.y,
+                            width = size.width.toFloat(),
+                            height = size.height.toFloat()
+                        )?.let(onUpdate)
                     },
+                    onDragEnd = { lastDragPos = null },
+                    onDragCancel = { lastDragPos = null },
                     onDrag = { change, _ ->
-                        hitTestDot(change.position, size.width.toFloat(), size.height.toFloat())?.let(onUpdate)
+                        val prev = lastDragPos ?: change.position
+                        val hits = LockGridResolver.interpolateSegmentHits(
+                            fromX = prev.x,
+                            fromY = prev.y,
+                            toX = change.position.x,
+                            toY = change.position.y,
+                            width = size.width.toFloat(),
+                            height = size.height.toFloat()
+                        )
+                        hits.forEach(onUpdate)
+                        lastDragPos = change.position
                     }
                 )
             }
     ) {
-        val pts = (0..8).map { i ->
-            val r = i / 3
-            val c = i % 3
-            Offset(size.width * (c + 0.5f) / 3f, size.height * (r + 0.5f) / 3f)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val pts = (0..8).map { i ->
+                val r = i / 3
+                val c = i % 3
+                Offset(size.width * (c + 0.5f) / 3f, size.height * (r + 0.5f) / 3f)
+            }
+            for (i in 0 until selected.size - 1) {
+                drawLine(
+                    color = accent,
+                    start = pts[selected[i]],
+                    end = pts[selected[i + 1]],
+                    strokeWidth = 10f,
+                    cap = StrokeCap.Round
+                )
+            }
+            pts.forEachIndexed { idx, center ->
+                val isOn = selected.contains(idx)
+                drawCircle(
+                    color = if (isOn) accent.copy(alpha = 0.25f) else Color.Transparent,
+                    radius = 44f,
+                    center = center
+                )
+                drawCircle(
+                    color = if (isOn) accent else muted.copy(alpha = 0.65f),
+                    radius = if (isOn) 18f else 11f,
+                    center = center
+                )
+            }
         }
-        for (i in 0 until selected.size - 1) {
-            drawLine(
-                color = accent,
-                start = pts[selected[i]],
-                end = pts[selected[i + 1]],
-                strokeWidth = 10f,
-                cap = StrokeCap.Round
-            )
-        }
-        pts.forEachIndexed { idx, center ->
-            val isOn = selected.contains(idx)
-            drawCircle(
-                color = if (isOn) accent.copy(alpha = 0.25f) else Color.Transparent,
-                radius = 40f,
-                center = center
-            )
-            drawCircle(
-                color = if (isOn) accent else muted.copy(alpha = 0.65f),
-                radius = if (isOn) 16f else 11f,
-                center = center
-            )
+        // Subtle 1..9 corner labels so user can immediately verify dot numbering (e.g. 6 → 9 → 8 → 5 → 4 → 7)
+        Column(modifier = Modifier.fillMaxSize()) {
+            for (row in 0..2) {
+                Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    for (col in 0..2) {
+                        val idx = row * 3 + col
+                        val order = selected.indexOf(idx)
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxSize().padding(8.dp),
+                            contentAlignment = Alignment.TopStart
+                        ) {
+                            Text(
+                                text = if (order >= 0) "${idx + 1} (#${order + 1})" else "${idx + 1}",
+                                color = if (order >= 0) accent else muted.copy(alpha = 0.45f),
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = if (order >= 0) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
-}
-
-private fun hitTestDot(pos: Offset, width: Float, height: Float): Int? {
-    val threshold = minOf(width, height) / 7f
-    for (i in 0..8) {
-        val r = i / 3
-        val c = i % 3
-        val cx = width * (c + 0.5f) / 3f
-        val cy = height * (r + 0.5f) / 3f
-        if (hypot(pos.x - cx, pos.y - cy) <= threshold) return i
-    }
-    return null
 }
