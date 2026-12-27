@@ -52,8 +52,8 @@ class SentryGuardTest {
         val calm = SentrySensorMonitor.computeAccelDelta(0f, 9.80665f, 0f)
         assertTrue(calm < 0.05f)
 
-        // Picked up / shaken
-        val lifted = SentrySensorMonitor.computeAccelDelta(3.5f, 11.2f, 2.0f)
+        // Picked up / shaken (delta ~= 3.32 m/s^2 > MEDIUM 2.2 m/s^2)
+        val lifted = SentrySensorMonitor.computeAccelDelta(3.5f, 12.5f, 2.0f)
         assertTrue(lifted > SentrySensitivity.MEDIUM.deltaThresholdMs2)
 
         assertEquals(SentrySensitivity.LOW, SentrySensitivity.fromSlider(0f))
