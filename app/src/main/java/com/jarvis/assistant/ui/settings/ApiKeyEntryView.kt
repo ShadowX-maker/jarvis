@@ -316,6 +316,8 @@ fun ApiKeyEntryView(
                 style = JarvisTypography.bodySmall,
                 color = palette.secondary
             )
+            Spacer(modifier = Modifier.height(18.dp))
+            com.jarvis.assistant.core.governor.ui.ApiProviderManagerCard()
             Spacer(modifier = Modifier.height(16.dp))
         }
 

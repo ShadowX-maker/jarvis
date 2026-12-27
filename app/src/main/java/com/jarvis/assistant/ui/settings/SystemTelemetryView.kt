@@ -240,6 +240,8 @@ fun SystemTelemetryView(
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(14.dp))
+            com.jarvis.assistant.core.governor.ui.ApiProviderManagerCard()
             Spacer(modifier = Modifier.height(16.dp))
         }
 

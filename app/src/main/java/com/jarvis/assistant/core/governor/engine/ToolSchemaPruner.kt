@@ -1,0 +1,63 @@
+package com.jarvis.assistant.core.governor.engine
+
+import java.util.Locale
+
+/**
+ * Tier-3 token optimizer: attaches only the 3–6 domain-relevant tool names/schemas
+ * per request instead of burning tokens on all 112 registered tools.
+ */
+object ToolSchemaPruner {
+
+    private val domainTools = mapOf(
+        "media" to listOf("control_music", "media_control", "set_volume", "play_youtube"),
+        "lock" to listOf("lock_phone", "unlock_phone", "lockdown_mode"),
+        "files" to listOf("find_local_file", "open_local_item", "find_and_send_whatsapp", "search_files", "create_document"),
+        "whatsapp" to listOf("send_whatsapp_message", "reply_whatsapp_quick", "summarize_whatsapp_unread", "find_and_send_whatsapp", "lookup_contact"),
+        "google" to listOf("gmail_read", "gmail_draft_send", "drive_search", "drive_upload_file", "calendar_list_events", "calendar_create_event"),
+        "rides" to listOf("prepare_ride", "get_current_location", "open_maps_directions", "search_maps_place"),
+        "clock" to listOf("get_current_time", "set_alarm", "delete_alarm", "set_timer", "set_reminder", "list_reminders"),
+        "security" to listOf("check_scam_risk", "scan_phishing_url", "check_domain_osint", "check_app_integrity", "lockdown_mode"),
+        "research" to listOf("tavily_search", "research_and_create_document", "save_research_note", "search_memory"),
+        "memory" to listOf("remember_fact", "search_memory", "get_recent_conversation", "save_note", "list_notes")
+    )
+
+    private val coreAlwaysTools = listOf("get_current_time", "search_memory", "run_swarm")
+
+    /**
+     * Selects up to [maxTools] (clamped 3..6) most relevant tools for [prompt].
+     * If [availableTools] is non-empty, restricts output strictly to tools present in it.
+     */
+    fun prune(prompt: String, availableTools: List<String> = emptyList(), maxTools: Int = 6): List<String> {
+        val cap = maxTools.coerceIn(3, 6)
+        val lower = prompt.lowercase(Locale.US)
+        val picked = linkedSetOf<String>()
+
+        fun addDomain(key: String) {
+            domainTools[key].orEmpty().forEach { t ->
+                if (picked.size < cap) picked.add(t)
+            }
+        }
+
+        if (lower.contains("spotify") || lower.contains("music") || lower.contains("song") || lower.contains("gaana") || lower.contains("volume")) addDomain("media")
+        if (lower.contains("lock") || lower.contains("unlock")) addDomain("lock")
+        if (lower.contains("pdf") || lower.contains("file") || lower.contains("resume") || lower.contains("folder") || lower.contains("doc")) addDomain("files")
+        if (lower.contains("whatsapp") || lower.contains("msg") || lower.contains("message")) addDomain("whatsapp")
+        if (lower.contains("gmail") || lower.contains("mail") || lower.contains("drive") || lower.contains("calendar")) addDomain("google")
+        if (lower.contains("uber") || lower.contains("ola") || lower.contains("rapido") || lower.contains("ride")) addDomain("rides")
+        if (lower.contains("alarm") || lower.contains("timer") || lower.contains("remind") || lower.contains("time") || lower.contains("baje")) addDomain("clock")
+        if (lower.contains("scam") || lower.contains("phish") || lower.contains("link") || lower.contains("osint") || lower.contains("hack")) addDomain("security")
+        if (lower.contains("search") || lower.contains("news") || lower.contains("stock") || lower.contains("research")) addDomain("research")
+        if (lower.contains("yaad") || lower.contains("remember") || lower.contains("note") || lower.contains("pehle")) addDomain("memory")
+
+        coreAlwaysTools.forEach { t ->
+            if (picked.size < cap) picked.add(t)
+        }
+
+        val filtered = if (availableTools.isNotEmpty()) {
+            val allowed = availableTools.toSet()
+            picked.filter { it in allowed }.ifEmpty { availableTools.take(cap) }
+        } else picked.toList()
+
+        return filtered.take(cap)
+    }
+}
