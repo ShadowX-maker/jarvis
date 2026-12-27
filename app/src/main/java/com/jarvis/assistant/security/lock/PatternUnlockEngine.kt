@@ -5,7 +5,6 @@ import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Path
-import android.graphics.PointF
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
@@ -24,6 +23,9 @@ import kotlin.coroutines.resume
  */
 object PatternUnlockEngine {
 
+    /** Pure-Kotlin coordinate holder safe on both Android runtime and JVM unit tests. */
+    data class ScreenPoint(val x: Float, val y: Float)
+
     data class UnlockOutcome(
         val ok: Boolean,
         val message: String,
@@ -39,7 +41,7 @@ object PatternUnlockEngine {
         screenHeight: Int,
         verticalOffsetFraction: Float,
         gridSizeFraction: Float
-    ): List<PointF> {
+    ): List<ScreenPoint> {
         val gridPx = (minOf(screenWidth, screenHeight) * gridSizeFraction.coerceIn(0.40f, 0.90f))
         val cell = gridPx / 3f
         val left = (screenWidth - gridPx) / 2f
@@ -48,7 +50,7 @@ object PatternUnlockEngine {
         return (0..8).map { index ->
             val row = index / 3
             val col = index % 3
-            PointF(left + cell * col + cell / 2f, top + cell * row + cell / 2f)
+            ScreenPoint(left + cell * col + cell / 2f, top + cell * row + cell / 2f)
         }
     }
 
@@ -61,7 +63,7 @@ object PatternUnlockEngine {
         screenHeight: Int,
         verticalOffsetFraction: Float,
         gridSizeFraction: Float
-    ): PointF? {
+    ): ScreenPoint? {
         val idx = when (digit) {
             '1' -> 0; '2' -> 1; '3' -> 2
             '4' -> 3; '5' -> 4; '6' -> 5
@@ -77,7 +79,7 @@ object PatternUnlockEngine {
         val cellH = padHeight / 4f
         val left = (screenWidth - padWidth) / 2f
         val top = (screenHeight * verticalOffsetFraction.coerceIn(0.30f, 0.85f)) - padHeight / 2f
-        return PointF(left + cellW * col + cellW / 2f, top + cellH * row + cellH / 2f)
+        return ScreenPoint(left + cellW * col + cellW / 2f, top + cellH * row + cellH / 2f)
     }
 
     suspend fun unlock(
