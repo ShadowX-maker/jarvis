@@ -118,6 +118,9 @@ fun ConnectedAppsView(
                 }
             }
 
+            Spacer(modifier = Modifier.height(14.dp))
+            com.jarvis.assistant.google_workspace.GoogleConnectCard()
+
             Spacer(modifier = Modifier.height(16.dp))
             JarvisSectionHeader("INSTALLED STATUS")
 

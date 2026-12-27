@@ -29,8 +29,27 @@ import com.jarvis.assistant.security.domain.scanners.PhishingAnalyzer
 import com.jarvis.assistant.security.hardening.IntegrityGuard
 import com.jarvis.assistant.security.services.LockdownController
 import com.jarvis.assistant.security.ui.SecurityViewModel
+import com.jarvis.assistant.agents.swarm.SwarmDispatcher
+import com.jarvis.assistant.agents.swarm.SwarmRunSnapshot
+import com.jarvis.assistant.agents.swarm.SwarmTaskPlanner
+import com.jarvis.assistant.agents.swarm.SwarmWorkerRegistry
+import com.jarvis.assistant.core.AgentResult
+import com.jarvis.assistant.files.FileCategory
+import com.jarvis.assistant.files.FileShareDispatcher
+import com.jarvis.assistant.files.SmartFileFinder
+import com.jarvis.assistant.google_workspace.DriveService
+import com.jarvis.assistant.google_workspace.GmailService
+import com.jarvis.assistant.google_workspace.GoogleAuthManager
+import com.jarvis.assistant.google_workspace.GoogleCalendarService
+import com.jarvis.assistant.media.MediaControlManager
+import com.jarvis.assistant.rides.RideBookingAgent
+import com.jarvis.assistant.security.lock.LockController
+import com.jarvis.assistant.security.lock.PatternUnlockEngine
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
@@ -379,6 +398,55 @@ class ToolDispatcher(
             "check_app_integrity" -> handleCheckAppIntegrity()
             "get_active_context_mode" -> handleGetActiveContextMode()
             "reset_context_mode" -> handleResetContextMode()
+            "lock_phone" -> handleLockPhone()
+            "unlock_phone" -> handleUnlockPhone()
+            "control_music" -> MediaControlManager.controlMusic(
+                context = appContext,
+                action = args.str("action", "status"),
+                app = args.str("app"),
+                positionSeconds = args.optDouble("position_seconds"),
+                deltaSeconds = args.optDouble("delta_seconds"),
+                query = args.str("query")
+            )
+            "run_swarm" -> handleRunSwarm(args.str("command"))
+            "prepare_ride" -> handlePrepareRide(
+                provider = args.str("provider", "auto_best"),
+                pickup = args.str("pickup", "my_location"),
+                destination = args.str("destination"),
+                comparePrices = args.bool("compare_prices", false)
+            )
+            "gmail_read" -> handleGmailRead(args.str("query", "is:unread"), args.int("max_results", 5))
+            "gmail_draft_send" -> handleGmailDraftSend(
+                to = args.str("to"),
+                subject = args.str("subject"),
+                body = args.str("body"),
+                userConfirmed = args.bool("user_confirmed", false)
+            )
+            "drive_search" -> handleDriveSearch(args.str("query"), args.int("max_results", 8))
+            "drive_upload_file" -> handleDriveUpload(args.str("local_path"), args.str("mime_type", "application/octet-stream"))
+            "calendar_list_events" -> handleCalendarList(args.int("days_ahead", 2))
+            "calendar_create_event" -> handleCalendarCreate(
+                title = args.str("title"),
+                startIso = args.str("start_iso"),
+                endIso = args.str("end_iso"),
+                description = args.str("description")
+            )
+            "find_local_file" -> handleFindLocalFile(
+                query = args.str("query"),
+                categoryRaw = args.str("category", "any"),
+                recencyHint = args.str("recency_hint")
+            )
+            "open_local_item" -> FileShareDispatcher.openLocalItem(
+                context = appContext,
+                uriOrPackage = args.str("uri_or_package"),
+                mimeType = args.str("mime_type", "*/*")
+            )
+            "find_and_send_whatsapp" -> handleFindAndSendWhatsApp(
+                query = args.str("query"),
+                categoryRaw = args.str("category", "any"),
+                recipientName = args.str("recipient_name"),
+                userConfirmed = args.bool("user_confirmed", false)
+            )
             "tavily_search" -> TavilySearchHelper.search(prefs, args.str("query"), args.bool("include_images", true))
             "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
             "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)
@@ -1673,6 +1741,150 @@ class ToolDispatcher(
         return if (el.isJsonNull) default else runCatching { el.asBoolean }.getOrDefault(default)
     }
 
+    private fun handleLockPhone(): JsonObject {
+        val out = LockController.lockScreen()
+        return JsonObject().apply {
+            addProperty("ok", out.ok)
+            addProperty("code", out.code)
+            addProperty("message", out.message)
+        }
+    }
+
+    private fun handleUnlockPhone(): JsonObject {
+        val out = runBlocking { PatternUnlockEngine.unlock(appContext) }
+        return JsonObject().apply {
+            addProperty("ok", out.ok)
+            addProperty("code", out.code)
+            addProperty("message", out.message)
+        }
+    }
+
+    private fun handleRunSwarm(command: String): JsonObject {
+        if (command.isBlank()) return fail("missing_command", "Provide the multi-part command to run in parallel.")
+        val planner = SwarmTaskPlanner(prefs)
+        val registry = SwarmWorkerRegistry(appContext, prefs) {
+            runCatching { contactStore.getAliases().associate { it.alias to it.target } }.getOrDefault(emptyMap())
+        }
+        val dispatcher = SwarmDispatcher(workerRunner = { task, deps -> registry.run(task, deps) })
+        activeSwarmDispatcher = dispatcher
+
+        val tasks = runBlocking { planner.plan(command) }
+        val results = runBlocking {
+            // Mirror live snapshot into shared StateFlow for Compose SwarmStatusCard
+            val mirrorThread = Thread {
+                try {
+                    runBlocking {
+                        dispatcher.swarmState.collect { snap ->
+                            _swarmStateFlow.value = snap
+                        }
+                    }
+                } catch (_: Throwable) {}
+            }.apply { isDaemon = true; start() }
+            try {
+                dispatcher.executeDag(command, tasks)
+            } finally {
+                _swarmStateFlow.value = dispatcher.swarmState.value
+                mirrorThread.interrupt()
+            }
+        }
+        val summaryArr = JsonArray()
+        results.forEach { (id, res) ->
+            summaryArr.add(JsonObject().apply {
+                addProperty("task_id", id)
+                addProperty("ok", res is AgentResult.Success)
+                addProperty("summary", when (res) {
+                    is AgentResult.Success -> res.data
+                    is AgentResult.Failure -> res.message
+                })
+            })
+        }
+        return JsonObject().apply {
+            addProperty("ok", true)
+            addProperty("task_count", tasks.size)
+            add("results", summaryArr)
+            addProperty("message", "Parallel swarm finished ${results.count { it.value is AgentResult.Success }}/${tasks.size} tasks.")
+        }
+    }
+
+    private fun handlePrepareRide(
+        provider: String,
+        pickup: String,
+        destination: String,
+        comparePrices: Boolean
+    ): JsonObject {
+        val agent = RideBookingAgent(appContext)
+        val res = runBlocking {
+            agent.execute(RideBookingAgent.RideRequest(provider, pickup, destination, comparePrices))
+        }
+        return when (res) {
+            is AgentResult.Success -> res.data.toJson()
+            is AgentResult.Failure -> fail(res.code, res.message)
+        }
+    }
+
+    private fun handleGmailRead(query: String, maxResults: Int): JsonObject =
+        runBlocking { GmailService(GoogleAuthManager.getInstance(appContext)).readEmails(query, maxResults) }
+
+    private fun handleGmailDraftSend(to: String, subject: String, body: String, userConfirmed: Boolean): JsonObject =
+        runBlocking { GmailService(GoogleAuthManager.getInstance(appContext)).draftOrSendEmail(to, subject, body, userConfirmed) }
+
+    private fun handleDriveSearch(query: String, maxResults: Int): JsonObject =
+        runBlocking { DriveService(appContext, GoogleAuthManager.getInstance(appContext)).searchFiles(query, maxResults) }
+
+    private fun handleDriveUpload(localPath: String, mimeType: String): JsonObject =
+        runBlocking { DriveService(appContext, GoogleAuthManager.getInstance(appContext)).uploadFile(localPath, mimeType) }
+
+    private fun handleCalendarList(daysAhead: Int): JsonObject =
+        runBlocking { GoogleCalendarService(GoogleAuthManager.getInstance(appContext)).listEvents(daysAhead) }
+
+    private fun handleCalendarCreate(title: String, startIso: String, endIso: String, description: String): JsonObject =
+        runBlocking { GoogleCalendarService(GoogleAuthManager.getInstance(appContext)).createEvent(title, startIso, endIso, description) }
+
+    private fun handleFindLocalFile(query: String, categoryRaw: String, recencyHint: String): JsonObject {
+        val found = SmartFileFinder.search(appContext, query, FileCategory.fromRaw(categoryRaw), recencyHint)
+        val arr = JsonArray()
+        found.matches.forEach { m ->
+            arr.add(JsonObject().apply {
+                addProperty("name", m.name)
+                addProperty("category", m.category.name)
+                addProperty("size", m.humanSize())
+                addProperty("path", m.path)
+                addProperty("uri", m.uri)
+                addProperty("mime_type", m.mimeType)
+                if (m.packageName != null) addProperty("package_name", m.packageName)
+            })
+        }
+        return JsonObject().apply {
+            addProperty("ok", found.matches.isNotEmpty())
+            addProperty("count", found.matches.size)
+            addProperty("needs_disambiguation", found.needsDisambiguation)
+            add("matches", arr)
+            if (found.matches.isEmpty()) addProperty("message", "No matching local file or app found for \"$query\".")
+        }
+    }
+
+    private fun handleFindAndSendWhatsApp(
+        query: String,
+        categoryRaw: String,
+        recipientName: String,
+        userConfirmed: Boolean
+    ): JsonObject = runBlocking {
+        val aliases = runCatching { contactStore.getAliases().associate { it.alias to it.target } }.getOrDefault(emptyMap())
+        FileShareDispatcher.findAndSendWhatsApp(
+            context = appContext,
+            query = query,
+            categoryRaw = categoryRaw,
+            recipientQuery = recipientName,
+            userConfirmed = userConfirmed,
+            aliases = aliases
+        )
+    }
+
+    private fun JsonObject.optDouble(key: String): Double? {
+        val el = get(key) ?: return null
+        return if (el.isJsonNull) null else runCatching { el.asDouble }.getOrNull()
+    }
+
     private fun JsonObject.stringList(key: String): List<String> {
         val arr = runCatching { getAsJsonArray(key) }.getOrNull() ?: return emptyList()
         return arr.mapNotNull { el ->
@@ -1685,5 +1897,21 @@ class ToolDispatcher(
         private const val TOOL_TIMEOUT_SECONDS = 5L
         private const val CAMERA_TIMEOUT_SECONDS = 35L
         private const val MAX_AUDIT_ENTRIES = 50
+
+        private val _swarmStateFlow = MutableStateFlow<SwarmRunSnapshot?>(null)
+        val swarmStateFlow: StateFlow<SwarmRunSnapshot?> = _swarmStateFlow.asStateFlow()
+
+        @Volatile
+        private var activeSwarmDispatcher: SwarmDispatcher? = null
+
+        fun abortActiveSwarm() {
+            activeSwarmDispatcher?.abort()
+            _swarmStateFlow.value = activeSwarmDispatcher?.swarmState?.value
+        }
+
+        fun dismissActiveSwarm() {
+            activeSwarmDispatcher?.dismiss()
+            if (_swarmStateFlow.value?.isFinished == true) _swarmStateFlow.value = null
+        }
     }
 }

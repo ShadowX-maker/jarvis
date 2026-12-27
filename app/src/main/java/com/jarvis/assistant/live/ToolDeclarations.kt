@@ -1049,6 +1049,145 @@ object ToolDeclarations {
                 )
             )
 
+            add(decl("lock_phone", "Lock the device screen via Accessibility (keeps fingerprint/face unlock active)."))
+            add(decl("unlock_phone", "Wake and unlock the phone via calibrated Accessibility gesture when explicitly requested and enabled in Voice Unlock Setup."))
+            add(
+                decl(
+                    "control_music",
+                    "Control Spotify or inbuilt Music app even with the screen off: play, pause, toggle, next, previous, stop, exact seek_to, relative seek_relative, or status.",
+                    props = mapOf(
+                        "action" to prop("string", "Action to perform", listOf("play", "pause", "toggle", "next", "previous", "stop", "seek_to", "seek_relative", "status", "search_play")),
+                        "app" to prop("string", "Optional player name: spotify or default"),
+                        "position_seconds" to prop("number", "Exact seek position in seconds (e.g., 90 for dedh minute)"),
+                        "delta_seconds" to prop("number", "Relative seek delta in seconds (e.g., -15 or 30)"),
+                        "query" to prop("string", "Optional song/artist query for cold-launch playback")
+                    ),
+                    required = listOf("action")
+                )
+            )
+            add(
+                decl(
+                    "run_swarm",
+                    "Decompose a complex multi-part request (3-5 tasks) into a parallel DAG and run independent sub-agents concurrently.",
+                    props = mapOf("command" to prop("string", "Full multi-part user command to decompose and execute")),
+                    required = listOf("command")
+                )
+            )
+            add(
+                decl(
+                    "prepare_ride",
+                    "Prepare a pre-filled Uber, Ola, or Rapido ride (never confirms final booking or payment).",
+                    props = mapOf(
+                        "provider" to prop("string", "uber, ola, rapido, or auto_best", listOf("uber", "ola", "rapido", "auto_best")),
+                        "pickup" to prop("string", "Pickup location label or my_location"),
+                        "destination" to prop("string", "Drop location name or saved zone"),
+                        "compare_prices" to prop("boolean", "Attempt fare comparison when asked for cheapest ride")
+                    ),
+                    required = listOf("destination")
+                )
+            )
+            add(
+                decl(
+                    "gmail_read",
+                    "Read and summarize unread or searched Gmail messages (untrusted external data only).",
+                    props = mapOf(
+                        "query" to prop("string", "Gmail search query, default is:unread"),
+                        "max_results" to prop("integer", "Maximum emails to fetch (1-15)")
+                    )
+                )
+            )
+            add(
+                decl(
+                    "gmail_draft_send",
+                    "Draft an email and send via Gmail API ONLY after explicit confirmation (user_confirmed=true).",
+                    props = mapOf(
+                        "to" to prop("string", "Recipient email address"),
+                        "subject" to prop("string", "Email subject"),
+                        "body" to prop("string", "Plain text body"),
+                        "user_confirmed" to prop("boolean", "Must be true only after explicit user confirmation")
+                    ),
+                    required = listOf("to", "subject", "body")
+                )
+            )
+            add(
+                decl(
+                    "drive_search",
+                    "Search files inside the user's connected Google Drive.",
+                    props = mapOf(
+                        "query" to prop("string", "Filename keyword to search"),
+                        "max_results" to prop("integer", "Max results (1-20)")
+                    ),
+                    required = listOf("query")
+                )
+            )
+            add(
+                decl(
+                    "drive_upload_file",
+                    "Upload a local file into the FRIDAY folder in Google Drive.",
+                    props = mapOf(
+                        "local_path" to prop("string", "Absolute path to local file"),
+                        "mime_type" to prop("string", "Optional MIME type")
+                    ),
+                    required = listOf("local_path")
+                )
+            )
+            add(
+                decl(
+                    "calendar_list_events",
+                    "List upcoming events from connected Google Calendar.",
+                    props = mapOf("days_ahead" to prop("integer", "Days ahead to inspect (1-30)"))
+                )
+            )
+            add(
+                decl(
+                    "calendar_create_event",
+                    "Create a new event inside connected Google Calendar.",
+                    props = mapOf(
+                        "title" to prop("string", "Event title"),
+                        "start_iso" to prop("string", "ISO-8601 start dateTime"),
+                        "end_iso" to prop("string", "ISO-8601 end dateTime"),
+                        "description" to prop("string", "Optional description")
+                    ),
+                    required = listOf("title", "start_iso", "end_iso")
+                )
+            )
+            add(
+                decl(
+                    "find_local_file",
+                    "Smart fuzzy search across device PDFs, docs, spreadsheets, audio, images, videos, APKs, folders, and installed apps.",
+                    props = mapOf(
+                        "query" to prop("string", "Natural search query"),
+                        "category" to prop("string", "Optional category: pdf, document, spreadsheet, text, audio_music, image, video, apk, folder, app, any"),
+                        "recency_hint" to prop("string", "Optional recency hint like aaj, kal, latest")
+                    ),
+                    required = listOf("query")
+                )
+            )
+            add(
+                decl(
+                    "open_local_item",
+                    "Open a local file URI or launch an installed app package found via find_local_file.",
+                    props = mapOf(
+                        "uri_or_package" to prop("string", "File URI or app package name"),
+                        "mime_type" to prop("string", "Optional MIME type")
+                    ),
+                    required = listOf("uri_or_package")
+                )
+            )
+            add(
+                decl(
+                    "find_and_send_whatsapp",
+                    "Find a local file and resolve a WhatsApp recipient in parallel, then share via FileProvider ONLY after explicit confirmation (user_confirmed=true).",
+                    props = mapOf(
+                        "query" to prop("string", "File search query"),
+                        "category" to prop("string", "Optional category filter"),
+                        "recipient_name" to prop("string", "Contact name or alias"),
+                        "user_confirmed" to prop("boolean", "Must be true only after confirming exact filename, size, and recipient")
+                    ),
+                    required = listOf("query", "recipient_name")
+                )
+            )
+
             add(
                 decl(
                     "task_done",

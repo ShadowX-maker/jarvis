@@ -91,7 +91,8 @@ fun SecurityCenterScreen(
     onBack: () -> Unit,
     onOpenScanners: () -> Unit = {},
     onOpenPermissionAudit: () -> Unit = {},
-    onTriggerLockdown: () -> Unit = {}
+    onTriggerLockdown: () -> Unit = {},
+    onOpenVoiceUnlock: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
@@ -269,6 +270,33 @@ fun SecurityCenterScreen(
             PanicPill("Lockdown", palette.accent, Modifier.weight(1f)) {
                 onTriggerLockdown()
                 statusBanner = "Lockdown event logged. Use Settings panels to finish toggling radios."
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        JarvisCard(elevated = false) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenVoiceUnlock)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Voice Lock & Unlock Calibration",
+                        color = palette.primary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Encrypted Pattern/PIN · MIUI/HyperOS gesture setup",
+                        color = palette.secondary,
+                        fontSize = 11.sp
+                    )
+                }
+                Text("Open →", color = palette.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

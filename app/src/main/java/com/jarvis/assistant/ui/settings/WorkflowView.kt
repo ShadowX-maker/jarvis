@@ -139,7 +139,7 @@ fun WorkflowView(
                 FlowNodeCard(
                     stepLabel = "Step 2B",
                     title = "Tool Dispatch",
-                    subtitle = activeToolLabel ?: "98 Live Android Tools",
+                    subtitle = activeToolLabel ?: "112 Live Android Tools",
                     accent = palette.accent,
                     modifier = Modifier.weight(1f)
                 )
@@ -275,7 +275,7 @@ fun WorkflowView(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (totalCalls == 0) "System Ready · 98 Tools" else "Careful Execution ($okCalls/$totalCalls)",
+                        text = if (totalCalls == 0) "System Ready · 112 Tools" else "Careful Execution ($okCalls/$totalCalls)",
                         style = JarvisTypography.labelLarge.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                         color = palette.primary
                     )

@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
         PRIVACY,
         PERMISSION_AUDIT,
         SECURITY_SCANNERS,
+        VOICE_UNLOCK_SETUP,
         CONTEXT_AUTOMATION,
         ACCESSIBILITY_EXPLAINER,
         VISION,
@@ -225,6 +226,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val isDark by controller.prefs.isDarkThemeFlow.collectAsState()
             val securityBriefing by securityVm.briefingSummary.collectAsState()
+            val swarmSnapshot by com.jarvis.assistant.tools.ToolDispatcher.swarmStateFlow.collectAsState()
             val contextMode by contextVm.activeMode.collectAsState()
             val latestDocument by com.jarvis.assistant.documents.DocumentStorage.latestDoc.collectAsState()
             val recentDocs by com.jarvis.assistant.documents.DocumentStorage.recentDocs.collectAsState()
@@ -322,7 +324,7 @@ class MainActivity : ComponentActivity() {
                         Route.KNOWLEDGE -> Route.HOME
                         Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING, Route.VOICE_STATES, Route.ROUTINES, Route.NOTIFICATIONS_HUB -> Route.HOME
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
-                        Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS -> Route.PRIVACY
+                        Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS, Route.VOICE_UNLOCK_SETUP -> Route.PRIVACY
                         Route.CONTEXT_AUTOMATION -> Route.ROUTINES
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
@@ -718,7 +720,8 @@ class MainActivity : ComponentActivity() {
                                 onBack = { route = Route.SETTINGS },
                                 onOpenScanners = { route = Route.SECURITY_SCANNERS },
                                 onOpenPermissionAudit = { route = Route.PERMISSION_AUDIT },
-                                onTriggerLockdown = { LockdownController.activate(this@MainActivity, securityVm) }
+                                onTriggerLockdown = { LockdownController.activate(this@MainActivity, securityVm) },
+                                onOpenVoiceUnlock = { route = Route.VOICE_UNLOCK_SETUP }
                             )
 
                             Route.PERMISSION_AUDIT -> PermissionAuditScreen(
@@ -729,6 +732,10 @@ class MainActivity : ComponentActivity() {
                             Route.SECURITY_SCANNERS -> ScannersSheet(
                                 viewModel = securityVm,
                                 prefs = controller.prefs,
+                                onBack = { route = Route.PRIVACY }
+                            )
+
+                            Route.VOICE_UNLOCK_SETUP -> com.jarvis.assistant.security.lock.VoiceUnlockSetupScreen(
                                 onBack = { route = Route.PRIVACY }
                             )
 
@@ -961,6 +968,21 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    swarmSnapshot?.let { snap ->
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 56.dp)
+                        ) {
+                            com.jarvis.assistant.agents.swarm.ui.SwarmStatusCard(
+                                snapshot = snap,
+                                onAbort = { com.jarvis.assistant.tools.ToolDispatcher.abortActiveSwarm() },
+                                onDismiss = { com.jarvis.assistant.tools.ToolDispatcher.dismissActiveSwarm() }
+                            )
+                        }
+                    }
+
                     if (showBatteryPrompt) {
                         BatteryExemptionOverlay(
                             onAllow = {
@@ -1027,6 +1049,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIncomingShare(intent: Intent?) {
+        val data = intent?.data
+        if (intent?.action == Intent.ACTION_VIEW && data != null &&
+            data.scheme == "com.jarvis.assistant" && data.host == "oauth2redirect"
+        ) {
+            val auth = com.jarvis.assistant.google_workspace.GoogleAuthManager.getInstance(applicationContext)
+            Thread {
+                runCatching {
+                    kotlinx.coroutines.runBlocking { auth.handleRedirectUri(data) }
+                }
+            }.start()
+            return
+        }
         if (intent?.action != Intent.ACTION_SEND) return
         val type = intent.type.orEmpty()
         when {
