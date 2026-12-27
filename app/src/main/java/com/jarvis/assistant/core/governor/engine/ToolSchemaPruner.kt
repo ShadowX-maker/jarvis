@@ -10,7 +10,7 @@ object ToolSchemaPruner {
 
     private val domainTools = mapOf(
         "media" to listOf("control_music", "media_control", "set_volume", "play_youtube"),
-        "lock" to listOf("lock_phone", "unlock_phone", "lockdown_mode"),
+        "lock" to listOf("lock_phone", "lockdown_mode"),
         "files" to listOf("find_local_file", "open_local_item", "find_and_send_whatsapp", "search_files", "create_document"),
         "whatsapp" to listOf("send_whatsapp_message", "reply_whatsapp_quick", "summarize_whatsapp_unread", "find_and_send_whatsapp", "lookup_contact"),
         "google" to listOf("gmail_read", "gmail_draft_send", "drive_search", "drive_upload_file", "calendar_list_events", "calendar_create_event"),

@@ -1050,7 +1050,6 @@ object ToolDeclarations {
             )
 
             add(decl("lock_phone", "Lock the device screen via Accessibility (keeps fingerprint/face unlock active)."))
-            add(decl("unlock_phone", "Wake and unlock the phone via calibrated Accessibility gesture when explicitly requested and enabled in Voice Unlock Setup."))
             add(
                 decl(
                     "control_music",

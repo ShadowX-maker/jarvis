@@ -44,7 +44,6 @@ import com.jarvis.assistant.google_workspace.GoogleCalendarService
 import com.jarvis.assistant.media.MediaControlManager
 import com.jarvis.assistant.rides.RideBookingAgent
 import com.jarvis.assistant.security.lock.LockController
-import com.jarvis.assistant.security.lock.PatternUnlockEngine
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -403,7 +402,6 @@ class ToolDispatcher(
             "get_active_context_mode" -> handleGetActiveContextMode()
             "reset_context_mode" -> handleResetContextMode()
             "lock_phone" -> handleLockPhone()
-            "unlock_phone" -> handleUnlockPhone()
             "control_music" -> MediaControlManager.controlMusic(
                 context = appContext,
                 action = args.str("action", "status"),
@@ -1756,15 +1754,6 @@ class ToolDispatcher(
 
     private fun handleLockPhone(): JsonObject {
         val out = LockController.lockScreen()
-        return JsonObject().apply {
-            addProperty("ok", out.ok)
-            addProperty("code", out.code)
-            addProperty("message", out.message)
-        }
-    }
-
-    private fun handleUnlockPhone(): JsonObject {
-        val out = runBlocking { PatternUnlockEngine.unlock(appContext) }
         return JsonObject().apply {
             addProperty("ok", out.ok)
             addProperty("code", out.code)

@@ -119,19 +119,6 @@ object CommandIntentParser {
             )
         }
 
-        // Voice Unlock (Sensitive)
-        if (lower.contains("unlock") || lower.contains("kholo phone") || lower.contains("phone khol")) {
-            return ParsedCommand(
-                rawText = raw,
-                normalizedText = normalized,
-                intent = "unlock_phone",
-                riskLevel = RiskLevel.SENSITIVE,
-                confidence = if (lower.contains("unlock")) 0.93f else 0.72f,
-                requiresConfirmation = false, // explicit direct voice unlock command verified by Preferences toggle
-                targetApp = null
-            )
-        }
-
         // Voice Lock (Sensitive — direct command)
         if ((lower.contains("lock") && (lower.contains("phone") || lower.contains("screen") || lower.contains("kar"))) ||
             lower.contains("screen band")

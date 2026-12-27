@@ -10,15 +10,14 @@ import com.jarvis.assistant.files.SmartFileFinder
 import com.jarvis.assistant.media.MediaControlManager
 import com.jarvis.assistant.rides.RideBookingAgent
 import com.jarvis.assistant.security.lock.LockController
-import com.jarvis.assistant.security.lock.PatternUnlockEngine
 import com.jarvis.assistant.tools.ClockMapsHelper
 import com.jarvis.assistant.voice.accuracy.CommandIntentParser
 import java.util.Locale
 
 /**
  * Tier-0 pure-Kotlin local router (0 API tokens, zero cloud latency).
- * Handles: Lock/Unlock, MediaSession Spotify/Music play/pause/seek, Time/Date,
- * Battery %, SmartFileFinder, and Ride deep-links locally.
+ * Handles: Voice Lock, MediaSession Spotify/Music play/pause/seek, Time/Date,
+ * Battery %, SmartFileFinder, Sentry Guard, and Ride deep-links locally.
  */
 class LocalIntentRouter(private val context: Context) {
 
@@ -26,7 +25,6 @@ class LocalIntentRouter(private val context: Context) {
 
     enum class LocalKind {
         LOCK_PHONE,
-        UNLOCK_PHONE,
         MUSIC_CONTROL,
         TIME_DATE,
         BATTERY,
@@ -44,7 +42,6 @@ class LocalIntentRouter(private val context: Context) {
 
         val text = when (kind) {
             LocalKind.LOCK_PHONE -> LockController.lockScreen().message
-            LocalKind.UNLOCK_PHONE -> PatternUnlockEngine.unlock(appContext).message
             LocalKind.SENTRY_ARM -> com.jarvis.assistant.security.sentry.SentryGuardController.getInstance(appContext).arm(speakAck = true)
             LocalKind.SENTRY_DISARM -> com.jarvis.assistant.security.sentry.SentryGuardController.getInstance(appContext).disarm(by = "voice")
             LocalKind.MUSIC_CONTROL -> {
@@ -119,7 +116,6 @@ class LocalIntentRouter(private val context: Context) {
             return when {
                 CommandIntentParser.isSentryDisarmPhrase(lower) -> LocalKind.SENTRY_DISARM
                 CommandIntentParser.isSentryArmPhrase(lower) -> LocalKind.SENTRY_ARM
-                lower.contains("unlock phone") || lower.contains("phone unlock") -> LocalKind.UNLOCK_PHONE
                 (lower.contains("lock phone") || lower.contains("phone lock") || lower.contains("screen lock")) -> LocalKind.LOCK_PHONE
                 lower.contains("battery") || lower.contains("charge kitna") -> LocalKind.BATTERY
                 lower.contains("what time") || lower.contains("kitne baje") || lower.contains("aaj kya date") || lower == "time" -> LocalKind.TIME_DATE
@@ -137,7 +133,7 @@ class LocalIntentRouter(private val context: Context) {
 
         /** Maps a local command kind to its required Voice ID permission. */
         fun requiredVoicePermission(kind: LocalKind): com.jarvis.assistant.security.voiceid.data.VoicePermission? = when (kind) {
-            LocalKind.LOCK_PHONE, LocalKind.UNLOCK_PHONE, LocalKind.SENTRY_DISARM ->
+            LocalKind.LOCK_PHONE, LocalKind.SENTRY_DISARM ->
                 com.jarvis.assistant.security.voiceid.data.VoicePermission.DEVICE_LOCK_UNLOCK
             LocalKind.SENTRY_ARM ->
                 com.jarvis.assistant.security.voiceid.data.VoicePermission.ALARM_TIMER_TIME_BATTERY

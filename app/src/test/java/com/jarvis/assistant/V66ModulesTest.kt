@@ -8,11 +8,9 @@ import com.jarvis.assistant.files.SmartFileFinder
 import com.jarvis.assistant.live.PromptBuilder
 import com.jarvis.assistant.rides.RideFareComparisonHelper
 import com.jarvis.assistant.rides.RideProvider
-import com.jarvis.assistant.security.lock.PatternUnlockEngine
 import com.jarvis.assistant.voice.accuracy.CommandIntentParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,23 +43,6 @@ class V66ModulesTest {
         assertEquals("music_seek_to", seek.intent)
         assertEquals(90_000L, seek.positionMs)
         assertEquals("com.spotify.music", seek.targetApp)
-    }
-
-    @Test
-    fun patternUnlockGeometry_returnsValidScreenCoordinates() {
-        val pts = PatternUnlockEngine.computePatternPoints(1080, 2400, 0.62f, 0.68f)
-        assertEquals(9, pts.size)
-        assertTrue(pts[0].x < pts[2].x)
-        assertTrue(pts[0].y < pts[6].y)
-        pts.forEach { pt ->
-            assertTrue(pt.x in 0f..1080f)
-            assertTrue(pt.y in 0f..2400f)
-        }
-        val pin5 = PatternUnlockEngine.computePinDigitPoint('5', 1080, 2400, 0.62f, 0.68f)
-        val pin0 = PatternUnlockEngine.computePinDigitPoint('0', 1080, 2400, 0.62f, 0.68f)
-        assertNotNull(pin5)
-        assertNotNull(pin0)
-        assertTrue(pin5!!.y < pin0!!.y)
     }
 
     @Test
@@ -144,7 +125,7 @@ class V66ModulesTest {
         assertTrue(built.contains("find_and_send_whatsapp"))
         assertTrue(built.contains("gmail_read"))
         assertTrue(built.contains("lock_phone"))
-        assertTrue(built.contains("unlock_phone"))
+        assertFalse(built.contains("unlock_phone"))
         assertFalse(built.contains("{{DATE_TIME}}"))
         assertFalse(built.contains("{{MEMORY_BLOCK}}"))
     }
