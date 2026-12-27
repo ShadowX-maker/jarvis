@@ -273,6 +273,7 @@ class MainActivity : ComponentActivity() {
             val proactiveQuietHours by controller.prefs.proactiveQuietHoursFlow.collectAsState()
             val callBriefingEnabled by controller.prefs.callBriefingEnabledFlow.collectAsState()
             val callAnnounceEnabled by controller.prefs.callAnnounceEnabledFlow.collectAsState()
+            val callVoiceAnswerEnabled by controller.prefs.callVoiceAnswerEnabledFlow.collectAsState()
             val commuteModeEnabled by controller.prefs.commuteModeEnabledFlow.collectAsState()
             val focusActive by controller.prefs.focusActiveFlow.collectAsState()
             val focusLabel by controller.prefs.focusLabelFlow.collectAsState()
@@ -527,6 +528,22 @@ class MainActivity : ComponentActivity() {
                                 callAnnounceEnabled = callAnnounceEnabled,
                                 onToggleCallAnnounce = { enabled ->
                                     controller.prefs.setCallAnnounceEnabled(enabled)
+                                },
+                                callVoiceAnswerEnabled = callVoiceAnswerEnabled,
+                                onToggleCallVoiceAnswer = { enabled ->
+                                    controller.prefs.setCallVoiceAnswerEnabled(enabled)
+                                    if (enabled && ContextCompat.checkSelfPermission(
+                                            this@MainActivity,
+                                            Manifest.permission.ANSWER_PHONE_CALLS
+                                        ) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        permissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ANSWER_PHONE_CALLS,
+                                                Manifest.permission.RECORD_AUDIO
+                                            )
+                                        )
+                                    }
                                 },
                                 onToggleTheme = { dark ->
                                     controller.prefs.setDarkTheme(dark)

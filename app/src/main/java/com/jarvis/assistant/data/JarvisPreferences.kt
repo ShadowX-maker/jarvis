@@ -88,6 +88,9 @@ class JarvisPreferences(context: Context) {
     private val _callAnnounceEnabledFlow = MutableStateFlow(isCallAnnounceEnabled())
     val callAnnounceEnabledFlow: StateFlow<Boolean> = _callAnnounceEnabledFlow.asStateFlow()
 
+    private val _callVoiceAnswerEnabledFlow = MutableStateFlow(isCallVoiceAnswerEnabled())
+    val callVoiceAnswerEnabledFlow: StateFlow<Boolean> = _callVoiceAnswerEnabledFlow.asStateFlow()
+
     private val _commuteModeEnabledFlow = MutableStateFlow(isCommuteModeEnabled())
     val commuteModeEnabledFlow: StateFlow<Boolean> = _commuteModeEnabledFlow.asStateFlow()
 
@@ -320,6 +323,13 @@ class JarvisPreferences(context: Context) {
         _callAnnounceEnabledFlow.value = enabled
     }
 
+    fun isCallVoiceAnswerEnabled(): Boolean = prefs.getBoolean(KEY_CALL_VOICE_ANSWER, true)
+
+    fun setCallVoiceAnswerEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CALL_VOICE_ANSWER, enabled).apply()
+        _callVoiceAnswerEnabledFlow.value = enabled
+    }
+
     fun isCommuteModeEnabled(): Boolean = prefs.getBoolean(KEY_COMMUTE_MODE, false)
 
     fun setCommuteModeEnabled(enabled: Boolean) {
@@ -401,6 +411,7 @@ class JarvisPreferences(context: Context) {
         private const val KEY_DOCS_FOLDER_URI = "docs_folder_uri"
         private const val KEY_CALL_BRIEFING = "call_briefing_enabled"
         private const val KEY_CALL_ANNOUNCE = "call_announce_enabled"
+        private const val KEY_CALL_VOICE_ANSWER = "call_voice_answer_enabled"
         private const val KEY_COMMUTE_MODE = "commute_mode_enabled"
         private const val KEY_FOCUS_ACTIVE = "focus_active"
         private const val KEY_FOCUS_LABEL = "focus_label"

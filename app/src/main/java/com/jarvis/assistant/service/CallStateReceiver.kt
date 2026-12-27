@@ -63,6 +63,7 @@ class CallStateReceiver : BroadcastReceiver() {
                         putExtra(CallAnnounceService.EXTRA_CALLER_NAME, displayName)
                         putExtra(CallAnnounceService.EXTRA_IS_VIP, isVip)
                         putExtra(CallAnnounceService.EXTRA_LANGUAGE, prefs.getLanguage())
+                        putExtra(CallAnnounceService.EXTRA_VOICE_ANSWER, prefs.isCallVoiceAnswerEnabled())
                     }
                     runCatching { androidx.core.content.ContextCompat.startForegroundService(context, announceIntent) }
                 }

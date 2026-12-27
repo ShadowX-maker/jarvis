@@ -75,6 +75,8 @@ fun SettingsScreen(
     onToggleSoundFx: (Boolean) -> Unit,
     callAnnounceEnabled: Boolean = true,
     onToggleCallAnnounce: (Boolean) -> Unit = {},
+    callVoiceAnswerEnabled: Boolean = true,
+    onToggleCallVoiceAnswer: (Boolean) -> Unit = {},
     onToggleTheme: (Boolean) -> Unit,
     activeThemeLabel: String = if (isDarkTheme) "Obsidian Crimson" else "Arctic Light",
     onOpenThemeSelector: () -> Unit = { onToggleTheme(!isDarkTheme) },
@@ -223,6 +225,13 @@ fun SettingsScreen(
                     label = "Call Announce (TTS)",
                     checked = callAnnounceEnabled,
                     onCheckedChange = onToggleCallAnnounce
+                )
+                HairlineDivider(Modifier.padding(start = 50.dp))
+                SettingsToggleRow(
+                    icon = JarvisIcons.Mic,
+                    label = "Voice Answer / Reject",
+                    checked = callVoiceAnswerEnabled,
+                    onCheckedChange = onToggleCallVoiceAnswer
                 )
                 HairlineDivider(Modifier.padding(start = 50.dp))
                 JarvisListRow(
