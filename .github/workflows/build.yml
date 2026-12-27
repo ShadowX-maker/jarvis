@@ -34,7 +34,16 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/test.log
+        shell: bash
+
+      - name: Report test failure details
+        if: failure()
+        run: |
+          echo "::error::$(grep -m 20 -E '^e: |FAILURE:|FAILED|AssertionError|Exception' /tmp/test.log | tr '\n' ' ' | cut -c1-1200)"
+        shell: bash
 
       - name: Build Minified APK (arm64-v8a + R8)
         run: ./gradlew assembleRelease --no-daemon --stacktrace && ls -lh app/build/outputs/apk/release/*.apk

@@ -11,22 +11,19 @@ import org.junit.Test
 class PatternUnlockFixTest {
 
     @Test
-    fun `pointsFromRect computes exact 3x3 centers`() {
+    fun pointsFromRect_computesExact3x3Centers() {
         val pts = LockGridResolver.pointsFromRect(left = 100f, top = 1200f, right = 1000f, bottom = 2100f)
         assertEquals(9, pts.size)
-        // Top-left dot center: 100 + 300/2 = 250, 1200 + 300/2 = 1350
         assertEquals(250f, pts[0].x, 0.01f)
         assertEquals(1350f, pts[0].y, 0.01f)
-        // Center dot (index 4): 550, 1650
         assertEquals(550f, pts[4].x, 0.01f)
         assertEquals(1650f, pts[4].y, 0.01f)
-        // Bottom-right dot (index 8): 850, 1950
         assertEquals(850f, pts[8].x, 0.01f)
         assertEquals(1950f, pts[8].y, 0.01f)
     }
 
     @Test
-    fun `presetForManufacturer returns tailored OEM defaults`() {
+    fun presetForManufacturer_returnsTailoredOemDefaults() {
         val xiaomi = LockGridResolver.presetForManufacturer("Xiaomi")
         val samsung = LockGridResolver.presetForManufacturer("Samsung")
         val oneplus = LockGridResolver.presetForManufacturer("OnePlus")
@@ -44,7 +41,7 @@ class PatternUnlockFixTest {
     }
 
     @Test
-    fun `midpointDot detects skipped middle dots accurately`() {
+    fun midpointDot_detectsSkippedMiddleDotsAccurately() {
         assertEquals(1, LockGridResolver.midpointDot(0, 2))
         assertEquals(4, LockGridResolver.midpointDot(0, 8))
         assertEquals(4, LockGridResolver.midpointDot(2, 6))
@@ -56,10 +53,9 @@ class PatternUnlockFixTest {
     }
 
     @Test
-    fun `interpolateSegmentHits captures fast drag without skipping 6-9-8-5-4-7`() {
+    fun interpolateSegmentHits_capturesFastDragWithoutSkipping() {
         val w = 300f
         val h = 300f
-        // Fast drag across 0-indexed: 5(250,150) -> 8(250,250) -> 6(50,250) straight across bottom row
         val bottomHits = LockGridResolver.interpolateSegmentHits(
             fromX = 250f, fromY = 250f, toX = 50f, toY = 250f, width = w, height = h
         )
@@ -72,14 +68,14 @@ class PatternUnlockFixTest {
     }
 
     @Test
-    fun `formatHumanSequence converts 0-based indices to 1-9 display`() {
+    fun formatHumanSequence_convertsZeroBasedToOneToNine() {
         assertEquals("6 → 9 → 8 → 5 → 4 → 7", LockGridResolver.formatHumanSequence(listOf(5, 8, 7, 4, 3, 6)))
     }
 
     @Test
-    fun `buildStrokeSchedule adds initial dwell and corner dwells for 6-9-8-5-4-7`() {
+    fun buildStrokeSchedule_addsInitialAndCornerDwells() {
         val pts = PatternUnlockEngine.computePatternPoints(1080, 2400, 0.70f, 0.74f)
-        // User's example pattern: 6 -> 9 -> 8 -> 5 -> 4 -> 7 (0-indexed: 5, 8, 7, 4, 3, 6)
+        // User example: 6 -> 9 -> 8 -> 5 -> 4 -> 7 (0-indexed: 5, 8, 7, 4, 3, 6)
         val seq = listOf(5, 8, 7, 4, 3, 6)
         val schedule = LockGridResolver.buildStrokeSchedule(
             points = pts,
