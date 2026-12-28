@@ -638,11 +638,13 @@ class ToolDispatcher(
         val fmt = SimpleDateFormat("h:mm a", Locale.US)
         val arr = JsonArray()
         for (n in items) {
+            val safeTitle = if (n.title.isNotEmpty()) com.jarvis.assistant.agents.PromptGuardAgent.sanitize(n.title, "notif:${n.appName}", 120).text else ""
+            val safeText = if (n.text.isNotEmpty()) com.jarvis.assistant.agents.PromptGuardAgent.sanitize(n.text, "notif:${n.appName}", 260).text else ""
             arr.add(
                 JsonObject().apply {
                     addProperty("app", n.appName)
-                    if (n.title.isNotEmpty()) addProperty("title", n.title)
-                    if (n.text.isNotEmpty()) addProperty("text", n.text)
+                    if (safeTitle.isNotEmpty()) addProperty("title", safeTitle)
+                    if (safeText.isNotEmpty()) addProperty("text", safeText)
                     addProperty("time", fmt.format(Date(n.postedAtMs)))
                 }
             )

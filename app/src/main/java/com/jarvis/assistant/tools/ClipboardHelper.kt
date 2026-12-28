@@ -52,10 +52,12 @@ object ClipboardHelper {
             }
         }
 
+        val safe = com.jarvis.assistant.agents.PromptGuardAgent.sanitize(raw, "clipboard", 1_200)
         return JsonObject().apply {
             addProperty("ok", true)
-            addProperty("text", raw.take(1_200))
+            addProperty("text", safe.text)
             addProperty("length", raw.length)
+            if (safe.injectionDetected) addProperty("injection_sanitized", true)
             addProperty("message", "Clipboard content read safely.")
         }
     }

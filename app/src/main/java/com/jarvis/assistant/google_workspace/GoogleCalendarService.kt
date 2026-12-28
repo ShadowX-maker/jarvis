@@ -47,12 +47,18 @@ class GoogleCalendarService(private val auth: GoogleAuthManager) {
                     val o = el.asJsonObject
                     val startObj = o.getAsJsonObject("start")
                     val endObj = o.getAsJsonObject("end")
+                    val safeSummary = com.jarvis.assistant.agents.PromptGuardAgent.sanitize(
+                        o.get("summary")?.asString.orEmpty(), "gcal_summary", 180
+                    ).text
+                    val safeLocation = com.jarvis.assistant.agents.PromptGuardAgent.sanitize(
+                        o.get("location")?.asString.orEmpty(), "gcal_location", 120
+                    ).text
                     arr.add(JsonObject().apply {
                         addProperty("id", o.get("id")?.asString.orEmpty())
-                        addProperty("summary", o.get("summary")?.asString.orEmpty())
+                        addProperty("summary", safeSummary)
                         addProperty("start", startObj?.get("dateTime")?.asString ?: startObj?.get("date")?.asString.orEmpty())
                         addProperty("end", endObj?.get("dateTime")?.asString ?: endObj?.get("date")?.asString.orEmpty())
-                        addProperty("location", o.get("location")?.asString.orEmpty())
+                        addProperty("location", safeLocation)
                     })
                 }
                 auth.markSyncedNow()

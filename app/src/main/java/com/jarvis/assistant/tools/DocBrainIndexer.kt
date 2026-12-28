@@ -129,11 +129,14 @@ object DocBrainIndexer {
         val ranked = scoreAndRank(stored, query, MAX_RESULTS)
         val matches = JsonArray()
         for ((chunk, score) in ranked) {
+            val safeSnippet = com.jarvis.assistant.agents.PromptGuardAgent.sanitize(
+                chunk.snippet, "doc_brain:${chunk.fileName}", 360
+            ).text
             matches.add(
                 JsonObject().apply {
                     addProperty("file", chunk.fileName)
                     addProperty("score", score)
-                    addProperty("snippet", chunk.snippet)
+                    addProperty("snippet", safeSnippet)
                 }
             )
         }

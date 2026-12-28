@@ -63,16 +63,26 @@ object TavilySearchHelper {
                     }
                 }
                 val root = JsonParser.parseString(body).asJsonObject
-                val answer = root.get("answer")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                val rawAnswer = root.get("answer")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                val answer = if (rawAnswer.isNotBlank()) {
+                    com.jarvis.assistant.agents.PromptGuardAgent.sanitize(rawAnswer, "tavily_answer", 600).text
+                } else ""
                 val resultsArr = JsonArray()
                 root.getAsJsonArray("results")?.take(4)?.forEach { el ->
                     runCatching {
                         val obj = el.asJsonObject
+                        val srcUrl = obj.get("url")?.asString.orEmpty()
+                        val safeTitle = com.jarvis.assistant.agents.PromptGuardAgent.sanitize(
+                            obj.get("title")?.asString.orEmpty(), srcUrl.ifBlank { "tavily_title" }, 140
+                        ).text
+                        val safeSnippet = com.jarvis.assistant.agents.PromptGuardAgent.sanitize(
+                            obj.get("content")?.asString?.take(260).orEmpty(), srcUrl.ifBlank { "tavily_snippet" }, 260
+                        ).text
                         resultsArr.add(
                             JsonObject().apply {
-                                addProperty("title", obj.get("title")?.asString.orEmpty())
-                                addProperty("url", obj.get("url")?.asString.orEmpty())
-                                addProperty("snippet", obj.get("content")?.asString?.take(260).orEmpty())
+                                addProperty("title", safeTitle)
+                                addProperty("url", srcUrl)
+                                addProperty("snippet", safeSnippet)
                             }
                         )
                     }

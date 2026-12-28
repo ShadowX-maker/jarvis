@@ -15,11 +15,14 @@ import com.jarvis.assistant.security.ui.SecurityViewModel
 class UsbChargingGuardReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action != USB_STATE_ACTION && action != Intent.ACTION_POWER_CONNECTED) return
+
         val vault = EncryptedVaultManager(context)
         if (!vault.getBoolean(EncryptedVaultManager.TOGGLE_USB_GUARD, true)) return
 
         val vm = SecurityViewModel.getInstance(context)
-        when (intent.action) {
+        when (action) {
             USB_STATE_ACTION -> {
                 val connected = intent.getBooleanExtra("connected", false)
                 val mtp = intent.getBooleanExtra("mtp", false)
