@@ -1062,6 +1062,9 @@ object ToolDeclarations {
                     required = listOf("text")
                 )
             )
+            add(decl("get_predicted_risks", "Forecast pre-attack device exposure risks (OS patch age, risky perms, unfamiliar Wi-Fi)."))
+            add(decl("run_threat_hunt", "Run hypothesis-driven local threat hunting (H1-H3) over recent security logs."))
+            add(decl("explain_last_decision", "Explain the most recent autonomous security block or scope restriction from DecisionAuditTrail."))
 
             add(
                 decl(

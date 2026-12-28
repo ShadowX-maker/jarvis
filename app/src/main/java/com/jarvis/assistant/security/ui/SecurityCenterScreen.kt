@@ -305,6 +305,8 @@ fun SecurityCenterScreen(
         Spacer(modifier = Modifier.height(10.dp))
         com.jarvis.assistant.security.agi.ui.CyberBrainHudCard()
         Spacer(modifier = Modifier.height(10.dp))
+        com.jarvis.assistant.security.sovereign.ui.SovereignBrainCard()
+        Spacer(modifier = Modifier.height(10.dp))
         JarvisCard(elevated = false) {
             Row(
                 modifier = Modifier
