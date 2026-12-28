@@ -260,7 +260,7 @@ fun ActivityView(
                                         bottomEnd = if (isUser) 4.dp else 18.dp
                                     )
                                 )
-                                .background(if (isUser) Color(0xFF23262E) else palette.surfaceVariant)
+                                .background(if (isUser) palette.surfaceElevated else palette.surfaceVariant)
                                 .border(
                                     1.dp,
                                     if (isUser) palette.primary.copy(alpha = 0.08f)

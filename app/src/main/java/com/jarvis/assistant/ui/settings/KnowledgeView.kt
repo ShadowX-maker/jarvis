@@ -278,7 +278,7 @@ fun KnowledgeView(
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFFFFD6D1), palette.cyan, palette.accent),
+                            colors = listOf(palette.primary, palette.cyan, palette.accent),
                             center = Offset(cx, cy),
                             radius = 22.dp.toPx()
                         ),

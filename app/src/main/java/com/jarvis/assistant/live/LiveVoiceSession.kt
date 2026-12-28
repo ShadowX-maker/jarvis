@@ -15,12 +15,16 @@ import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.data.RecentConversationStore
 import com.jarvis.assistant.data.StyleLearnerStore
 import com.jarvis.assistant.data.TranscriptBuffer
+import com.jarvis.assistant.core.governor.engine.ToolSchemaPruner
 import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.orb.OrbState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -215,6 +219,8 @@ class LiveVoiceSession(
             styleProfile = styleLearnerStore?.formatForPrompt().orEmpty()
         )
 
+        val liveToolSet = if (prefs.isDrivingModeEnabled()) ToolSchemaPruner.DRIVING_SAFE_TOOLS else null
+
         newClient.connect(
             apiKey = apiKey,
             voiceName = prefs.getVoice(),
@@ -222,6 +228,7 @@ class LiveVoiceSession(
             includeTools = true,
             enableGoogleSearch = googleSearchEnabled,
             modelId = currentModelId,
+            allowedToolNames = liveToolSet,
             listener = object : GeminiLiveClient.Listener {
                 override fun onSetupComplete() {
                     setupCompleted = true
@@ -401,17 +408,30 @@ class LiveVoiceSession(
 
             val responses = ArrayList<Pair<GeminiLiveClient.FunctionCallItem, JsonObject>>(calls.size)
             try {
-                for (call in calls) {
-                    if (!active.get()) break
-                    onActiveToolChanged(TranscriptBuffer.formatToolLabel(call.name))
-                    val result = toolDispatcher.dispatch(call.name, call.args)
-                    if ((call.name == "remember_fact" || call.name == "save_note") &&
-                        result.get("ok")?.asBoolean == true
-                    ) {
-                        synchronized(memoryLock) { memorySavedThisTurn = true }
+                if (calls.size > 1 && calls.all { isParallelSafeTool(it.name) }) {
+                    onActiveToolChanged("${calls.size} tools in parallel")
+                    val parallelResults = coroutineScope {
+                        calls.map { call ->
+                            async(Dispatchers.IO) {
+                                call to toolDispatcher.dispatch(call.name, call.args)
+                            }
+                        }.awaitAll()
                     }
-                    responses.add(call to result)
+                    responses.addAll(parallelResults)
                     markActivity()
+                } else {
+                    for (call in calls) {
+                        if (!active.get()) break
+                        onActiveToolChanged(TranscriptBuffer.formatToolLabel(call.name))
+                        val result = toolDispatcher.dispatch(call.name, call.args)
+                        if ((call.name == "remember_fact" || call.name == "save_note") &&
+                            result.get("ok")?.asBoolean == true
+                        ) {
+                            synchronized(memoryLock) { memorySavedThisTurn = true }
+                        }
+                        responses.add(call to result)
+                        markActivity()
+                    }
                 }
             } finally {
                 onActiveToolChanged(null)
@@ -553,6 +573,38 @@ class LiveVoiceSession(
         private const val SPEECH_ACTIVITY_THRESHOLD = 0.06f
         private const val MAX_RECONNECTS = 3
         private const val AUTO_EXTRACT_TURN_BATCH = 3
+
+        /** Pure-Kotlin allowlist of read-only/idempotent tools safe to run concurrently in a single turn. */
+        private val PARALLEL_SAFE_TOOLS: Set<String> = setOf(
+            "get_current_time",
+            "get_weather",
+            "get_device_status",
+            "get_current_location",
+            "get_notifications",
+            "get_daily_digest",
+            "get_active_context_mode",
+            "get_call_log",
+            "get_recent_conversation",
+            "search_memory",
+            "search_doc_brain",
+            "tavily_search",
+            "find_local_file",
+            "gmail_read",
+            "drive_search",
+            "calendar_list_events",
+            "list_reminders",
+            "list_tasks",
+            "list_notes",
+            "list_skills",
+            "list_modes",
+            "lookup_contact",
+            "summarize_whatsapp_unread",
+            "sentry_status",
+            "check_focus_status",
+            "check_app_integrity"
+        )
+
+        fun isParallelSafeTool(name: String): Boolean = name in PARALLEL_SAFE_TOOLS
 
         /** Exponential backoff (400ms -> 1000ms -> 2000ms) for transient socket drops. */
         fun computeReconnectBackoffMs(attempt: Int): Long = when {

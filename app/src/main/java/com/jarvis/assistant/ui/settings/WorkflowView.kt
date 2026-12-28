@@ -117,7 +117,7 @@ fun WorkflowView(
                 stepLabel = "Step 1",
                 title = "Input Recognition",
                 subtitle = "Voice PCM · Screen · Camera · Share",
-                accent = Color(0xFF4ADE80),
+                accent = palette.success,
                 modifier = Modifier.fillMaxWidth(0.76f)
             )
 
@@ -133,7 +133,7 @@ fun WorkflowView(
                     stepLabel = "Step 2",
                     title = "Memory & Context",
                     subtitle = "48h Buffer · Facts · Graph",
-                    accent = Color(0xFF60A5FA),
+                    accent = palette.accentBlue,
                     modifier = Modifier.weight(1f)
                 )
                 FlowNodeCard(
@@ -153,7 +153,7 @@ fun WorkflowView(
                 stepLabel = "Step 3",
                 title = "Reasoning & Synthesis",
                 subtitle = "Model: $activeModelShortLabel · Auto-Fallback",
-                accent = Color(0xFFFFC857),
+                accent = palette.warning,
                 modifier = Modifier.fillMaxWidth(0.84f)
             )
 
@@ -193,8 +193,8 @@ fun WorkflowView(
                 ) {
                     ActiveToolBadge("Search · Tavily", palette.success)
                     ActiveToolBadge("Google Maps", palette.cyan)
-                    ActiveToolBadge("Clock & IST", Color(0xFFFFC857))
-                    ActiveToolBadge("Auto-Memory", Color(0xFF60A5FA))
+                    ActiveToolBadge("Clock & IST", palette.warning)
+                    ActiveToolBadge("Auto-Memory", palette.accentBlue)
                     ActiveToolBadge("Calls & Contacts", palette.accent)
                     ActiveToolBadge("Vision & Lens", palette.cyan)
                 }
