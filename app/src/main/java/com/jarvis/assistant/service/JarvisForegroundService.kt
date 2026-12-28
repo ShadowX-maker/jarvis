@@ -26,7 +26,9 @@ class JarvisForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var receiverRegistered = false
+    private var packageWatchRegistered = false
     private var networkCallbackRegistered = false
+    private val packageInstallReceiver = com.jarvis.assistant.security.telemetry.AppInstallWatchReceiver()
 
     private val networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: android.net.Network) {
@@ -72,6 +74,14 @@ class JarvisForegroundService : Service() {
             ContextCompat.registerReceiver(this, proactiveReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
         }
+        val pkgFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addDataScheme("package")
+        }
+        runCatching {
+            ContextCompat.registerReceiver(this, packageInstallReceiver, pkgFilter, ContextCompat.RECEIVER_EXPORTED)
+            packageWatchRegistered = true
+        }
         runCatching {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
             cm?.registerDefaultNetworkCallback(networkCallback)
@@ -116,6 +126,10 @@ class JarvisForegroundService : Service() {
         if (receiverRegistered) {
             runCatching { unregisterReceiver(proactiveReceiver) }
             receiverRegistered = false
+        }
+        if (packageWatchRegistered) {
+            runCatching { unregisterReceiver(packageInstallReceiver) }
+            packageWatchRegistered = false
         }
         if (networkCallbackRegistered) {
             runCatching {
