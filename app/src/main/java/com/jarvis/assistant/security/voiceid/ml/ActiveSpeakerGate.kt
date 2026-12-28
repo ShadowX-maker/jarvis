@@ -53,6 +53,26 @@ object ActiveSpeakerGate {
         )
     }
 
+    /**
+     * Returns true unless Voice ID is actively enabled with enrolled profiles AND the most
+     * recent fresh verification was Rejected or matched a non-OWNER voice.
+     */
+    fun isOwnerVerifiedOrBypassed(
+        context: Context,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val store = VoiceProfileStore(context.applicationContext)
+        if (!store.isVoiceIdEnabled()) return true
+        if (store.getProfiles().none { it.isEnabled && it.embeddingVectors.isNotEmpty() }) return true
+        val res = lastResult ?: return true
+        if (nowMs - lastVerifiedAtMs > SESSION_TTL_MS) return true
+        return when (res) {
+            is VoiceVerificationResult.Rejected -> false
+            is VoiceVerificationResult.Matched -> res.profile.role == com.jarvis.assistant.security.voiceid.data.VoiceRole.OWNER
+            is VoiceVerificationResult.Bypassed -> true
+        }
+    }
+
     /** Pure-Kotlin gate evaluator safe for JVM unit tests. */
     fun evaluate(
         toolName: String,

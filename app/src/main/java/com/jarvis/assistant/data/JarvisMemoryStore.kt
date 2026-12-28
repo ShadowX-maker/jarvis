@@ -47,7 +47,8 @@ class JarvisMemoryStore(context: Context) {
         val createdAtMs: Long
     )
 
-    private val prefs = context.applicationContext
+    private val appContext = context.applicationContext
+    private val prefs = appContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _memoryItemsFlow = MutableStateFlow(loadMemoryItemsWithMigration())
@@ -87,6 +88,14 @@ class JarvisMemoryStore(context: Context) {
         }
         if (BlockedApps.isSensitiveTextInput(false, "", fact)) {
             return Result.failure(IllegalArgumentException("Refusing to store payment card numbers in memory."))
+        }
+        val shield = com.jarvis.assistant.security.sovereign.AdversarialPromptShield.inspectAndRecord(
+            context = appContext,
+            source = "remember_fact",
+            text = fact
+        )
+        if (shield.blocked) {
+            return Result.failure(SecurityException("Blocked suspicious memory rule: ${shield.reason}"))
         }
         val category = MemoryCategory.fromRaw(rawCategory)
         val current = _memoryItemsFlow.value.toMutableList()

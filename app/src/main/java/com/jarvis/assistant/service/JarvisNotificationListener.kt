@@ -113,6 +113,15 @@ class JarvisNotificationListener : NotificationListenerService() {
                 appName = appLabel,
                 postedAtMs = sbn.postTime
             )
+            runCatching {
+                com.jarvis.assistant.security.sovereign.CyberBrainRuntime.onLiveNotification(
+                    context = applicationContext,
+                    packageName = pkg,
+                    appLabel = appLabel,
+                    title = entry.title,
+                    text = entry.text
+                )
+            }
         }
     }
 

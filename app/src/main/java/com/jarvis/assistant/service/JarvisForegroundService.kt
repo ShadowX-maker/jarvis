@@ -26,12 +26,27 @@ class JarvisForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var receiverRegistered = false
+    private var networkCallbackRegistered = false
+
+    private val networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) {
+            com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateAsync(applicationContext)
+        }
+
+        override fun onLost(network: android.net.Network) {
+            com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateAsync(applicationContext)
+        }
+    }
 
     private val proactiveReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_BATTERY_LOW -> JarvisProactiveEngine.onBatteryLow(context)
-                Intent.ACTION_USER_PRESENT -> JarvisProactiveEngine.onUserUnlock(context)
+                Intent.ACTION_USER_PRESENT -> {
+                    JarvisProactiveEngine.onUserUnlock(context)
+                    com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateAsync(context)
+                    com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(context)
+                }
             }
         }
     }
@@ -52,6 +67,12 @@ class JarvisForegroundService : Service() {
             ContextCompat.registerReceiver(this, proactiveReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
         }
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            cm?.registerDefaultNetworkCallback(networkCallback)
+            networkCallbackRegistered = cm != null
+        }
+        com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -88,6 +109,13 @@ class JarvisForegroundService : Service() {
         if (receiverRegistered) {
             runCatching { unregisterReceiver(proactiveReceiver) }
             receiverRegistered = false
+        }
+        if (networkCallbackRegistered) {
+            runCatching {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+                cm?.unregisterNetworkCallback(networkCallback)
+            }
+            networkCallbackRegistered = false
         }
         runCatching {
             if (wakeLock?.isHeld == true) {

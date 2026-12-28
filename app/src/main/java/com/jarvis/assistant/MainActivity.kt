@@ -210,6 +210,7 @@ class MainActivity : ComponentActivity() {
         val securityVm = SecurityViewModel.getInstance(applicationContext)
         val contextVm = ContextRulesViewModel.getInstance(applicationContext)
         ClipboardAutoClearService.start(applicationContext, securityVm)
+        com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(applicationContext)
         Thread {
             runCatching { com.jarvis.assistant.documents.DocumentStorage.loadExistingFromDisk(applicationContext) }
             runCatching {
@@ -222,6 +223,9 @@ class MainActivity : ComponentActivity() {
                         details = rep.tamperSignals.joinToString("; ")
                     )
                 }
+            }
+            runCatching {
+                com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateSync(applicationContext)
             }
         }.start()
         handleIncomingShare(intent)

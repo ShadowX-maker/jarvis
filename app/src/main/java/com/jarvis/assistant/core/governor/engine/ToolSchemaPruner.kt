@@ -19,7 +19,12 @@ object ToolSchemaPruner {
         "rides" to listOf("prepare_ride", "get_current_location", "open_maps_directions", "search_maps_place"),
         "clock" to listOf("get_current_time", "set_alarm", "delete_alarm", "set_timer", "set_reminder", "list_reminders"),
         "weather" to listOf("get_weather", "get_current_location"),
-        "security" to listOf("check_scam_risk", "scan_phishing_url", "check_domain_osint", "check_app_integrity", "lockdown_mode"),
+        "security" to listOf(
+            "check_scam_risk", "scan_phishing_url", "check_domain_osint", "check_app_integrity",
+            "check_trust_score", "ask_forensic_copilot", "run_red_team_check",
+            "analyze_scam_message", "get_predicted_risks", "run_threat_hunt",
+            "explain_last_decision", "lockdown_mode"
+        ),
         "research" to listOf("tavily_search", "research_and_create_document", "save_research_note", "search_memory"),
         "memory" to listOf("remember_fact", "search_memory", "get_recent_conversation", "save_note", "list_notes")
     )
@@ -59,9 +64,8 @@ object ToolSchemaPruner {
     )
 
     /**
-     * Curated 71-tool everyday subset for Normal-Mode Gemini Live sessions.
-     * Cuts initial setup declaration count by ~37% vs all 113 tools while preserving every
-     * major voice flow (multi-step goals and parallel swarm execute ALL 113 tools internally).
+     * Curated everyday subset for Normal-Mode Gemini Live sessions.
+     * Preserves payload diet while exposing major voice, Cyber Brain, and Sovereign defense flows.
      */
     val CORE_LIVE_TOOLS: Set<String> = DRIVING_SAFE_TOOLS + setOf(
         "run_agentic_goal",
@@ -99,6 +103,13 @@ object ToolSchemaPruner {
         "play_youtube",
         "scan_phishing_url",
         "check_scam_risk",
+        "check_trust_score",
+        "ask_forensic_copilot",
+        "run_red_team_check",
+        "analyze_scam_message",
+        "get_predicted_risks",
+        "run_threat_hunt",
+        "explain_last_decision",
         "lockdown_mode",
         "see_camera",
         "inspect_screen",

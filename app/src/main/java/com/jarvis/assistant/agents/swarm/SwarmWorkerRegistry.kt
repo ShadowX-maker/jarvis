@@ -49,16 +49,16 @@ class SwarmWorkerRegistry(
                 val topic = str("topic", str("query", task.title))
                 val res = researchAgent.execute(ResearchAgent.ResearchRequest(topic = topic))
                 when (res) {
-                    is AgentResult.Success -> AgentResult.Success(
-                        res.data.combinedAnswer.ifBlank { "Found ${res.data.sources.size} source(s) for $topic." },
-                        res.latencyMs,
-                        res.source
-                    )
-                    is AgentResult.Partial -> AgentResult.Partial(
-                        res.data.combinedAnswer.ifBlank { "Found ${res.data.sources.size} source(s) for $topic." },
-                        res.warning,
-                        res.latencyMs
-                    )
+                    is AgentResult.Success -> {
+                        val txt = res.data.combinedAnswer.ifBlank { "Found ${res.data.sources.size} source(s) for $topic." }
+                        com.jarvis.assistant.security.sovereign.CyberBrainRuntime.inspectExternalToolOutput(appContext, "tavily_search", txt)
+                        AgentResult.Success(txt, res.latencyMs, res.source)
+                    }
+                    is AgentResult.Partial -> {
+                        val txt = res.data.combinedAnswer.ifBlank { "Found ${res.data.sources.size} source(s) for $topic." }
+                        com.jarvis.assistant.security.sovereign.CyberBrainRuntime.inspectExternalToolOutput(appContext, "tavily_search", txt)
+                        AgentResult.Partial(txt, res.warning, res.latencyMs)
+                    }
                     is AgentResult.Failure -> res
                 }
             }
@@ -104,8 +104,14 @@ class SwarmWorkerRegistry(
                 } else {
                     val res = whatsAppAgent.execute(WhatsAppAgent.WhatsAppCommand.SummarizeUnread(5))
                     when (res) {
-                        is AgentResult.Success -> AgentResult.Success(res.data.summary, res.latencyMs, res.source)
-                        is AgentResult.Partial -> AgentResult.Partial(res.data.summary, res.warning, res.latencyMs)
+                        is AgentResult.Success -> {
+                            com.jarvis.assistant.security.sovereign.CyberBrainRuntime.inspectExternalToolOutput(appContext, "summarize_whatsapp_unread", res.data.summary)
+                            AgentResult.Success(res.data.summary, res.latencyMs, res.source)
+                        }
+                        is AgentResult.Partial -> {
+                            com.jarvis.assistant.security.sovereign.CyberBrainRuntime.inspectExternalToolOutput(appContext, "summarize_whatsapp_unread", res.data.summary)
+                            AgentResult.Partial(res.data.summary, res.warning, res.latencyMs)
+                        }
                         is AgentResult.Failure -> res
                     }
                 }
@@ -120,6 +126,8 @@ class SwarmWorkerRegistry(
                 }
                 if (json.get("ok")?.asBoolean == true) {
                     val msg = json.get("message")?.asString ?: "Checked $action (${json.get("count")?.asInt ?: 0} items)."
+                    val originTool = if (action.contains("drive")) "drive_search" else if (action.contains("calendar")) "calendar_list_events" else "gmail_read"
+                    com.jarvis.assistant.security.sovereign.CyberBrainRuntime.inspectExternalToolOutput(appContext, originTool, json.toString())
                     AgentResult.Success(msg, source = "GoogleWorkspace")
                 } else {
                     AgentResult.Failure(

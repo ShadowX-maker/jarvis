@@ -88,10 +88,38 @@ class AutonomousLoopController private constructor(context: Context) {
                     continue
                 }
 
-                // Confirmation gate before sensitive actions
-                if (node.requiresConfirmation) {
+                // Sovereign Zero-Trust Gate + Dynamic Scope Limiter check before confirmation & ACT
+                val argTaint = bus.taintForArgs(node.args)
+                val highTaint = bus.highestTaint()
+                val busTaint = if (argTaint.severityRank >= highTaint.severityRank) argTaint else highTaint
+                val preGate = com.jarvis.assistant.security.sovereign.CyberBrainRuntime.evaluateDispatchGatePolicy(
+                    toolName = node.toolName,
+                    posture = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value.posture,
+                    busTaint = busTaint,
+                    sessionTaint = com.jarvis.assistant.security.sovereign.CyberBrainRuntime.activeSessionTaint(),
+                    userConfirmed = false
+                )
+                if (!preGate.allowed && preGate.errorCode == "scope_locked") {
+                    val denied = com.jarvis.assistant.security.sovereign.CyberBrainRuntime.evaluateDispatchPolicy(
+                        context = appContext,
+                        toolName = node.toolName,
+                        userConfirmed = false,
+                        busTaint = busTaint
+                    )
+                    failedCount++
+                    node = node.copy(status = TaskStatus.FAILED, error = denied.reason, outputSummary = denied.reason)
+                    steps[idx] = node
+                    traces.add(ExecutionTrace(node.id, node.toolName, "LOCKED", TaskStatus.FAILED, denied.reason))
+                    pushSnapshot(idx, steps, traces)
+                    continue
+                }
+
+                // Confirmation gate before sensitive, tainted, or CAUTION-mode actions
+                var bossConfirmed = false
+                if (node.requiresConfirmation || !preGate.allowed) {
                     val resolvedPreview = bus.resolveArgs(node.args).entries.joinToString(", ") { "${it.key}=${it.value.take(60)}" }
-                    val prompt = "Confirm '${node.title}' ($resolvedPreview)?"
+                    val gateNote = if (!preGate.allowed) " [${preGate.module}]" else ""
+                    val prompt = "Confirm '${node.title}'$gateNote ($resolvedPreview)?"
                     node = node.copy(status = TaskStatus.WAITING_CONFIRM)
                     steps[idx] = node
                     val deferred = CompletableDeferred<Boolean>()
@@ -115,6 +143,23 @@ class AutonomousLoopController private constructor(context: Context) {
                         pushSnapshot(idx, steps, traces)
                         continue
                     }
+                    bossConfirmed = true
+                }
+
+                // Final policy enforcement right before tool execution
+                val finalGate = com.jarvis.assistant.security.sovereign.CyberBrainRuntime.evaluateDispatchPolicy(
+                    context = appContext,
+                    toolName = node.toolName,
+                    userConfirmed = bossConfirmed,
+                    busTaint = busTaint
+                )
+                if (!finalGate.allowed) {
+                    failedCount++
+                    node = node.copy(status = TaskStatus.FAILED, error = finalGate.reason, outputSummary = finalGate.reason)
+                    steps[idx] = node
+                    traces.add(ExecutionTrace(node.id, node.toolName, "BLOCKED", TaskStatus.FAILED, finalGate.reason))
+                    pushSnapshot(idx, steps, traces)
+                    continue
                 }
 
                 // ACT -> VERIFY -> RECOVER loop
@@ -123,7 +168,9 @@ class AutonomousLoopController private constructor(context: Context) {
                 pushSnapshot(idx, steps, traces)
 
                 val t0 = System.currentTimeMillis()
-                val resolvedArgs = bus.resolveArgs(node.args)
+                val resolvedArgs = bus.resolveArgs(node.args).toMutableMap().apply {
+                    if (bossConfirmed) put("user_confirmed", "true")
+                }
                 var resultObj = executeSingleStep(node.toolName, resolvedArgs, toolExecutor)
                 traces.add(ExecutionTrace(node.id, node.toolName, "ACT", TaskStatus.RUNNING, compactSummary(resultObj)))
 
@@ -142,7 +189,15 @@ class AutonomousLoopController private constructor(context: Context) {
                     status = if (verified) TaskStatus.RECOVERED else TaskStatus.FAILED
                 }
 
-                val summary = compactSummary(resultObj)
+                var summary = compactSummary(resultObj)
+                val shield = com.jarvis.assistant.security.sovereign.CyberBrainRuntime.inspectExternalToolOutput(
+                    context = appContext,
+                    toolName = node.toolName,
+                    outputText = summary
+                )
+                if (shield?.blocked == true) {
+                    summary = "[Sanitized external output blocked by AdversarialPromptShield: ${shield.attackType}]"
+                }
                 val elapsed = System.currentTimeMillis() - t0
                 node = node.copy(
                     status = status,
@@ -155,8 +210,8 @@ class AutonomousLoopController private constructor(context: Context) {
                 if (verified) {
                     doneIds.add(node.id)
                     completedOk++
-                    bus.put("${node.id}.output", summary)
-                    bus.put(node.toolName, summary)
+                    bus.put("${node.id}.output", summary, origin = node.toolName)
+                    bus.put(node.toolName, summary, origin = node.toolName)
                 } else {
                     failedCount++
                 }

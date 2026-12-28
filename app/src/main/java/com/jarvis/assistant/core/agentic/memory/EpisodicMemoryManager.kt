@@ -14,7 +14,8 @@ import java.util.Locale
  */
 class EpisodicMemoryManager(context: Context) {
 
-    private val dao = EpisodicMemoryDao.getInstance(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val dao = EpisodicMemoryDao.getInstance(appContext)
 
     fun listAll(): List<MemoryEntry> = dao.getAll()
 
@@ -27,6 +28,12 @@ class EpisodicMemoryManager(context: Context) {
     ): Long? {
         if (key.isBlank() || value.isBlank()) return null
         if (AutoMemoryExtractor.containsSensitiveSecret(value)) return null
+        val shield = com.jarvis.assistant.security.sovereign.AdversarialPromptShield.inspectAndRecord(
+            context = appContext,
+            source = "episodic_memory:$key",
+            text = "$key $value"
+        )
+        if (shield.blocked) return null
         return dao.upsert(
             MemoryEntry(
                 category = category,
@@ -40,6 +47,12 @@ class EpisodicMemoryManager(context: Context) {
 
     fun update(id: Long, newValue: String): Boolean {
         if (newValue.isBlank() || AutoMemoryExtractor.containsSensitiveSecret(newValue)) return false
+        val shield = com.jarvis.assistant.security.sovereign.AdversarialPromptShield.inspectAndRecord(
+            context = appContext,
+            source = "episodic_memory_update:$id",
+            text = newValue
+        )
+        if (shield.blocked) return false
         return dao.updateValue(id, newValue.take(240))
     }
 

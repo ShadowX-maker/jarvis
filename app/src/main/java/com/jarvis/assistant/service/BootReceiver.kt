@@ -14,6 +14,8 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             JarvisReminderStore(context).rescheduleAllUpcoming()
             JarvisSkillScheduleStore(context).rescheduleAll()
+            com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(context)
+            com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateAsync(context)
         }
     }
 }

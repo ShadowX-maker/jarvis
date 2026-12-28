@@ -341,7 +341,8 @@ object ToolDeclarations {
                     "Open WhatsApp with a pre-filled message draft for a contact name or phone number. Does not auto-send.",
                     props = mapOf(
                         "recipient" to prop("string", "Contact name or phone number"),
-                        "message" to prop("string", "Message text to pre-fill")
+                        "message" to prop("string", "Message text to pre-fill"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms in CAUTION mode or after external data")
                     ),
                     required = listOf("recipient", "message")
                 )
@@ -353,7 +354,8 @@ object ToolDeclarations {
                     "Open the SMS app with a pre-filled message draft for a contact name or phone number. Does not auto-send.",
                     props = mapOf(
                         "recipient" to prop("string", "Contact name or phone number"),
-                        "message" to prop("string", "SMS text to pre-fill")
+                        "message" to prop("string", "SMS text to pre-fill"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms in CAUTION mode or after external data")
                     ),
                     required = listOf("recipient", "message")
                 )
@@ -379,7 +381,10 @@ object ToolDeclarations {
                 decl(
                     "forget_fact",
                     "Remove any remembered facts matching a keyword or phrase.",
-                    props = mapOf("query" to prop("string", "Keyword or phrase to forget")),
+                    props = mapOf(
+                        "query" to prop("string", "Keyword or phrase to forget"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms")
+                    ),
                     required = listOf("query")
                 )
             )
@@ -404,7 +409,10 @@ object ToolDeclarations {
                 decl(
                     "delete_note",
                     "Delete a saved quick note by its numeric ID.",
-                    props = mapOf("id" to prop("integer", "Numeric note ID from list_notes")),
+                    props = mapOf(
+                        "id" to prop("integer", "Numeric note ID from list_notes"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms")
+                    ),
                     required = listOf("id")
                 )
             )
@@ -537,7 +545,10 @@ object ToolDeclarations {
                 decl(
                     "delete_skill",
                     "Delete a saved custom skill by name.",
-                    props = mapOf("name" to prop("string", "Name of the saved skill to delete")),
+                    props = mapOf(
+                        "name" to prop("string", "Name of the saved skill to delete"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms")
+                    ),
                     required = listOf("name")
                 )
             )
@@ -627,7 +638,10 @@ object ToolDeclarations {
                 decl(
                     "delete_task",
                     "Delete a task by its numeric ID.",
-                    props = mapOf("id" to prop("integer", "Numeric task ID from list_tasks")),
+                    props = mapOf(
+                        "id" to prop("integer", "Numeric task ID from list_tasks"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms")
+                    ),
                     required = listOf("id")
                 )
             )
@@ -829,7 +843,10 @@ object ToolDeclarations {
                 decl(
                     "delete_mode",
                     "Delete a saved Place/Wi-Fi mode.",
-                    props = mapOf("name" to prop("string", "Mode name to delete")),
+                    props = mapOf(
+                        "name" to prop("string", "Mode name to delete"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms")
+                    ),
                     required = listOf("name")
                 )
             )
@@ -972,7 +989,8 @@ object ToolDeclarations {
             add(
                 decl(
                     "lockdown_mode",
-                    "Emergency panic lockdown: silences media, clears clipboard secrets, locks screen via Accessibility when available, opens connectivity panel if needed, and logs a CRITICAL lockdown event."
+                    "Emergency panic lockdown: silences media, clears clipboard secrets, locks screen via Accessibility when available, opens connectivity panel if needed, and logs a CRITICAL lockdown event.",
+                    props = mapOf("user_confirmed" to prop("boolean", "True after Boss confirms"))
                 )
             )
 
@@ -1024,7 +1042,8 @@ object ToolDeclarations {
                     "Send a zero-screen-flicker inline reply to an active WhatsApp notification via RemoteInput.",
                     props = mapOf(
                         "recipient" to prop("string", "Sender name or group name from recent WhatsApp notification"),
-                        "message" to prop("string", "Reply text to send")
+                        "message" to prop("string", "Reply text to send"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms in CAUTION mode or after external data")
                     ),
                     required = listOf("recipient", "message")
                 )
@@ -1207,7 +1226,8 @@ object ToolDeclarations {
                         "provider" to prop("string", "uber, ola, rapido, or auto_best", listOf("uber", "ola", "rapido", "auto_best")),
                         "pickup" to prop("string", "Pickup location label or my_location"),
                         "destination" to prop("string", "Drop location name or saved zone"),
-                        "compare_prices" to prop("boolean", "Attempt fare comparison when asked for cheapest ride")
+                        "compare_prices" to prop("boolean", "Attempt fare comparison when asked for cheapest ride"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms in CAUTION mode or after external data")
                     ),
                     required = listOf("destination")
                 )
@@ -1252,7 +1272,8 @@ object ToolDeclarations {
                     "Upload a local file into the FRIDAY folder in Google Drive.",
                     props = mapOf(
                         "local_path" to prop("string", "Absolute path to local file"),
-                        "mime_type" to prop("string", "Optional MIME type")
+                        "mime_type" to prop("string", "Optional MIME type"),
+                        "user_confirmed" to prop("boolean", "True after Boss confirms in CAUTION mode")
                     ),
                     required = listOf("local_path")
                 )

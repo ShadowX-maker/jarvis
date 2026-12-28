@@ -127,6 +127,7 @@ class LiveVoiceSession(
         }
 
         toolDispatcher.resetTaskState()
+        com.jarvis.assistant.security.sovereign.CyberBrainRuntime.clearSessionTaint()
         audioRouter.acquire()
         if (!initialSpeakerEnabled) {
             audioRouter.setSpeakerEnabled(false)

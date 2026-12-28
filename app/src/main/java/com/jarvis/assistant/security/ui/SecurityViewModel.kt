@@ -106,6 +106,9 @@ class SecurityViewModel private constructor(context: Context) {
                 )
             )
             recomputeScore()
+            runCatching {
+                com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateSync(appContext)
+            }
         }
     }
 

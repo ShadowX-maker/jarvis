@@ -336,6 +336,14 @@ class SentryGuardController private constructor(context: Context) {
                     details = details
                 )
             )
+            if (severity == "HIGH" || severity == "CRITICAL") {
+                com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateAsync(
+                    context = appContext,
+                    extraSignalType = "sentry_trigger unexpected_wake",
+                    extraDetail = "$title $details",
+                    extraSeverity = severity
+                )
+            }
         }
     }
 

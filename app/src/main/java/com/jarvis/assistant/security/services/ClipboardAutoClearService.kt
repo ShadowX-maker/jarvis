@@ -50,7 +50,9 @@ object ClipboardAutoClearService {
                 cm.primaryClip?.getItemAt(0)?.coerceToText(appContext)?.toString().orEmpty()
             }.getOrDefault("")
             val kind = detectSensitiveKind(text) ?: return@OnPrimaryClipChangedListener
-            val timeoutSec = viewModel.vault.getClipboardTimeoutSec()
+            val baseTimeoutSec = viewModel.vault.getClipboardTimeoutSec()
+            val trustTimeoutSec = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value.posture.clipboardWipeSec
+            val timeoutSec = minOf(baseTimeoutSec, trustTimeoutSec)
             scheduleClear(appContext, viewModel, kind, timeoutSec)
         }
         listener = cb

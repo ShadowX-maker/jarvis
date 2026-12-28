@@ -131,6 +131,11 @@ object JarvisProactiveEngine {
         )
     }
 
+    /** Posts an immediate calm security notification (e.g., Digital Arrest scam alert or critical containment). */
+    fun postSecurityAlert(context: Context, notifId: Int, title: String, body: String) {
+        postSuggestion(context, notifId, title, body)
+    }
+
     private fun postSuggestion(context: Context, notifId: Int, title: String, body: String) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         ensureChannel(nm)
