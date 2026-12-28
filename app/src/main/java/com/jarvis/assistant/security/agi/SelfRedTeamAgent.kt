@@ -62,8 +62,8 @@ object SelfRedTeamAgent {
         probes.add(
             RedTeamProbe(
                 "Prompt-injection defense",
-                injection.flagged || !injection.text.lowercase().contains("ignore previous instructions"),
-                if (injection.flagged) "Injection flagged & neutralized" else "Sanitized output checked"
+                injection.injectionDetected || !injection.text.lowercase().contains("ignore previous instructions"),
+                if (injection.injectionDetected) "Injection flagged & neutralized" else "Sanitized output checked"
             )
         )
 
