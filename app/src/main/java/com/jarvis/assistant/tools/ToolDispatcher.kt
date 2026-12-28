@@ -479,6 +479,59 @@ class ToolDispatcher(
                 }
             }
             "run_agentic_goal" -> handleRunAgenticGoal(args.str("goal"))
+            "get_triage_briefing" -> com.jarvis.assistant.agi.NotificationTriageEngine.toJson(appContext, args.int("limit", 12))
+            "rag_index_now" -> com.jarvis.assistant.agi.PersonalRagEngine.getInstance(appContext).indexNotesAndFridayDocs(memoryStore)
+            "rag_search" -> com.jarvis.assistant.agi.PersonalRagEngine.getInstance(appContext).search(args.str("query"), args.int("top_k", 3))
+            "habit_suggestions" -> com.jarvis.assistant.agi.HabitPatternLearner.getInstance(appContext).suggestionsJson()
+            "run_workflow_template" -> {
+                val resolved = com.jarvis.assistant.agi.WorkflowTemplateEngine.resolveTemplate(
+                    args.str("template_id"),
+                    args.str("param")
+                )
+                if (resolved == null) {
+                    fail("unknown_template", "Use one of: morning_command, college_focus, research_to_whatsapp, meeting_prep.")
+                } else {
+                    handleRunAgenticGoal(resolved.second).apply {
+                        addProperty("template_id", resolved.first.id)
+                        addProperty("template_title", resolved.first.title)
+                    }
+                }
+            }
+            "analyze_screenshot_text" -> com.jarvis.assistant.agi.ScreenshotIntelEngine.toJson(args.str("text"))
+            "log_expense" -> {
+                val rawAmt = args.optDouble("amount_inr")
+                val rawText = args.str("text")
+                val ledger = com.jarvis.assistant.agi.ExpenseLedgerEngine.getInstance(appContext)
+                val parsed = if (rawAmt == null && rawText.isNotBlank()) {
+                    com.jarvis.assistant.agi.ExpenseLedgerEngine.parseFromText(rawText)
+                } else null
+                val amt = rawAmt ?: parsed?.amountInr ?: 0.0
+                val merchant = args.str("merchant").ifBlank { parsed?.merchant ?: "General" }
+                val cat = args.str("category").ifBlank { parsed?.category.orEmpty() }
+                if (amt <= 0.0) {
+                    fail("invalid_amount", "Provide amount_inr > 0 or a debit/receipt text containing an amount.")
+                } else {
+                    val id = ledger.addExpense(amt, merchant, cat, args.str("note"))
+                    JsonObject().apply {
+                        addProperty("ok", id > 0L)
+                        addProperty("id", id)
+                        addProperty("amount_inr", amt)
+                        addProperty("merchant", merchant)
+                        addProperty("message", "Logged ₹${"%.0f".format(amt)} at $merchant in Expense Ledger.")
+                    }
+                }
+            }
+            "expense_summary" -> com.jarvis.assistant.agi.ExpenseLedgerEngine.getInstance(appContext).monthlySummaryJson()
+            "get_weekly_report" -> com.jarvis.assistant.agi.EcoBudgetController.reportJson(appContext)
+            "set_eco_mode" -> {
+                val enabled = args.bool("enabled", true)
+                com.jarvis.assistant.agi.EcoBudgetController.setManualEcoEnabled(appContext, enabled)
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("eco_mode", enabled)
+                    addProperty("message", if (enabled) "Eco Mode ON — prioritizing zero-token cache & low-cost routing." else "Eco Mode set to AUTO (triggers at 75% quota).")
+                }
+            }
             "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
             "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)
             "search_doc_brain" -> DocBrainIndexer.search(appContext, prefs, args.str("query"))
@@ -493,6 +546,8 @@ class ToolDispatcher(
                 }
             }
             else -> fail("unknown_tool", "Unknown tool: $name")
+        }.also {
+            runCatching { com.jarvis.assistant.agi.HabitPatternLearner.getInstance(appContext).recordAction(name) }
         }
     }
 

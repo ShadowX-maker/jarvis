@@ -266,6 +266,18 @@ class JarvisController private constructor(context: Context) {
         }
     }
 
+    fun runWorkflowTemplate(templateId: String) {
+        val args = com.google.gson.JsonObject().apply { addProperty("template_id", templateId) }
+        scope.launch(Dispatchers.IO) {
+            runCatching { toolDispatcher.dispatch("run_workflow_template", args) }
+        }
+    }
+
+    fun indexPersonalRagNow(): Int = runCatching {
+        val res = com.jarvis.assistant.agi.PersonalRagEngine.getInstance(appContext).indexNotesAndFridayDocs(memoryStore)
+        res.get("chunks_indexed")?.asInt ?: 0
+    }.getOrDefault(0)
+
     fun setSharedItem(rawText: String, imageUri: String? = null, sourceLabel: String = "Shared") {
         val scrubbed = ClipboardHelper.scrubSharedText(rawText)
         if (scrubbed.isEmpty() && imageUri.isNullOrBlank()) return

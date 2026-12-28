@@ -153,7 +153,8 @@ fun HomeScreen(
     onOpenDocument: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
     onShareDocument: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
     onSendDocWhatsApp: (com.jarvis.assistant.documents.GeneratedDocument) -> Unit = {},
-    onDismissDocument: () -> Unit = {}
+    onDismissDocument: () -> Unit = {},
+    onOpenAgiHub: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val dimens = LocalFridayDimens.current
@@ -576,6 +577,7 @@ fun HomeScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                PosterChip("AGI Hub", onOpenAgiHub)
                 PosterChip("Lens Vision", onOpenVision)
                 PosterChip("Agent Workflow", onOpenWorkflow)
                 PosterChip("Routines", onOpenRoutines)

@@ -1092,6 +1092,68 @@ object ToolDeclarations {
             )
             add(
                 decl(
+                    "get_triage_briefing",
+                    "Get zero-token triaged notification briefing (VIP/URGENT/CHAT; mutes promos, redacts OTPs).",
+                    props = mapOf("limit" to prop("integer", "Max recent notifications (default 12)"))
+                )
+            )
+            add(decl("rag_index_now", "Index saved notes and Documents/FRIDAY text files offline into SQLite RAG chunks."))
+            add(
+                decl(
+                    "rag_search",
+                    "Search offline Personal Knowledge RAG and return top 3 compact chunks (0 API tokens).",
+                    props = mapOf(
+                        "query" to prop("string", "Topic or question keywords"),
+                        "top_k" to prop("integer", "Chunks to return (1-5, default 3)")
+                    ),
+                    required = listOf("query")
+                )
+            )
+            add(decl("habit_suggestions", "List repeated habit patterns (3+ hits) suggested as reusable skills."))
+            add(
+                decl(
+                    "run_workflow_template",
+                    "Run a pre-built cross-app workflow template (morning_command, college_focus, research_to_whatsapp, meeting_prep).",
+                    props = mapOf(
+                        "template_id" to prop("string", "Template ID", listOf("morning_command", "college_focus", "research_to_whatsapp", "meeting_prep")),
+                        "param" to prop("string", "Optional topic or person name")
+                    ),
+                    required = listOf("template_id")
+                )
+            )
+            add(
+                decl(
+                    "analyze_screenshot_text",
+                    "Extract amounts, order IDs, OTP flags, and phishing URL risks from screenshot/clipboard text locally.",
+                    props = mapOf("text" to prop("string", "Extracted text to analyze")),
+                    required = listOf("text")
+                )
+            )
+            add(
+                decl(
+                    "log_expense",
+                    "Log an expense locally in SQLite (no banking app access). Accepts amount_inr or debit/receipt text.",
+                    props = mapOf(
+                        "amount_inr" to prop("number", "Expense amount in INR"),
+                        "merchant" to prop("string", "Merchant or description"),
+                        "category" to prop("string", "Optional category (Food, Travel, Shopping, Bills, Study, Other)"),
+                        "text" to prop("string", "Optional SMS/receipt text to parse"),
+                        "note" to prop("string", "Optional short note")
+                    )
+                )
+            )
+            add(decl("expense_summary", "Get current month's local expense total and top spending category."))
+            add(decl("get_weekly_report", "Get zero-API/cache savings percentage, Eco Mode state, RAG chunk count, and habit count."))
+            add(
+                decl(
+                    "set_eco_mode",
+                    "Toggle manual Eco Mode (prioritizes zero-token cache and low-cost routing).",
+                    props = mapOf("enabled" to prop("boolean", "true to force Eco Mode ON, false for AUTO")),
+                    required = listOf("enabled")
+                )
+            )
+            add(
+                decl(
                     "arm_sentry_guard",
                     "Arm anti-touch Sentry Guard with an 8-second grace countdown (use when Boss says 'charge mein rakh raha hoon dhyaan rakhna', 'watch my phone', etc.)."
                 )

@@ -98,6 +98,15 @@ class JarvisNotificationListener : NotificationListenerService() {
             added = true
         }
         if (fromLivePost && added) {
+            runCatching {
+                com.jarvis.assistant.agi.NotificationTriageEngine.record(
+                    packageName = pkg,
+                    appName = appLabel,
+                    sender = entry.title,
+                    rawText = entry.text,
+                    timestampMs = sbn.postTime
+                )
+            }
             JarvisProactiveEngine.onAllowedNotificationPosted(
                 context = applicationContext,
                 packageName = pkg,

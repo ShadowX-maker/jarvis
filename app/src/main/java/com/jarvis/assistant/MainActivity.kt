@@ -128,7 +128,8 @@ class MainActivity : ComponentActivity() {
         VOICE_STATES,
         ROUTINES,
         NOTIFICATIONS_HUB,
-        THEME_SELECTOR
+        THEME_SELECTOR,
+        AGI_HUB
     }
 
     private lateinit var controller: JarvisController
@@ -343,6 +344,7 @@ class MainActivity : ComponentActivity() {
                         Route.CONTEXT_AUTOMATION -> Route.ROUTINES
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE, Route.THEME_SELECTOR -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
+                        Route.AGI_HUB -> Route.HOME
                         Route.MEMORY_VAULT -> Route.MEMORY
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                         Route.SPLASH, Route.HOME -> Route.HOME
@@ -445,7 +447,8 @@ class MainActivity : ComponentActivity() {
                                 onOpenDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.openDocument(this@MainActivity, doc) },
                                 onShareDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.shareDocument(this@MainActivity, doc) },
                                 onSendDocWhatsApp = { doc -> com.jarvis.assistant.whatsapp.WhatsAppHelper.sendDocument(this@MainActivity, doc, caption = doc.title) },
-                                onDismissDocument = { com.jarvis.assistant.documents.DocumentStorage.dismissLatest() }
+                                onDismissDocument = { com.jarvis.assistant.documents.DocumentStorage.dismissLatest() },
+                                onOpenAgiHub = { route = Route.AGI_HUB }
                             )
 
                             Route.SCHEDULE -> ScheduleView(
@@ -632,6 +635,12 @@ class MainActivity : ComponentActivity() {
 
                             Route.MEMORY_VAULT -> com.jarvis.assistant.core.agentic.ui.MemoryVaultScreen(
                                 onBack = { route = Route.MEMORY }
+                            )
+
+                            Route.AGI_HUB -> com.jarvis.assistant.agi.ui.AgiCommandHubScreen(
+                                onRunWorkflow = { tplId -> controller.runWorkflowTemplate(tplId) },
+                                onIndexRag = { controller.indexPersonalRagNow() },
+                                onBack = { route = Route.HOME }
                             )
 
                             Route.SKILLS -> SkillsView(
