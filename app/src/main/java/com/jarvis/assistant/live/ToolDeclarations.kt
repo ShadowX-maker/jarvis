@@ -1062,28 +1062,6 @@ object ToolDeclarations {
                     required = listOf("text")
                 )
             )
-            add(
-                decl(
-                    "explain_cyber_topic",
-                    "Explain a cybersecurity concept (SQLi, OWASP Top 10, Wireshark, Nmap, Autopsy, IT Act 2000, CIA Triad) offline.",
-                    props = mapOf(
-                        "topic" to prop("string", "Cybersecurity topic"),
-                        "depth" to prop("string", "Explanation depth", listOf("QUICK_VOICE", "STUDY_DEEP", "HANDS_ON_LAB"))
-                    ),
-                    required = listOf("topic")
-                )
-            )
-            add(
-                decl(
-                    "get_cyber_news",
-                    "Get 6-hour cached daily cybersecurity advisories (ZERO_DAY, ANDROID, INDIA_CERT, all).",
-                    props = mapOf(
-                        "category" to prop("string", "Category filter (all, ZERO_DAY, ANDROID, INDIA_CERT)"),
-                        "limit" to prop("integer", "Max items (default 5)"),
-                        "force_refresh" to prop("boolean", "Force live refresh bypassing 6h cache")
-                    )
-                )
-            )
 
             add(
                 decl(

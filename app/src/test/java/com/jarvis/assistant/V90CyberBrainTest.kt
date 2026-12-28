@@ -6,8 +6,6 @@ import com.jarvis.assistant.security.agi.ForensicQaCopilot
 import com.jarvis.assistant.security.agi.SelfRedTeamAgent
 import com.jarvis.assistant.security.agi.SocialEngineeringDetector
 import com.jarvis.assistant.security.agi.ThreatCorrelationAgent
-import com.jarvis.assistant.security.intel.CyberMentorEngine
-import com.jarvis.assistant.security.intel.DailyCyberNewsEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -100,13 +98,5 @@ class V90CyberBrainTest {
             baselineDays = 4
         )
         assertTrue(ans.contains("12 logs"))
-
-        assertTrue(DailyCyberNewsEngine.isCacheFresh(1000L, nowMs = 1000L + 60_000L))
-        assertFalse(DailyCyberNewsEngine.isCacheFresh(1000L, nowMs = 1000L + DailyCyberNewsEngine.CACHE_TTL_MS + 1L))
-        assertEquals("CRITICAL", DailyCyberNewsEngine.inferSeverity("Actively exploited zero-day RCE"))
-
-        assertTrue(CyberMentorEngine.explain("SQLi", CyberMentorEngine.ExplainDepth.QUICK_VOICE).contains("SQL Injection"))
-        assertTrue(CyberMentorEngine.explain("Nmap", CyberMentorEngine.ExplainDepth.STUDY_DEEP).contains("-sV"))
-        assertTrue(CyberMentorEngine.explain("Autopsy", CyberMentorEngine.ExplainDepth.HANDS_ON_LAB).contains("sha256sum"))
     }
 }

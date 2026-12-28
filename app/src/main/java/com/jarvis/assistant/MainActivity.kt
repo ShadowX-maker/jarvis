@@ -129,8 +129,7 @@ class MainActivity : ComponentActivity() {
         ROUTINES,
         NOTIFICATIONS_HUB,
         THEME_SELECTOR,
-        AGI_HUB,
-        CYBER_INTEL_HUB
+        AGI_HUB
     }
 
     private lateinit var controller: JarvisController
@@ -341,7 +340,7 @@ class MainActivity : ComponentActivity() {
                         Route.KNOWLEDGE -> Route.HOME
                         Route.SCHEDULE, Route.VISION, Route.WORKFLOW, Route.FOCUS, Route.MEDIA, Route.AUTOMATION, Route.ONBOARDING, Route.VOICE_STATES, Route.ROUTINES, Route.NOTIFICATIONS_HUB -> Route.HOME
                         Route.TASKS, Route.REMINDERS -> Route.SCHEDULE
-                        Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS, Route.VOICE_PROFILES, Route.SENTRY_GUARD, Route.CYBER_INTEL_HUB -> Route.PRIVACY
+                        Route.PERMISSION_AUDIT, Route.SECURITY_SCANNERS, Route.VOICE_PROFILES, Route.SENTRY_GUARD -> Route.PRIVACY
                         Route.CONTEXT_AUTOMATION -> Route.ROUTINES
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE, Route.THEME_SELECTOR -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
@@ -780,8 +779,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenPermissionAudit = { route = Route.PERMISSION_AUDIT },
                                 onTriggerLockdown = { LockdownController.activate(this@MainActivity, securityVm) },
                                 onOpenVoiceProfiles = { route = Route.VOICE_PROFILES },
-                                onOpenSentryGuard = { route = Route.SENTRY_GUARD },
-                                onOpenCyberIntelHub = { route = Route.CYBER_INTEL_HUB }
+                                onOpenSentryGuard = { route = Route.SENTRY_GUARD }
                             )
 
                             Route.PERMISSION_AUDIT -> PermissionAuditScreen(
@@ -800,10 +798,6 @@ class MainActivity : ComponentActivity() {
                             )
 
                             Route.SENTRY_GUARD -> com.jarvis.assistant.security.sentry.ui.SentryGuardScreen(
-                                onBack = { route = Route.PRIVACY }
-                            )
-
-                            Route.CYBER_INTEL_HUB -> com.jarvis.assistant.security.intel.ui.CyberIntelHubScreen(
                                 onBack = { route = Route.PRIVACY }
                             )
 

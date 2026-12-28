@@ -43,7 +43,6 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
  */
 @Composable
 fun CyberBrainHudCard(
-    onOpenIntelHub: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -111,20 +110,12 @@ fun CyberBrainHudCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HudActionPill(
-                label = "Run Red-Team Audit",
-                tint = palette.accent,
-                onClick = { redTeamReport = SelfRedTeamAgent.runAudit(context) },
-                modifier = Modifier.weight(1f)
-            )
-            HudActionPill(
-                label = "Intel & Mentor",
-                tint = palette.cyan,
-                onClick = onOpenIntelHub,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        HudActionPill(
+            label = "Run Red-Team Audit",
+            tint = palette.accent,
+            onClick = { redTeamReport = SelfRedTeamAgent.runAudit(context) },
+            modifier = Modifier.fillMaxWidth()
+        )
 
         redTeamReport?.let { rep ->
             Spacer(modifier = Modifier.height(10.dp))

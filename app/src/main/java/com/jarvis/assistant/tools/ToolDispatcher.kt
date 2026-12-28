@@ -424,14 +424,6 @@ class ToolDispatcher(
             "ask_forensic_copilot" -> com.jarvis.assistant.security.agi.ForensicQaCopilot.answer(appContext, args.str("question"))
             "run_red_team_check" -> com.jarvis.assistant.security.agi.SelfRedTeamAgent.toJson(appContext)
             "analyze_scam_message" -> com.jarvis.assistant.security.agi.SocialEngineeringDetector.toJson(args.str("text"))
-            "explain_cyber_topic" -> com.jarvis.assistant.security.intel.CyberMentorEngine.toJson(args.str("topic"), args.str("depth", "QUICK_VOICE"))
-            "get_cyber_news" -> com.jarvis.assistant.security.intel.DailyCyberNewsEngine.getNews(
-                context = appContext,
-                prefs = prefs,
-                category = args.str("category", "all"),
-                limit = args.int("limit", 5),
-                forceRefresh = args.bool("force_refresh", false)
-            )
             "get_active_context_mode" -> handleGetActiveContextMode()
             "reset_context_mode" -> handleResetContextMode()
             "lock_phone" -> handleLockPhone()
