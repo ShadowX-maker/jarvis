@@ -50,6 +50,8 @@ class SmartResponseCache(context: Context) {
         /** Pure normalized key builder safe for JVM unit tests. */
         fun buildCacheKey(prompt: String, domain: CacheDomain): String {
             val normalized = prompt.lowercase(Locale.US)
+                .replace("'", "")
+                .replace("’", "")
                 .replace(Regex("""[^\p{L}\p{N}\s]"""), " ")
                 .replace(Regex("""\s+"""), " ")
                 .trim()
