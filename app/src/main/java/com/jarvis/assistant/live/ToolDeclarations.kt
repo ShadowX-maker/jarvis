@@ -1110,6 +1110,14 @@ object ToolDeclarations {
             )
             add(
                 decl(
+                    "run_screen_macro",
+                    "Run a deterministic zero-token local screen macro (back, home, recents, notifications, quick settings, dismiss popup, scroll top, scroll bottom).",
+                    props = mapOf("command" to prop("string", "Macro command name")),
+                    required = listOf("command")
+                )
+            )
+            add(
+                decl(
                     "prepare_ride",
                     "Prepare a pre-filled Uber, Ola, or Rapido ride (never confirms final booking or payment).",
                     props = mapOf(

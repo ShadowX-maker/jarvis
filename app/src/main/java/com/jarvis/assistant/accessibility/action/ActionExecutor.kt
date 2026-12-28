@@ -113,6 +113,47 @@ object ActionExecutor {
         } else null
     }
 
+    /**
+     * Fuzzy-relocates an AccessibilityNodeInfo when a dynamic toast/banner shifted its index.
+     * Uses NodeMatcher locally to avoid an extra LLM round-trip.
+     */
+    fun relocateNodeByLabel(
+        root: AccessibilityNodeInfo?,
+        expectedIndex: Int,
+        expectedLabel: String,
+        expectedRole: String = ""
+    ): AccessibilityNodeInfo? {
+        if (root == null || expectedLabel.isBlank()) return null
+        val nodes = mutableListOf<AccessibilityNodeInfo>()
+        val candidates = mutableListOf<NodeMatcher.MatchCandidate>()
+        collectMatchCandidates(root, 0, nodes, candidates)
+        val match = NodeMatcher.findBest(expectedIndex, expectedLabel, expectedRole, candidates)
+        val idx = match.candidate?.index ?: return null
+        return nodes.getOrNull(idx)
+    }
+
+    private fun collectMatchCandidates(
+        node: AccessibilityNodeInfo,
+        depth: Int,
+        outNodes: MutableList<AccessibilityNodeInfo>,
+        outCandidates: MutableList<NodeMatcher.MatchCandidate>
+    ) {
+        if (depth > 14 || outNodes.size >= 80) return
+        val label = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().trim()
+        if (label.isNotEmpty() && (node.isClickable || node.isEditable || node.isCheckable)) {
+            val rect = Rect()
+            node.getBoundsInScreen(rect)
+            val idx = outNodes.size
+            val role = node.className?.toString()?.substringAfterLast('.')?.lowercase(Locale.US).orEmpty()
+            outNodes.add(node)
+            outCandidates.add(NodeMatcher.MatchCandidate(idx, label, role, rect.centerX(), rect.centerY()))
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            collectMatchCandidates(child, depth + 1, outNodes, outCandidates)
+        }
+    }
+
     private fun findHarmlessPopupNode(node: AccessibilityNodeInfo?, depth: Int): AccessibilityNodeInfo? {
         if (node == null || depth > 10) return null
         val txt = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().trim().lowercase(Locale.US)

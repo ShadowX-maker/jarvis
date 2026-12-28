@@ -130,6 +130,11 @@ class ToolDispatcher(
             return recordAndReturn(name, fail("cancelled", "Stopped by user."))
         }
 
+        val voiceGate = com.jarvis.assistant.security.voiceid.ml.ActiveSpeakerGate.checkToolAllowed(appContext, name)
+        if (!voiceGate.allowed) {
+            return recordAndReturn(name, fail("voice_id_denied", voiceGate.denialReason ?: "Voice ID permission denied."))
+        }
+
         if (name != "task_done" && stepsUsed >= MAX_STEPS) {
             return recordAndReturn(
                 name,
@@ -465,6 +470,14 @@ class ToolDispatcher(
             "arm_sentry_guard" -> handleArmSentryGuard()
             "disarm_sentry_guard" -> handleDisarmSentryGuard()
             "sentry_status" -> handleSentryStatus()
+            "run_screen_macro" -> {
+                val out = com.jarvis.assistant.accessibility.macros.LocalScreenMacroEngine.tryExecute(appContext, args.str("command"))
+                JsonObject().apply {
+                    addProperty("ok", out.handled)
+                    addProperty("local_zero_api", true)
+                    addProperty("message", out.summary.ifBlank { "No matching screen macro for that command." })
+                }
+            }
             "run_agentic_goal" -> handleRunAgenticGoal(args.str("goal"))
             "run_goal_chain" -> handleRunGoalChain(args.str("goal"), args.str("steps_json"))
             "index_docs_folder" -> DocBrainIndexer.indexFolder(appContext, prefs)

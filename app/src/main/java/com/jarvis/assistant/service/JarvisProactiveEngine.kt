@@ -116,6 +116,21 @@ object JarvisProactiveEngine {
         )
     }
 
+    /** Evaluates an upcoming calendar event through the unified ProactiveSuggestionEngine anti-spam gate. */
+    fun onUpcomingEvent(context: Context, eventTitle: String, minutesAway: Int) {
+        val trigger = com.jarvis.assistant.core.agentic.engine.ProactiveSuggestionEngine.evaluateEvent(
+            context = context,
+            upcomingEventMinutes = minutesAway,
+            upcomingEventTitle = eventTitle
+        ) ?: return
+        postSuggestion(
+            context = context,
+            notifId = 5105,
+            title = trigger.title,
+            body = trigger.message
+        )
+    }
+
     private fun postSuggestion(context: Context, notifId: Int, title: String, body: String) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         ensureChannel(nm)

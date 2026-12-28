@@ -12,8 +12,8 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 62
-        versionName = "7.9"
+        versionCode = 63
+        versionName = "8.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }

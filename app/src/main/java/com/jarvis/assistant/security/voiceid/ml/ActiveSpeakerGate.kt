@@ -1,0 +1,96 @@
+package com.jarvis.assistant.security.voiceid.ml
+
+import android.content.Context
+import com.jarvis.assistant.security.voiceid.data.VoicePermission
+import com.jarvis.assistant.security.voiceid.data.VoiceProfile
+import com.jarvis.assistant.security.voiceid.data.VoiceProfileStore
+import com.jarvis.assistant.security.voiceid.data.VoiceVerificationResult
+
+/**
+ * Runtime Voice ID permission gate wired directly into ToolDispatcher.
+ * - Tracks the most recent verified speaker result within a short 25-second window.
+ * - When Voice ID is enabled and profiles exist, blocks unauthorized family/unknown
+ *   voices BEFORE sensitive tools run (0 extra LLM tokens).
+ * - Safely bypasses when Voice ID is disabled or no profiles are enrolled.
+ */
+object ActiveSpeakerGate {
+
+    data class GateDecision(
+        val allowed: Boolean,
+        val denialReason: String? = null
+    )
+
+    private const val SESSION_TTL_MS = 25_000L
+
+    @Volatile
+    private var lastResult: VoiceVerificationResult? = null
+
+    @Volatile
+    private var lastVerifiedAtMs: Long = 0L
+
+    fun recordVerification(result: VoiceVerificationResult, nowMs: Long = System.currentTimeMillis()) {
+        lastResult = result
+        lastVerifiedAtMs = nowMs
+    }
+
+    fun clear() {
+        lastResult = null
+        lastVerifiedAtMs = 0L
+    }
+
+    fun checkToolAllowed(
+        context: Context,
+        toolName: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): GateDecision {
+        val store = VoiceProfileStore(context.applicationContext)
+        return evaluate(
+            toolName = toolName,
+            voiceIdEnabled = store.isVoiceIdEnabled(),
+            hasEnrolledProfiles = store.getProfiles().any { it.isEnabled && it.embeddingVectors.isNotEmpty() },
+            lastResult = lastResult,
+            ageMs = nowMs - lastVerifiedAtMs
+        )
+    }
+
+    /** Pure-Kotlin gate evaluator safe for JVM unit tests. */
+    fun evaluate(
+        toolName: String,
+        voiceIdEnabled: Boolean,
+        hasEnrolledProfiles: Boolean,
+        lastResult: VoiceVerificationResult?,
+        ageMs: Long
+    ): GateDecision {
+        if (!voiceIdEnabled || !hasEnrolledProfiles) return GateDecision(true)
+        val required = requiredPermissionForTool(toolName) ?: return GateDecision(true)
+        if (lastResult == null || ageMs > SESSION_TTL_MS) {
+            return GateDecision(true) // No fresh speaker sample attached (e.g., manual UI/tap trigger)
+        }
+        return when (lastResult) {
+            is VoiceVerificationResult.Bypassed -> GateDecision(true)
+            is VoiceVerificationResult.Rejected -> GateDecision(false, VoiceIdVerifier.UNKNOWN_VOICE_MESSAGE)
+            is VoiceVerificationResult.Matched -> {
+                if (VoiceIdVerifier.isPermissionAllowed(lastResult.profile, required)) {
+                    GateDecision(true)
+                } else {
+                    GateDecision(false, VoiceIdVerifier.buildDenialMessage(lastResult.profile))
+                }
+            }
+        }
+    }
+
+    /** Maps tool names to their required VoicePermission (null = unrestricted utility). */
+    fun requiredPermissionForTool(toolName: String): VoicePermission? = when (toolName) {
+        "lock_phone", "disarm_sentry_guard", "lockdown_mode" -> VoicePermission.DEVICE_LOCK_UNLOCK
+        "send_whatsapp_message", "send_whatsapp_document", "reply_whatsapp_quick",
+        "summarize_whatsapp_unread", "find_and_send_whatsapp", "send_sms",
+        "gmail_read", "gmail_draft_send" -> VoicePermission.WHATSAPP_GMAIL_READ_SEND
+        "drive_search", "drive_upload_file", "find_local_file", "open_local_item" -> VoicePermission.DRIVE_FILES_ACCESS
+        "prepare_ride" -> VoicePermission.RIDE_BOOKING
+        "control_music", "media_control", "play_youtube" -> VoicePermission.MUSIC_MEDIA_CONTROL
+        "set_alarm", "delete_alarm", "set_timer", "set_reminder", "arm_sentry_guard" -> VoicePermission.ALARM_TIMER_TIME_BATTERY
+        "see_camera" -> VoicePermission.GROUP_CAMERA_CAPTURE
+        "call_contact", "whatsapp_call" -> VoicePermission.MAKE_PHONE_CALLS
+        else -> null
+    }
+}

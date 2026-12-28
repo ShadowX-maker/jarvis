@@ -32,6 +32,7 @@ class LocalIntentRouter(private val context: Context) {
         RIDE_PREP,
         SENTRY_ARM,
         SENTRY_DISARM,
+        SCREEN_MACRO,
         NONE
     }
 
@@ -91,6 +92,11 @@ class LocalIntentRouter(private val context: Context) {
                 )
                 out.getOrNull()?.message ?: return null
             }
+            LocalKind.SCREEN_MACRO -> {
+                val res = com.jarvis.assistant.accessibility.macros.LocalScreenMacroEngine.tryExecute(appContext, prompt)
+                if (!res.handled) return null
+                res.summary
+            }
             LocalKind.NONE -> return null
         }
 
@@ -127,6 +133,7 @@ class LocalIntentRouter(private val context: Context) {
                     (lower.contains("file") || lower.contains("pdf") || lower.contains("resume") || lower.contains("notes")) -> LocalKind.FILE_SEARCH
                 (lower.contains("uber") || lower.contains("ola") || lower.contains("rapido")) &&
                     (lower.contains(" to ") || lower.contains("book") || lower.contains("ride")) -> LocalKind.RIDE_PREP
+                lower in setOf("back", "go back", "peeche jao", "home", "go home", "recents", "recent apps", "scroll top", "scroll bottom", "upar jao", "niche jao", "neeche jao", "dismiss popup", "skip popup", "close popup", "quick settings", "notification panel") -> LocalKind.SCREEN_MACRO
                 else -> LocalKind.NONE
             }
         }
@@ -145,7 +152,7 @@ class LocalIntentRouter(private val context: Context) {
                 com.jarvis.assistant.security.voiceid.data.VoicePermission.DRIVE_FILES_ACCESS
             LocalKind.RIDE_PREP ->
                 com.jarvis.assistant.security.voiceid.data.VoicePermission.RIDE_BOOKING
-            LocalKind.NONE -> null
+            LocalKind.SCREEN_MACRO, LocalKind.NONE -> null
         }
     }
 }
