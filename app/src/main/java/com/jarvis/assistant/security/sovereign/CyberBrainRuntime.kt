@@ -100,7 +100,12 @@ object CyberBrainRuntime {
         val windowLogs = dayLogs.filter { nowMs - it.timestamp in 0L..ThreatCorrelationAgent.WINDOW_MS }
         val usbOrTamperWarning = windowLogs.any { log ->
             !log.isResolved &&
-                (log.category == SecurityCategory.USB || log.title.contains("integrity", ignoreCase = true)) &&
+                (
+                    log.category == SecurityCategory.USB ||
+                        log.title.contains("integrity", ignoreCase = true) ||
+                        log.title.contains("camera", ignoreCase = true) ||
+                        log.title.contains("microphone", ignoreCase = true)
+                    ) &&
                 (log.severity == SecuritySeverity.HIGH || log.severity == SecuritySeverity.CRITICAL)
         }
         val unresolvedHighCount = dayLogs.count { log ->
@@ -184,7 +189,7 @@ object CyberBrainRuntime {
 
     /**
      * Offloads live notification inspection onto background thread:
-     * runs AdversarialPromptShield + SocialEngineeringDetector (Digital Arrest / Scam pressure).
+     * runs AdversarialPromptShield + SocialEngineeringDetector + AppTrafficWatch baseline.
      */
     fun onLiveNotification(
         context: Context,
@@ -193,11 +198,12 @@ object CyberBrainRuntime {
         title: String,
         text: String
     ) {
-        val combined = "$title $text".trim()
-        if (combined.length < 12) return
         val appContext = context.applicationContext
+        val combined = "$title $text".trim()
         worker.execute {
             runCatching {
+                com.jarvis.assistant.security.telemetry.AppTrafficWatch.onNotificationArrived(appContext)
+                if (combined.length < 12) return@runCatching
                 val nowMs = System.currentTimeMillis()
                 val shield = AdversarialPromptShield.inspectAndRecord(appContext, "notif:$packageName", combined)
                 val dao = SecurityDatabase.getInstance(appContext).dao

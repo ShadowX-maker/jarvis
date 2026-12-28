@@ -37,24 +37,41 @@ object PermissionAuditor {
 
         val results = mutableListOf<AuditedApp>()
         for (pi in packages) {
-            val appInfo = pi.applicationInfo ?: continue
-            if (pi.packageName == context.packageName) continue
-            // Skip pure system apps to focus on user-installed risk surface
-            if ((appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0) continue
-
-            val req = pi.requestedPermissions ?: continue
-            val matched = req.mapNotNull { HIGH_RISK_PERMS[it] }.distinct()
-            if (matched.isEmpty()) continue
-
-            val score = (
-                matched.size * 18 +
-                    (if ("Read SMS" in matched && "Contacts" in matched) 20 else 0) +
-                    (if ("Accessibility" in matched) 25 else 0)
-            ).coerceIn(10, 100)
-
-            val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrDefault(pi.packageName)
-            results.add(AuditedApp(pi.packageName, label, matched, score))
+            inspectPackageInfo(pm, pi, context.packageName)?.let { results.add(it) }
         }
         return results.sortedByDescending { it.riskScore }
+    }
+
+    fun auditSinglePackage(context: Context, packageName: String): AuditedApp? {
+        if (packageName.isBlank() || packageName == context.packageName) return null
+        val pm = context.packageManager
+        val pi = runCatching {
+            @Suppress("DEPRECATION")
+            pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS)
+        }.getOrNull() ?: return null
+        return inspectPackageInfo(pm, pi, context.packageName)
+    }
+
+    private fun inspectPackageInfo(
+        pm: PackageManager,
+        pi: android.content.pm.PackageInfo,
+        selfPackage: String
+    ): AuditedApp? {
+        val appInfo = pi.applicationInfo ?: return null
+        if (pi.packageName == selfPackage) return null
+        if ((appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0) return null
+
+        val req = pi.requestedPermissions ?: return null
+        val matched = req.mapNotNull { HIGH_RISK_PERMS[it] }.distinct()
+        if (matched.isEmpty()) return null
+
+        val score = (
+            matched.size * 18 +
+                (if ("Read SMS" in matched && "Contacts" in matched) 20 else 0) +
+                (if ("Accessibility" in matched) 25 else 0)
+        ).coerceIn(10, 100)
+
+        val label = runCatching { pm.getApplicationLabel(appInfo).toString() }.getOrDefault(pi.packageName)
+        return AuditedApp(pi.packageName, label, matched, score)
     }
 }

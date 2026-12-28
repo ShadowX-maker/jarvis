@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class WakeWordEngine(private val context: Context) {
 
     private val running = AtomicBoolean(false)
+    private val micLeaseHeld = AtomicBoolean(false)
     private val lock = Any()
 
     private var recordThread: Thread? = null
@@ -67,6 +68,9 @@ class WakeWordEngine(private val context: Context) {
             recognizer = rec
             audioRecord = record
             running.set(true)
+            if (micLeaseHeld.compareAndSet(false, true)) {
+                com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireMic()
+            }
 
             val thread = Thread({
                 val buffer = ByteArray(READ_BYTES)
@@ -114,6 +118,9 @@ class WakeWordEngine(private val context: Context) {
             audioRecord = null
             runCatching { recognizer?.close() }
             recognizer = null
+            if (micLeaseHeld.compareAndSet(true, false)) {
+                com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseMic()
+            }
         }
     }
 

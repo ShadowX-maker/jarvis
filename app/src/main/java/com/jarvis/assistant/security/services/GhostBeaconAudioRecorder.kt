@@ -31,6 +31,7 @@ object GhostBeaconAudioRecorder {
             }
         }.getOrNull() ?: return null
 
+        com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireMic()
         return try {
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
@@ -49,6 +50,8 @@ object GhostBeaconAudioRecorder {
             runCatching { recorder.release() }
             runCatching { outFile.delete() }
             null
+        } finally {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseMic()
         }
     }
 }

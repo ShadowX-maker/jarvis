@@ -25,6 +25,7 @@ class CameraSnapshotActivity : Activity() {
 
     private var requestId: Int = -1
     private var launchedCamera = false
+    private var camLeaseHeld = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,10 +49,18 @@ class CameraSnapshotActivity : Activity() {
     private fun launchCamera() {
         val captureIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
         launchedCamera = true
+        if (!camLeaseHeld) {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireCamera()
+            camLeaseHeld = true
+        }
         runCatching {
             @Suppress("DEPRECATION")
             startActivityForResult(captureIntent, REQUEST_CODE_CAMERA)
         }.onFailure { err ->
+            if (camLeaseHeld) {
+                com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseCamera()
+                camLeaseHeld = false
+            }
             completeRequest(Result.failure(IllegalStateException(err.message ?: "No camera app available.")))
             finish()
         }
@@ -89,6 +98,10 @@ class CameraSnapshotActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (camLeaseHeld) {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseCamera()
+            camLeaseHeld = false
+        }
         if (requestId != -1) {
             pending.remove(requestId)?.complete(
                 Result.failure(IllegalStateException("Camera capture closed before finishing."))

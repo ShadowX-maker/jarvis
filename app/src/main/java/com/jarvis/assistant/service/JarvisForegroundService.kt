@@ -42,8 +42,11 @@ class JarvisForegroundService : Service() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_BATTERY_LOW -> JarvisProactiveEngine.onBatteryLow(context)
+                Intent.ACTION_SCREEN_OFF -> com.jarvis.assistant.security.telemetry.AppTrafficWatch.onScreenOff(context)
+                Intent.ACTION_SCREEN_ON -> com.jarvis.assistant.security.telemetry.AppTrafficWatch.onScreenOn(context)
                 Intent.ACTION_USER_PRESENT -> {
                     JarvisProactiveEngine.onUserUnlock(context)
+                    com.jarvis.assistant.security.telemetry.AppTrafficWatch.onScreenOn(context)
                     com.jarvis.assistant.security.sovereign.CyberBrainRuntime.refreshTrustAndCorrelateAsync(context)
                     com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(context)
                 }
@@ -61,6 +64,8 @@ class JarvisForegroundService : Service() {
         }
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_LOW)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
         runCatching {
@@ -72,6 +77,7 @@ class JarvisForegroundService : Service() {
             cm?.registerDefaultNetworkCallback(networkCallback)
             networkCallbackRegistered = cm != null
         }
+        com.jarvis.assistant.security.telemetry.SilentMicCamWatch.start(this)
         com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(this)
     }
 
@@ -106,6 +112,7 @@ class JarvisForegroundService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        com.jarvis.assistant.security.telemetry.SilentMicCamWatch.stop(this)
         if (receiverRegistered) {
             runCatching { unregisterReceiver(proactiveReceiver) }
             receiverRegistered = false

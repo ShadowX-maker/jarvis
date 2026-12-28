@@ -66,21 +66,27 @@ object SilentIntruderCamera {
         val backId = if (captureBackCamera) findCameraIdByFacing(cm, CameraCharacteristics.LENS_FACING_BACK) else null
 
         val ts = System.currentTimeMillis()
-        val frontFile = if (frontId != null) {
-            captureSingleFrame(appContext, cm, frontId, "front", ts)
-        } else null
+        com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireCamera()
+        val (frontFile, secondFile) = try {
+            val front = if (frontId != null) {
+                captureSingleFrame(appContext, cm, frontId, "front", ts)
+            } else null
 
-        val secondFile = when {
-            backId != null -> {
-                // Small cooldown so Camera2 HAL releases front sensor cleanly before opening back
-                delay(350L)
-                captureSingleFrame(appContext, cm, backId, "back", ts)
+            val second = when {
+                backId != null -> {
+                    // Small cooldown so Camera2 HAL releases front sensor cleanly before opening back
+                    delay(350L)
+                    captureSingleFrame(appContext, cm, backId, "back", ts)
+                }
+                doubleShot && frontId != null -> {
+                    delay(1_500L)
+                    captureSingleFrame(appContext, cm, frontId, "front2", ts)
+                }
+                else -> null
             }
-            doubleShot && frontId != null -> {
-                delay(1_500L)
-                captureSingleFrame(appContext, cm, frontId, "front2", ts)
-            }
-            else -> null
+            front to second
+        } finally {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseCamera()
         }
 
         // If device literally had no front sensor, still preserve back evidence rather than losing it

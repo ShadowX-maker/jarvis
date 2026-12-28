@@ -69,6 +69,7 @@ object SpeakerEmbeddingEngine {
 
         val out = ShortArray(targetSamples)
         var offset = 0
+        com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireMic()
         try {
             recorder.startRecording()
             val chunk = ShortArray(1_024)
@@ -83,6 +84,7 @@ object SpeakerEmbeddingEngine {
         } finally {
             runCatching { recorder.stop() }
             runCatching { recorder.release() }
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseMic()
         }
         val actual = if (offset < out.size) out.copyOf(offset) else out
         Result.success(actual)

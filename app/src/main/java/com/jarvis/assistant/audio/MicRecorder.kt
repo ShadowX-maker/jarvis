@@ -17,6 +17,7 @@ import kotlin.math.sqrt
 class MicRecorder {
 
     private val running = AtomicBoolean(false)
+    private val micLeaseHeld = AtomicBoolean(false)
     private var recordThread: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var aec: AcousticEchoCanceler? = null
@@ -52,6 +53,9 @@ class MicRecorder {
         audioRecord = record
         enableAudioEffects(record.audioSessionId)
         running.set(true)
+        if (micLeaseHeld.compareAndSet(false, true)) {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireMic()
+        }
 
         val startedAtMs = SystemClock.elapsedRealtime()
         val thread = Thread({
@@ -92,6 +96,9 @@ class MicRecorder {
         ns = null
         runCatching { audioRecord?.release() }
         audioRecord = null
+        if (micLeaseHeld.compareAndSet(true, false)) {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseMic()
+        }
     }
 
     @SuppressLint("MissingPermission")

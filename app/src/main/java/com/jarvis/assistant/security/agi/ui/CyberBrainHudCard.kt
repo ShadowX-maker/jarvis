@@ -196,6 +196,10 @@ fun CyberBrainHudCard(
         }
 
         redTeamReport?.let { rep ->
+            val selfPassed = rep.probes.count { !it.isDeviceCheck && it.passed }
+            val selfTotal = rep.probes.count { !it.isDeviceCheck }
+            val devPassed = rep.probes.count { it.isDeviceCheck && it.passed }
+            val devTotal = rep.probes.count { it.isDeviceCheck }
             Spacer(modifier = Modifier.height(10.dp))
             Column(
                 modifier = Modifier
@@ -203,21 +207,28 @@ fun CyberBrainHudCard(
                     .clip(RoundedCornerShape(12.dp))
                     .background(palette.background.copy(alpha = 0.65f))
                     .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
-                    .padding(10.dp)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "RED-TEAM: ${rep.passedCount}/${rep.totalProbes} PASSED (${rep.score}%)",
+                    text = "RED-TEAM: ${rep.passedCount}/${rep.totalProbes} PASSED (${rep.score}%) · PHONE $devPassed/$devTotal",
                     style = JarvisTypography.statusMono.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                    color = if (rep.score >= 80) palette.success else palette.warning
+                    color = if (rep.score >= 85) palette.success else if (rep.score >= 65) palette.warning else palette.error
                 )
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = rep.weakestLinks.firstOrNull().orEmpty(),
-                    style = JarvisTypography.bodySmall,
-                    color = palette.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text = "Self-tests $selfPassed/$selfTotal · Live phone posture $devPassed/$devTotal",
+                    style = JarvisTypography.bodySmall.copy(fontSize = 10.sp),
+                    color = palette.secondary
                 )
+                rep.weakestLinks.take(3).forEach { link ->
+                    Text(
+                        text = "• $link",
+                        style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+                        color = palette.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

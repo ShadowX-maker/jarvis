@@ -654,6 +654,7 @@ private class Camera2PreviewController(context: Context) {
     private var captureSession: CameraCaptureSession? = null
     private var previewBuilder: CaptureRequest.Builder? = null
     private var torchEnabled: Boolean = false
+    private val camLeaseHeld = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun ensureHandler(): Handler {
         if (bgThread == null) {
@@ -681,6 +682,9 @@ private class Camera2PreviewController(context: Context) {
         }.getOrNull() ?: return
 
         val handler = ensureHandler()
+        if (camLeaseHeld.compareAndSet(false, true)) {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireCamera()
+        }
         runCatching {
             cameraManager.openCamera(
                 cameraId,
@@ -716,15 +720,25 @@ private class Camera2PreviewController(context: Context) {
                     override fun onDisconnected(device: CameraDevice) {
                         device.close()
                         if (cameraDevice === device) cameraDevice = null
+                        if (camLeaseHeld.compareAndSet(true, false)) {
+                            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseCamera()
+                        }
                     }
 
                     override fun onError(device: CameraDevice, error: Int) {
                         device.close()
                         if (cameraDevice === device) cameraDevice = null
+                        if (camLeaseHeld.compareAndSet(true, false)) {
+                            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseCamera()
+                        }
                     }
                 },
                 handler
             )
+        }.onFailure {
+            if (camLeaseHeld.compareAndSet(true, false)) {
+                com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseCamera()
+            }
         }
     }
 
@@ -748,6 +762,9 @@ private class Camera2PreviewController(context: Context) {
         runCatching { cameraDevice?.close() }
         cameraDevice = null
         previewBuilder = null
+        if (camLeaseHeld.compareAndSet(true, false)) {
+            com.jarvis.assistant.security.telemetry.FridayMediaLease.releaseCamera()
+        }
     }
 
     fun release() {

@@ -67,6 +67,7 @@ fun SovereignBrainCard(modifier: Modifier = Modifier) {
 
     var topRisk by remember { mutableStateOf<PredictiveDefenseEngine.PredictedRisk?>(null) }
     var scanningExposure by remember { mutableStateOf(true) }
+    var huntFindings by remember { mutableStateOf<List<AutonomousHunterAgent.HuntFinding>>(emptyList()) }
     var huntFlagged by remember { mutableStateOf<Int?>(null) }
     var runningHunt by remember { mutableStateOf(false) }
     var showDecisions by remember { mutableStateOf(false) }
@@ -97,7 +98,7 @@ fun SovereignBrainCard(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "SOVEREIGN BRAIN · v9.5",
+                text = "SOVEREIGN BRAIN · v9.7",
                 style = JarvisTypography.statusMono.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                 color = palette.accent
             )
@@ -146,6 +147,7 @@ fun SovereignBrainCard(modifier: Modifier = Modifier) {
                             val findings = withContext(Dispatchers.IO) {
                                 AutonomousHunterAgent.runHunt(context)
                             }
+                            huntFindings = findings
                             huntFlagged = findings.count { it.status != AutonomousHunterAgent.HuntStatus.DISMISSED }
                             runningHunt = false
                         }
@@ -169,6 +171,34 @@ fun SovereignBrainCard(modifier: Modifier = Modifier) {
                 },
                 modifier = Modifier.weight(1f)
             )
+        }
+
+        AnimatedVisibility(visible = huntFindings.isNotEmpty()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.background.copy(alpha = 0.65f))
+                    .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                huntFindings.forEach { f ->
+                    val statusColor = when (f.status) {
+                        AutonomousHunterAgent.HuntStatus.DISMISSED -> palette.success
+                        AutonomousHunterAgent.HuntStatus.SUSPICIOUS -> palette.warning
+                        AutonomousHunterAgent.HuntStatus.CONFIRMED -> palette.error
+                    }
+                    Text(
+                        text = "[${f.hypothesisId} · ${f.status.name}] ${f.evidenceSummary}",
+                        style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
+                        color = statusColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
 
         AnimatedVisibility(visible = showDecisions) {
