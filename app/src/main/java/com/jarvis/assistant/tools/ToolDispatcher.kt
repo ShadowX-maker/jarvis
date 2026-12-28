@@ -46,11 +46,14 @@ import com.jarvis.assistant.rides.RideBookingAgent
 import com.jarvis.assistant.core.agentic.engine.AutonomousLoopController
 import com.jarvis.assistant.security.lock.LockController
 import com.jarvis.assistant.security.sentry.SentryGuardController
+import com.jarvis.assistant.core.governor.engine.SmartResponseCache
 import com.jarvis.assistant.service.JarvisAccessibilityService
 import com.jarvis.assistant.service.JarvisNotificationListener
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
@@ -457,7 +460,7 @@ class ToolDispatcher(
                 val query = args.str("query")
                 val includeImages = args.bool("include_images", true)
                 val cacheKey = "tavily:${query.trim().lowercase(Locale.US)}:$includeImages"
-                cachedToolCall(cacheKey, 30 * 60_000L) { TavilySearchHelper.search(prefs, query, includeImages) }
+                handleCachedTavilySearch(cacheKey, query, includeImages)
             }
             "arm_sentry_guard" -> handleArmSentryGuard()
             "disarm_sentry_guard" -> handleDisarmSentryGuard()
@@ -1804,27 +1807,24 @@ class ToolDispatcher(
         val dispatcher = SwarmDispatcher(workerRunner = { task, deps -> registry.run(task, deps) })
         activeSwarmDispatcher = dispatcher
 
-        val tasks = runBlocking { planner.plan(command) }
         val results = runBlocking {
-            // Mirror live snapshot into shared StateFlow for Compose SwarmStatusCard
-            val mirrorThread = Thread {
-                try {
-                    runBlocking {
-                        dispatcher.swarmState.collect { snap ->
-                            _swarmStateFlow.value = snap
-                        }
-                    }
-                } catch (_: Throwable) {}
-            }.apply { isDaemon = true; start() }
+            val tasks = planner.plan(command)
+            val mirrorJob = launch(Dispatchers.IO) {
+                dispatcher.swarmState.collect { snap ->
+                    _swarmStateFlow.value = snap
+                }
+            }
             try {
-                dispatcher.executeDag(command, tasks)
+                tasks to dispatcher.executeDag(command, tasks)
             } finally {
                 _swarmStateFlow.value = dispatcher.swarmState.value
-                mirrorThread.interrupt()
+                mirrorJob.cancel()
             }
         }
+        val tasks = results.first
+        val taskResults = results.second
         val summaryArr = JsonArray()
-        results.forEach { (id, res) ->
+        taskResults.forEach { (id, res) ->
             summaryArr.add(JsonObject().apply {
                 addProperty("task_id", id)
                 addProperty("ok", res.isSuccess)
@@ -1839,7 +1839,7 @@ class ToolDispatcher(
             addProperty("ok", true)
             addProperty("task_count", tasks.size)
             add("results", summaryArr)
-            addProperty("message", "Parallel swarm finished ${results.count { it.value.isSuccess }}/${tasks.size} tasks.")
+            addProperty("message", "Parallel swarm finished ${taskResults.count { it.value.isSuccess }}/${tasks.size} tasks.")
         }
     }
 
@@ -1928,6 +1928,31 @@ class ToolDispatcher(
         return arr.mapNotNull { el ->
             runCatching { el.asString.trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
         }
+    }
+
+    private val persistentCache by lazy { SmartResponseCache(appContext) }
+
+    private fun handleCachedTavilySearch(cacheKey: String, query: String, includeImages: Boolean): JsonObject {
+        val domain = SmartResponseCache.inferDomain(query)
+        val normalizedKey = "$cacheKey:${domain.name}"
+        val persistentHit = runCatching { persistentCache.get(normalizedKey, domain) }.getOrNull()
+        if (persistentHit != null && persistentHit.responseText.isNotBlank()) {
+            runCatching {
+                return com.google.gson.JsonParser.parseString(persistentHit.responseText).asJsonObject.apply {
+                    addProperty("cached_persistent", true)
+                    addProperty("cache_domain", domain.name)
+                }
+            }
+        }
+        val fresh = cachedToolCall(cacheKey, domain.defaultTtlMs) {
+            TavilySearchHelper.search(prefs, query, includeImages)
+        }
+        if (fresh.has("ok") && fresh.get("ok").asBoolean) {
+            runCatching {
+                persistentCache.put(normalizedKey, domain, fresh.toString(), "tavily")
+            }
+        }
+        return fresh
     }
 
     private data class CachedToolResult(val json: String, val expiresAtMs: Long)

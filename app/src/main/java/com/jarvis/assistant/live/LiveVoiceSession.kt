@@ -196,6 +196,12 @@ class LiveVoiceSession(
             }
         }
 
+        val windowedTurns = com.jarvis.assistant.core.governor.engine.ContextSlidingWindow.slice(
+            turns = recentConversationStore?.getFormattedTurnsForPrompt().orEmpty(),
+            maxTurns = 6,
+            maxCharsPerTurn = 320
+        ).activeTurns
+
         val prompt = PromptBuilder.build(
             userName = prefs.getUserName(),
             language = prefs.getLanguage(),
@@ -205,7 +211,7 @@ class LiveVoiceSession(
             savedSkills = skillStore.getSkills().map { it.name },
             sharedContext = sharedContext,
             drivingMode = prefs.isDrivingModeEnabled(),
-            recentConversation = recentConversationStore?.getFormattedTurnsForPrompt().orEmpty(),
+            recentConversation = windowedTurns,
             styleProfile = styleLearnerStore?.formatForPrompt().orEmpty()
         )
 
@@ -330,8 +336,9 @@ class LiveVoiceSession(
                     }
                     if (isTransient && reconnectCount < MAX_RECONNECTS) {
                         reconnectCount++
+                        val backoffMs = computeReconnectBackoffMs(reconnectCount)
                         scope.launch {
-                            delay(350L)
+                            delay(backoffMs)
                             if (active.get()) reconnectQuietly()
                         }
                     } else {
@@ -544,7 +551,14 @@ class LiveVoiceSession(
     companion object {
         private const val SILENCE_TIMEOUT_MS = 10_000L
         private const val SPEECH_ACTIVITY_THRESHOLD = 0.06f
-        private const val MAX_RECONNECTS = 2
+        private const val MAX_RECONNECTS = 3
         private const val AUTO_EXTRACT_TURN_BATCH = 3
+
+        /** Exponential backoff (400ms -> 1000ms -> 2000ms) for transient socket drops. */
+        fun computeReconnectBackoffMs(attempt: Int): Long = when {
+            attempt <= 1 -> 400L
+            attempt == 2 -> 1_000L
+            else -> 2_000L
+        }
     }
 }

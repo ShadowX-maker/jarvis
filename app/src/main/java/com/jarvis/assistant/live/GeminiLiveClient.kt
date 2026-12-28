@@ -48,6 +48,7 @@ class GeminiLiveClient(
         includeTools: Boolean,
         enableGoogleSearch: Boolean = true,
         modelId: String = JarvisConstants.GEMINI_MODEL,
+        allowedToolNames: Set<String>? = null,
         listener: Listener
     ) {
         val url = "${JarvisConstants.GEMINI_WS_ENDPOINT}?key=$apiKey"
@@ -60,7 +61,8 @@ class GeminiLiveClient(
                     systemInstructionText = systemInstruction,
                     includeTools = includeTools,
                     enableGoogleSearch = enableGoogleSearch,
-                    modelId = modelId
+                    modelId = modelId,
+                    allowedToolNames = allowedToolNames
                 )
                 ws.send(gson.toJson(setupPayload))
             }
@@ -248,7 +250,8 @@ class GeminiLiveClient(
         systemInstructionText: String,
         includeTools: Boolean,
         enableGoogleSearch: Boolean,
-        modelId: String
+        modelId: String,
+        allowedToolNames: Set<String>? = null
     ): JsonObject {
         val prebuilt = JsonObject().apply { addProperty("voiceName", voiceName) }
         val voiceConfig = JsonObject().apply { add("prebuiltVoiceConfig", prebuilt) }
@@ -280,7 +283,7 @@ class GeminiLiveClient(
                 add("outputAudioTranscription", JsonObject())
                 val toolsArr = JsonArray().apply {
                     add(JsonObject().apply {
-                        add("functionDeclarations", ToolDeclarations.buildFunctionDeclarations())
+                        add("functionDeclarations", ToolDeclarations.buildFunctionDeclarations(allowedToolNames))
                     })
                     if (enableGoogleSearch) {
                         add(JsonObject().apply {
@@ -296,11 +299,7 @@ class GeminiLiveClient(
     }
 
     companion object {
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS)
-            .pingInterval(20, TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(): OkHttpClient = com.jarvis.assistant.core.HttpClientPool.liveWebSocketClient
 
         data class ConnectionTestResult(val ok: Boolean, val detail: String)
 

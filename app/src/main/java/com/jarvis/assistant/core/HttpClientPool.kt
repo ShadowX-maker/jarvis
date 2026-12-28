@@ -68,6 +68,15 @@ object HttpClientPool {
             .build()
     }
 
+    /** Long-lived WebSocket client for Gemini Live sharing the same pool and cert pins. */
+    val liveWebSocketClient: OkHttpClient by lazy {
+        shared.newBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .build()
+    }
+
     private fun buildClient(connectSec: Long, readSec: Long): OkHttpClient {
         val builder = OkHttpClient.Builder()
             .connectionPool(pool)

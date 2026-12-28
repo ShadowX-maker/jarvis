@@ -8,7 +8,48 @@ import com.google.gson.JsonObject
  */
 object ToolDeclarations {
 
-    fun buildFunctionDeclarations(): JsonArray {
+    fun buildFunctionDeclarations(allowedNames: Set<String>? = null): JsonArray {
+        val raw = buildAllDeclarations()
+        if (allowedNames == null) return compactArray(raw)
+        val filtered = JsonArray()
+        for (el in raw) {
+            val obj = el.asJsonObject
+            val name = obj.get("name")?.asString.orEmpty()
+            if (name in allowedNames) filtered.add(obj)
+        }
+        return compactArray(filtered)
+    }
+
+    /** Trims verbose whitespace/filler sentences in tool descriptions to cut setup tokens safely. */
+    fun compactDescription(text: String, maxChars: Int = 115): String {
+        val single = text.replace(Regex("""\s+"""), " ").trim()
+        if (single.length <= maxChars) return single
+        val firstSentence = single.indexOf(". ")
+        if (firstSentence in 28..maxChars) return single.substring(0, firstSentence + 1)
+        return single.take(maxChars - 1).trimEnd() + "…"
+    }
+
+    private fun compactArray(src: JsonArray): JsonArray {
+        val out = JsonArray()
+        for (el in src) {
+            val obj = el.asJsonObject.deepCopy()
+            obj.get("description")?.takeIf { it.isJsonPrimitive }?.asString?.let {
+                obj.addProperty("description", compactDescription(it, 115))
+            }
+            obj.getAsJsonObject("parameters")?.getAsJsonObject("properties")?.let { props ->
+                props.keySet().toList().forEach { key ->
+                    val pObj = props.getAsJsonObject(key)
+                    pObj.get("description")?.takeIf { it.isJsonPrimitive }?.asString?.let { d ->
+                        pObj.addProperty("description", compactDescription(d, 72))
+                    }
+                }
+            }
+            out.add(obj)
+        }
+        return out
+    }
+
+    private fun buildAllDeclarations(): JsonArray {
         return JsonArray().apply {
             add(decl("inspect_screen", "Inspect labeled interactive elements on the current screen."))
 

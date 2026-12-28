@@ -14,10 +14,8 @@ import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 /**
  * Fetches live local or city weather via Open-Meteo (free, no API key required),
