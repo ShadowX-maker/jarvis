@@ -74,8 +74,24 @@ fun AgenticPlanOverlayCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(palette.surfaceVariant.copy(alpha = 0.96f))
-            .border(1.dp, headerColor.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(
+                        palette.surfaceElevated.copy(alpha = 0.96f),
+                        palette.surfaceVariant.copy(alpha = 0.92f)
+                    )
+                )
+            )
+            .border(
+                1.dp,
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(
+                        headerColor.copy(alpha = 0.65f),
+                        palette.divider.copy(alpha = 0.65f)
+                    )
+                ),
+                RoundedCornerShape(16.dp)
+            )
             .padding(12.dp)
     ) {
         Row(

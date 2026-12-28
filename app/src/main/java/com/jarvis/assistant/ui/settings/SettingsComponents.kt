@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jarvis.assistant.ui.components.premiumGlassCard
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
@@ -128,15 +129,14 @@ fun JarvisCard(
     elevated: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val palette = LocalJarvisPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    val bg = if (elevated) palette.surfaceElevated else palette.surfaceVariant
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.12f), shape),
+            .premiumGlassCard(
+                cornerRadius = 16.dp,
+                elevated = elevated,
+                accentHighlight = elevated
+            ),
         content = content
     )
 }

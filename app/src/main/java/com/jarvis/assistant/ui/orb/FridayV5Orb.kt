@@ -122,7 +122,17 @@ fun FridayV5Orb(
         OrbState.SPEAKING -> lerp(palette.accent, palette.cyan, 0.35f)
         else -> palette.accent
     }
-    val hotCore = Color(0xFFFFD6D1)
+    val hotCore = lerp(coreCrimson, Color.White, if (palette.isDark) 0.78f else 0.45f)
+    val glassCenterTint = if (palette.isDark) {
+        lerp(palette.background, coreCrimson, 0.24f)
+    } else {
+        lerp(palette.surfaceVariant, coreCrimson, 0.14f)
+    }
+    val glassEdgeTint = if (palette.isDark) {
+        lerp(palette.background, Color.Black, 0.35f)
+    } else {
+        lerp(palette.background, coreCrimson, 0.08f)
+    }
 
     val clickMod = if (onClick != null) {
         modifier.pointerInput(onClick) { detectTapGestures { onClick() } }
@@ -138,24 +148,44 @@ fun FridayV5Orb(
         }
         val radius = this.size.minDimension * 0.33f * scale
 
-        // 1. Volumetric multi-layer neon bloom
+        // 1. 3-pass volumetric neon bloom (wide soft halo + mid warm glow + tight core light)
+        val bloomScale = if (palette.isDark) 1f else 0.58f
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    coreCrimson.copy(alpha = (0.48f * energy).coerceIn(0f, 0.65f)),
-                    coreCrimson.copy(alpha = (0.18f * energy).coerceIn(0f, 0.28f)),
+                    coreCrimson.copy(alpha = (0.16f * energy * bloomScale).coerceIn(0f, 0.28f)),
+                    coreCrimson.copy(alpha = (0.06f * energy * bloomScale).coerceIn(0f, 0.12f)),
                     Color.Transparent
                 ),
                 center = Offset(cx, cy),
-                radius = radius * 1.9f
+                radius = radius * 2.25f
             ),
-            radius = radius * 1.9f,
+            radius = radius * 2.25f,
+            center = Offset(cx, cy)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    coreCrimson.copy(alpha = (0.42f * energy * bloomScale).coerceIn(0f, 0.58f)),
+                    coreCrimson.copy(alpha = (0.18f * energy * bloomScale).coerceIn(0f, 0.28f)),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = radius * 1.65f
+            ),
+            radius = radius * 1.65f,
             center = Offset(cx, cy)
         )
 
         // 2. Dual diagonal rotating holographic orbital rings
-        val orbitAlpha = (0.34f * energy + 0.12f).coerceIn(0.12f, 0.55f)
+        val orbitAlpha = (0.36f * energy + 0.12f).coerceIn(0.14f, 0.58f)
         rotate(degrees = 24f + sin(t * 0.4f) * 8f, pivot = Offset(cx, cy)) {
+            drawOval(
+                color = coreCrimson.copy(alpha = orbitAlpha * 0.35f),
+                topLeft = Offset(cx - radius * 1.24f, cy - radius * 0.42f),
+                size = androidx.compose.ui.geometry.Size(radius * 2.48f, radius * 0.84f),
+                style = Stroke(width = 3.2.dp.toPx())
+            )
             drawOval(
                 color = coreCrimson.copy(alpha = orbitAlpha),
                 topLeft = Offset(cx - radius * 1.24f, cy - radius * 0.42f),
@@ -172,25 +202,48 @@ fun FridayV5Orb(
             )
         }
 
-        // 3. Obsidian inner glass sphere
+        // 3. Theme-aware smoked glass inner sphere + internal hologram core light
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF280D10).copy(alpha = 0.72f),
-                    Color(0xFF0A0B0E).copy(alpha = 0.86f),
-                    coreCrimson.copy(alpha = 0.22f)
+                    glassCenterTint.copy(alpha = if (palette.isDark) 0.78f else 0.88f),
+                    glassEdgeTint.copy(alpha = if (palette.isDark) 0.90f else 0.92f),
+                    coreCrimson.copy(alpha = if (palette.isDark) 0.28f else 0.16f)
                 ),
-                center = Offset(cx - radius * 0.18f, cy - radius * 0.18f),
-                radius = radius * 1.05f
+                center = Offset(cx - radius * 0.20f, cy - radius * 0.20f),
+                radius = radius * 1.08f
             ),
             radius = radius * 1.02f,
             center = Offset(cx, cy)
         )
+        // Subtle internal hologram core glow behind mesh
         drawCircle(
-            color = coreCrimson.copy(alpha = 0.36f),
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    hotCore.copy(alpha = (0.22f * energy * bloomScale).coerceIn(0f, 0.32f)),
+                    coreCrimson.copy(alpha = (0.14f * energy * bloomScale).coerceIn(0f, 0.22f)),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = radius * 0.74f
+            ),
+            radius = radius * 0.74f,
+            center = Offset(cx, cy)
+        )
+        // Outer luminous glass rim + crisp top-left specular crescent highlight
+        drawCircle(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    hotCore.copy(alpha = 0.58f),
+                    coreCrimson.copy(alpha = 0.32f),
+                    coreCrimson.copy(alpha = 0.16f)
+                ),
+                start = Offset(cx - radius, cy - radius),
+                end = Offset(cx + radius, cy + radius)
+            ),
             radius = radius * 1.02f,
             center = Offset(cx, cy),
-            style = Stroke(width = 1.1.dp.toPx())
+            style = Stroke(width = 1.25.dp.toPx())
         )
 
         // 4. Perspective 3D Fibonacci dot-matrix particle shell

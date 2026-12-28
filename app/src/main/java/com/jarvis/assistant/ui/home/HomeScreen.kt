@@ -64,6 +64,9 @@ import com.jarvis.assistant.tools.CalendarHelper
 import com.jarvis.assistant.tools.ClipboardHelper
 import com.jarvis.assistant.tools.MediaSessionBridge
 import com.jarvis.assistant.tools.WeatherHelper
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
+import com.jarvis.assistant.ui.components.tactilePressScale
 import com.jarvis.assistant.ui.orb.FridayV5Orb
 import com.jarvis.assistant.ui.orb.OrbState
 import com.jarvis.assistant.ui.settings.JarvisBottomNav
@@ -200,21 +203,10 @@ fun HomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            palette.accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width / 2f, size.height * 0.25f),
-                        radius = size.width * 0.72f
-                    ),
-                    radius = size.width * 0.72f,
-                    center = Offset(size.width / 2f, size.height * 0.25f)
-                )
-            }
+            .ambientScreenBackground(
+                glowCenterYFraction = 0.25f,
+                glowIntensity = if (sessionActive) 1.35f else 1f
+            )
             .statusBarsPadding()
             .displayCutoutPadding()
     ) {
@@ -358,18 +350,21 @@ fun HomeScreen(
             )
 
             // 3. GLOWING STATUS CTA PILL: LISTENING · Live 1 · Auto (Tap to speak)
+            val ctaInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(palette.surfaceVariant)
-                    .border(
-                        1.2.dp,
-                        if (sessionActive) palette.accent else palette.accent.copy(alpha = 0.55f),
-                        RoundedCornerShape(22.dp)
+                    .tactilePressScale(ctaInteraction, pressedScale = 0.975f)
+                    .premiumGlassCard(
+                        cornerRadius = 22.dp,
+                        elevated = true,
+                        accentHighlight = true,
+                        activeGlow = sessionActive,
+                        accentColor = if (transientError != null) palette.warning else palette.accent,
+                        borderWidth = 1.2.dp
                     )
                     .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = ctaInteraction,
                         indication = null,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -377,7 +372,7 @@ fun HomeScreen(
                         },
                         onLongClick = onOpenVoiceScreen
                     )
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -594,19 +589,24 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             // 7. REAL MINI MEDIA PLAYER BAR (live MediaSession + media_stage art!)
+            val mediaInteraction = remember { MutableInteractionSource() }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.surfaceVariant)
-                    .border(
-                        1.dp,
-                        if (isMusicActive) palette.accent.copy(alpha = 0.45f) else palette.divider,
-                        RoundedCornerShape(16.dp)
+                    .tactilePressScale(mediaInteraction, pressedScale = 0.98f)
+                    .premiumGlassCard(
+                        cornerRadius = 16.dp,
+                        elevated = isMusicActive,
+                        accentHighlight = isMusicActive,
+                        activeGlow = isMusicActive
                     )
-                    .clickable(onClick = onOpenMedia)
+                    .clickable(
+                        interactionSource = mediaInteraction,
+                        indication = null,
+                        onClick = onOpenMedia
+                    )
                     .padding(horizontal = 10.dp, vertical = 9.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
@@ -692,12 +692,19 @@ private fun PosterUpNextCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalJarvisPalette.current
+    val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.accent.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            .tactilePressScale(interaction, pressedScale = 0.97f)
+            .premiumGlassCard(
+                cornerRadius = 14.dp,
+                accentHighlight = true
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Text(
@@ -729,26 +736,40 @@ private fun PosterBentoCard(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalJarvisPalette.current
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(15.dp))
-            .background(if (active) palette.accentContainer else palette.surfaceVariant)
-            .border(
-                1.dp,
-                if (active) accentColor.copy(alpha = 0.52f) else palette.accent.copy(alpha = 0.14f),
-                RoundedCornerShape(15.dp)
+            .tactilePressScale(interaction, pressedScale = 0.965f)
+            .premiumGlassCard(
+                cornerRadius = 15.dp,
+                elevated = active,
+                accentHighlight = active,
+                activeGlow = active,
+                accentColor = accentColor
             )
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(13.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(accentColor.copy(alpha = if (active) 0.22f else 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(11.dp))
+                }
                 Text(label, style = JarvisTypography.labelMedium.copy(fontSize = 11.sp), color = palette.secondary, maxLines = 1)
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(value, style = JarvisTypography.titleLight.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold), color = palette.primary, maxLines = 1)
             Text(sub, style = JarvisTypography.bodySmall.copy(fontSize = 10.sp), color = if (active) accentColor else palette.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -758,12 +779,16 @@ private fun PosterBentoCard(
 @Composable
 private fun PosterChip(label: String, onClick: () -> Unit) {
     val palette = LocalJarvisPalette.current
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.accent.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
+            .tactilePressScale(interaction, pressedScale = 0.95f)
+            .premiumGlassCard(cornerRadius = 999.dp)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
             .padding(horizontal = 13.dp, vertical = 7.dp)
     ) {
         Text(label, style = JarvisTypography.bodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium), color = palette.secondary, maxLines = 1)
