@@ -219,7 +219,11 @@ class LiveVoiceSession(
             styleProfile = styleLearnerStore?.formatForPrompt().orEmpty()
         )
 
-        val liveToolSet = if (prefs.isDrivingModeEnabled()) ToolSchemaPruner.DRIVING_SAFE_TOOLS else null
+        val liveToolSet = if (prefs.isDrivingModeEnabled()) {
+            ToolSchemaPruner.DRIVING_SAFE_TOOLS
+        } else {
+            ToolSchemaPruner.CORE_LIVE_TOOLS
+        }
 
         newClient.connect(
             apiKey = apiKey,

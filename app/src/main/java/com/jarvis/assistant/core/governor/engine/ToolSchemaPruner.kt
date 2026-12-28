@@ -59,6 +59,60 @@ object ToolSchemaPruner {
     )
 
     /**
+     * Curated 71-tool everyday subset for Normal-Mode Gemini Live sessions.
+     * Cuts initial setup declaration count by ~37% vs all 113 tools while preserving every
+     * major voice flow (multi-step goals and parallel swarm execute ALL 113 tools internally).
+     */
+    val CORE_LIVE_TOOLS: Set<String> = DRIVING_SAFE_TOOLS + setOf(
+        "run_agentic_goal",
+        "run_swarm",
+        "gmail_read",
+        "gmail_draft_send",
+        "drive_search",
+        "drive_upload_file",
+        "calendar_list_events",
+        "calendar_create_event",
+        "find_local_file",
+        "open_local_item",
+        "find_and_send_whatsapp",
+        "send_whatsapp_document",
+        "tavily_search",
+        "research_and_create_document",
+        "create_document",
+        "delete_alarm",
+        "snooze_alarm",
+        "dismiss_alarm",
+        "list_reminders",
+        "cancel_reminder",
+        "search_memory",
+        "forget_fact",
+        "get_recent_conversation",
+        "save_note",
+        "list_notes",
+        "add_task",
+        "list_tasks",
+        "complete_task",
+        "send_sms",
+        "set_flashlight",
+        "open_app",
+        "open_url",
+        "play_youtube",
+        "scan_phishing_url",
+        "check_scam_risk",
+        "lockdown_mode",
+        "see_camera",
+        "inspect_screen",
+        "see_screen",
+        "tap",
+        "type_text",
+        "scroll",
+        "press_key",
+        "wait",
+        "task_done",
+        "get_active_context_mode"
+    )
+
+    /**
      * Selects up to [maxTools] (clamped 3..6) most relevant tools for [prompt].
      * If [availableTools] is non-empty, restricts output strictly to tools present in it.
      */

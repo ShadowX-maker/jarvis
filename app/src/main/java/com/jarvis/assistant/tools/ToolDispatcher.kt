@@ -291,7 +291,7 @@ class ToolDispatcher(
                 message = args.str("message")
             )
             "play_youtube" -> directTools.playYoutube(args.str("query"))
-            "get_weather" -> WeatherHelper.getWeather(appContext, args.str("city").ifBlank { null })
+            "get_weather" -> handleCachedWeather(args.str("city").ifBlank { null })
             "remember_fact" -> handleRememberFact(
                 fact = args.str("fact"),
                 category = args.str("category").ifBlank { null }
@@ -1952,11 +1952,23 @@ class ToolDispatcher(
         val normalizedKey = "$cacheKey:${domain.name}"
         val persistentHit = runCatching { persistentCache.get(normalizedKey, domain) }.getOrNull()
         if (persistentHit != null && persistentHit.responseText.isNotBlank()) {
-            runCatching {
-                return com.google.gson.JsonParser.parseString(persistentHit.responseText).asJsonObject.apply {
+            val cachedObj = runCatching {
+                com.google.gson.JsonParser.parseString(persistentHit.responseText).asJsonObject.apply {
                     addProperty("cached_persistent", true)
                     addProperty("cache_domain", domain.name)
                 }
+            }.getOrNull()
+            if (cachedObj != null) {
+                runCatching {
+                    com.jarvis.assistant.core.governor.registry.ProviderRegistry.getInstance(appContext).recordCall(
+                        providerId = "tavily_cache",
+                        tier = "TIER1_CACHE",
+                        latencyMs = 2L,
+                        estimatedTokens = 0,
+                        success = true
+                    )
+                }
+                return cachedObj
             }
         }
         val fresh = cachedToolCall(cacheKey, domain.defaultTtlMs) {
@@ -1965,6 +1977,44 @@ class ToolDispatcher(
         if (fresh.has("ok") && fresh.get("ok").asBoolean) {
             runCatching {
                 persistentCache.put(normalizedKey, domain, fresh.toString(), "tavily")
+            }
+        }
+        return fresh
+    }
+
+    private fun handleCachedWeather(city: String?): JsonObject {
+        val cacheKey = "weather:${city?.trim()?.lowercase(Locale.US).orEmpty().ifBlank { "current_gps" }}"
+        val persistentHit = runCatching {
+            persistentCache.get(cacheKey, com.jarvis.assistant.core.governor.registry.CacheDomain.WEATHER)
+        }.getOrNull()
+        if (persistentHit != null && persistentHit.responseText.isNotBlank()) {
+            val cachedObj = runCatching {
+                com.google.gson.JsonParser.parseString(persistentHit.responseText).asJsonObject.apply {
+                    addProperty("cached_persistent", true)
+                }
+            }.getOrNull()
+            if (cachedObj != null) {
+                runCatching {
+                    com.jarvis.assistant.core.governor.registry.ProviderRegistry.getInstance(appContext).recordCall(
+                        providerId = "weather_cache",
+                        tier = "TIER1_CACHE",
+                        latencyMs = 2L,
+                        estimatedTokens = 0,
+                        success = true
+                    )
+                }
+                return cachedObj
+            }
+        }
+        val fresh = WeatherHelper.getWeather(appContext, city)
+        if (fresh.has("ok") && fresh.get("ok").asBoolean) {
+            runCatching {
+                persistentCache.put(
+                    prompt = cacheKey,
+                    domain = com.jarvis.assistant.core.governor.registry.CacheDomain.WEATHER,
+                    responseText = fresh.toString(),
+                    providerId = "open_meteo"
+                )
             }
         }
         return fresh
