@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 private data class TelemetrySnapshot(
     val batteryPct: Int,
@@ -77,7 +79,7 @@ fun SystemTelemetryView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(
@@ -262,9 +264,7 @@ private fun TelemetryTile(
     val palette = LocalJarvisPalette.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.accent.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+            .premiumGlassCard(cornerRadius = 16.dp)
             .padding(14.dp)
     ) {
         Text(

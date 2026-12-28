@@ -33,6 +33,7 @@ import com.jarvis.assistant.data.JarvisModeStore
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Modern card-based opt-in settings screen for Friday Proactive Triggers,
@@ -70,7 +71,7 @@ fun ProactiveView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(

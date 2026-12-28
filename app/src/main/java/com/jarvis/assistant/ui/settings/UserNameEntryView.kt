@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Modern user name editor so Jarvis can address the user naturally in live voice sessions.
@@ -47,7 +49,7 @@ fun UserNameEntryView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .safeDrawingPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
@@ -66,9 +68,7 @@ fun UserNameEntryView(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(palette.surfaceVariant)
-                .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                .premiumGlassCard(cornerRadius = 14.dp)
                 .padding(horizontal = 16.dp, vertical = 16.dp)
         ) {
             if (draft.isEmpty()) {
@@ -92,9 +92,7 @@ fun UserNameEntryView(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .background(palette.surfaceVariant)
-                .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                .premiumGlassCard(cornerRadius = 999.dp)
                 .clickable { draft = "" }
                 .padding(horizontal = 14.dp, vertical = 7.dp)
         ) {
@@ -117,9 +115,7 @@ fun UserNameEntryView(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                    .premiumGlassCard(cornerRadius = 14.dp)
                     .clickable(onClick = onCancel)
                     .padding(vertical = 14.dp)
             ) {

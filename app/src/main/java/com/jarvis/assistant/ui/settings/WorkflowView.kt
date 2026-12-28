@@ -40,6 +40,8 @@ import com.jarvis.assistant.tools.ToolDispatcher
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * F.R.I.D.A.Y. v4.5 — Screen 04: Agentic Workflow & Tools.
@@ -63,7 +65,7 @@ fun WorkflowView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         // Header
@@ -175,9 +177,7 @@ fun WorkflowView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
+                    .premiumGlassCard(cornerRadius = 18.dp)
                     .padding(14.dp)
             ) {
                 Text(
@@ -264,9 +264,7 @@ fun WorkflowView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+                    .premiumGlassCard(cornerRadius = 16.dp)
                     .padding(14.dp)
             ) {
                 Row(

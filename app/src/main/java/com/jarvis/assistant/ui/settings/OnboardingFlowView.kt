@@ -62,6 +62,8 @@ import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.launch
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Screens 01–10: Honest 10-step Onboarding Wizard for F.R.I.D.A.Y. v5.2.
@@ -114,7 +116,7 @@ fun OnboardingFlowView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -386,9 +388,7 @@ fun OnboardingFlowView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(104.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(palette.surfaceVariant)
-                            .border(1.dp, palette.accent.copy(alpha = 0.3f), RoundedCornerShape(20.dp))
+                            .premiumGlassCard(cornerRadius = 20.dp)
                     ) {
                         JarvisInlineEqualizer(active = true, color = palette.cyan)
                     }
@@ -496,9 +496,7 @@ fun OnboardingFlowView(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.surfaceVariant)
-                            .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                            .premiumGlassCard(cornerRadius = 14.dp)
                             .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         if (keyDraft.isEmpty()) {
@@ -613,9 +611,7 @@ fun OnboardingFlowView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(0.45f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.divider, RoundedCornerShape(24.dp))
+                        .premiumGlassCard(cornerRadius = 24.dp)
                         .clickable { step -= 1 }
                         .padding(vertical = 14.dp)
                 ) {

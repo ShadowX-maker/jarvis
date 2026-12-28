@@ -34,6 +34,8 @@ import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Modern card-based Skills view with segmented Skills | Activity tab bar,
@@ -55,7 +57,7 @@ fun SkillsView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
@@ -250,9 +252,7 @@ fun SkillsView(
             if (skills.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                        .premiumGlassCard(cornerRadius = 999.dp)
                         .clickable(onClick = onClearAll)
                         .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {

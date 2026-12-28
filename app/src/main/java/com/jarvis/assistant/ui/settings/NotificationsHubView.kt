@@ -42,6 +42,8 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Screen 27: Notifications Hub — grouped real notifications, calendar alerts,
@@ -74,7 +76,7 @@ fun NotificationsHubView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(
@@ -97,9 +99,7 @@ fun NotificationsHubView(
                     style = JarvisTypography.labelMedium.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                     color = palette.cyan,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.accent.copy(alpha = 0.4f), RoundedCornerShape(999.dp))
+                        .premiumGlassCard(cornerRadius = 999.dp)
                         .clickable(onClick = onOpenProactive)
                         .padding(horizontal = 12.dp, vertical = 5.dp)
                 )

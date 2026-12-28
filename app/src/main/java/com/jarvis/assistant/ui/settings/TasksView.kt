@@ -40,6 +40,8 @@ import androidx.compose.ui.window.Dialog
 import com.jarvis.assistant.data.JarvisTaskStore
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 private enum class TaskFilter(val label: String) {
     ALL("All"),
@@ -79,7 +81,7 @@ fun TasksView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(
@@ -103,9 +105,7 @@ fun TasksView(
                         style = JarvisTypography.labelMedium.copy(fontSize = 11.sp),
                         color = palette.cyan,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(palette.surfaceVariant)
-                            .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                            .premiumGlassCard(cornerRadius = 999.dp)
                             .clickable(onClick = onClearCompleted)
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     )
@@ -281,9 +281,7 @@ fun TasksView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                    .premiumGlassCard(cornerRadius = 20.dp)
                     .padding(20.dp)
             ) {
                 Text(

@@ -68,6 +68,8 @@ import com.jarvis.assistant.ui.theme.LocalFridayColors
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 private val ENROLLMENT_PROMPTS = listOf(
     "\"Hey Friday, kaise ho?\"",
@@ -107,7 +109,7 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -155,9 +157,7 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
+                .premiumGlassCard(cornerRadius = 16.dp)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -189,9 +189,7 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
+                .premiumGlassCard(cornerRadius = 16.dp)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -238,9 +236,7 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
+                .premiumGlassCard(cornerRadius = 16.dp)
                 .padding(14.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -310,9 +306,7 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surface)
-                    .border(1.dp, colors.cardBorder, RoundedCornerShape(10.dp))
+                    .premiumGlassCard(cornerRadius = 10.dp)
                     .padding(10.dp)
             )
         }
@@ -355,9 +349,7 @@ fun VoiceProfilesScreen(onBack: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(colors.surface)
-                    .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
+                    .premiumGlassCard(cornerRadius = 16.dp)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -430,9 +422,7 @@ private fun VoiceProfileCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.surface)
-            .border(1.dp, colors.cardBorder, RoundedCornerShape(16.dp))
+            .premiumGlassCard(cornerRadius = 16.dp)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -490,9 +480,7 @@ private fun EnrollmentWizardDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(colors.surface)
-                .border(1.dp, colors.cardBorder, RoundedCornerShape(18.dp))
+                .premiumGlassCard(cornerRadius = 18.dp)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {

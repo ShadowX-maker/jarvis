@@ -52,6 +52,8 @@ import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlin.math.PI
 import kotlin.math.sin
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * F.R.I.D.A.Y. v4.5 — Screen 02: Live Voice & Chat ("Speech-to-Speech Processing").
@@ -131,7 +133,7 @@ fun ActivityView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         // Header: back | "Friday · Active Session" | live crimson equalizer
@@ -231,9 +233,7 @@ fun ActivityView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 24.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
+                        .premiumGlassCard(cornerRadius = 18.dp)
                         .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {

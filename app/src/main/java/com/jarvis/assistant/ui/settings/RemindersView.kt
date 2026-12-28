@@ -46,6 +46,8 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Screen 16: Reminders — real AlarmManager reminders backed by JarvisReminderStore
@@ -76,7 +78,7 @@ fun RemindersView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(
@@ -118,9 +120,7 @@ fun RemindersView(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(palette.surfaceVariant)
-                                .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                                .premiumGlassCard(cornerRadius = 16.dp)
                                 .padding(horizontal = 14.dp, vertical = 13.dp)
                         ) {
                             Box(
@@ -207,9 +207,7 @@ fun RemindersView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+                    .premiumGlassCard(cornerRadius = 20.dp)
                     .padding(20.dp)
             ) {
                 Text(

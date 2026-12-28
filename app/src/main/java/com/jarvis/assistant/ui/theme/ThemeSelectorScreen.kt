@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.ui.responsive.LocalFridayDimens
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Responsive 2-column Theme Switcher with live mini HUD preview swatches,
@@ -59,7 +60,7 @@ fun ThemeSelectorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()

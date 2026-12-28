@@ -53,6 +53,7 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Obsidian HUD Smart Context & Habit Engine screen:
@@ -99,7 +100,7 @@ fun ContextAutomationScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 8.dp),

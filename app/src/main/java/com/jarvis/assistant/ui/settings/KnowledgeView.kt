@@ -52,6 +52,8 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * F.R.I.D.A.Y. v4.5 — Screen 05: Knowledge & Second Brain.
@@ -107,7 +109,7 @@ fun KnowledgeView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         // Header
@@ -153,9 +155,7 @@ fun KnowledgeView(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(999.dp))
+                    .premiumGlassCard(cornerRadius = 999.dp)
                     .padding(horizontal = 16.dp, vertical = 11.dp)
             ) {
                 Canvas(modifier = Modifier.size(14.dp)) {
@@ -200,9 +200,7 @@ fun KnowledgeView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(256.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                    .premiumGlassCard(cornerRadius = 22.dp)
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val cx = size.width / 2f
@@ -384,9 +382,7 @@ fun KnowledgeView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+                        .premiumGlassCard(cornerRadius = 16.dp)
                         .padding(20.dp)
                 ) {
                     Text(
@@ -470,9 +466,7 @@ private fun MemoryGridCard(
     val palette = LocalJarvisPalette.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+            .premiumGlassCard(cornerRadius = 16.dp)
             .padding(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

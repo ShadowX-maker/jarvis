@@ -46,6 +46,8 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Screen 21: Memory & Second Brain — rebuilt fresh to match v5.0 poster:
@@ -93,7 +95,7 @@ fun MemoryView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(
@@ -148,9 +150,7 @@ fun MemoryView(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
+                    .premiumGlassCard(cornerRadius = 14.dp)
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Icon(JarvisIcons.Memory, contentDescription = null, tint = palette.textMuted, modifier = Modifier.size(16.dp))
@@ -234,9 +234,7 @@ fun MemoryView(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(15.dp))
-                                .background(palette.surfaceVariant)
-                                .border(1.dp, palette.accent.copy(alpha = 0.16f), RoundedCornerShape(15.dp))
+                                .premiumGlassCard(cornerRadius = 15.dp)
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
                             Row(
@@ -295,9 +293,7 @@ fun MemoryView(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(palette.surfaceVariant)
-                                .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                                .premiumGlassCard(cornerRadius = 14.dp)
                                 .padding(horizontal = 14.dp, vertical = 11.dp)
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -362,9 +358,7 @@ fun MemoryView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .premiumGlassCard(cornerRadius = 12.dp)
                         .clickable(onClick = onExportBackup)
                         .padding(vertical = 11.dp)
                 ) {
@@ -374,9 +368,7 @@ fun MemoryView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                        .premiumGlassCard(cornerRadius = 12.dp)
                         .clickable(onClick = onImportBackup)
                         .padding(vertical = 11.dp)
                 ) {
@@ -408,9 +400,7 @@ private fun MemoryStatChip(label: String, value: String, color: Color, modifier:
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.accent.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+            .premiumGlassCard(cornerRadius = 12.dp)
             .padding(vertical = 10.dp)
     ) {
         Text(value, style = JarvisTypography.titleLight.copy(fontWeight = FontWeight.Bold), color = color)

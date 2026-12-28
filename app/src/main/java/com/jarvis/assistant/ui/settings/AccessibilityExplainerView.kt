@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Modern card-based explainer for enabling JarvisAccessibilityService, including Android 13+ steps.
@@ -33,7 +34,7 @@ fun AccessibilityExplainerView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .safeDrawingPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {

@@ -53,6 +53,8 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Dedicated fullscreen voice states matching F.R.I.D.A.Y. v5.0 Poster:
@@ -81,7 +83,7 @@ fun VoiceStatesView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp),
@@ -97,18 +99,14 @@ fun VoiceStatesView(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(11.dp))
+                    .premiumGlassCard(cornerRadius = 11.dp)
                     .clickable(onClick = onClose)
             ) {
                 Icon(JarvisIcons.Back, contentDescription = "Back", tint = palette.primary, modifier = Modifier.size(18.dp))
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .premiumGlassCard(cornerRadius = 999.dp)
                     .padding(horizontal = 12.dp, vertical = 5.dp)
             ) {
                 Text(
@@ -121,9 +119,7 @@ fun VoiceStatesView(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(11.dp))
+                    .premiumGlassCard(cornerRadius = 11.dp)
                     .clickable(onClick = onOpenWorkflow)
             ) {
                 Icon(JarvisIcons.Tool, contentDescription = "Workflow", tint = palette.cyan, modifier = Modifier.size(17.dp))

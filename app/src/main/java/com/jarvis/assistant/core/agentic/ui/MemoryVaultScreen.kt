@@ -48,6 +48,8 @@ import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Searchable Obsidian HUD for F.R.I.D.A.Y.'s long-term Episodic Memory Vault.
@@ -86,7 +88,7 @@ fun MemoryVaultScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -149,9 +151,7 @@ fun MemoryVaultScreen(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.surfaceVariant)
-                .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                .premiumGlassCard(cornerRadius = 12.dp)
                 .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
             Icon(

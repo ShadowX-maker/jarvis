@@ -42,6 +42,8 @@ import com.jarvis.assistant.R
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Screen 29: Profile & Preferences — avatar photo, editable preferred name, quick toggles,
@@ -74,7 +76,7 @@ fun ProfilePreferencesView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(
@@ -123,9 +125,7 @@ fun ProfilePreferencesView(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.surfaceVariant)
-                            .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                            .premiumGlassCard(cornerRadius = 14.dp)
                             .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         if (nameDraft.isEmpty()) {

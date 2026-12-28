@@ -49,6 +49,7 @@ import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.delay
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Screen 19: Focus Mode — real circular countdown ring with atmospheric focus backdrop artwork.
@@ -90,7 +91,7 @@ fun FocusModeView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(

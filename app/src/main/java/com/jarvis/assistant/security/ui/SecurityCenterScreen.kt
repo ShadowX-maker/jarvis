@@ -74,6 +74,7 @@ import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Upgraded Obsidian HUD Cyber Guardian / Security Center (replaces/enhances PrivacyShieldView).
@@ -188,7 +189,7 @@ fun SecurityCenterScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 8.dp),

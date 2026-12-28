@@ -35,6 +35,7 @@ import com.jarvis.assistant.data.JarvisPreferences
 import com.jarvis.assistant.live.VoicePreviewPlayer
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Modern card-based picker for the 8 Gemini Live voices with live audio preview per row.
@@ -60,7 +61,7 @@ fun VoicePickerScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .safeDrawingPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {

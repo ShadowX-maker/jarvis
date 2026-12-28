@@ -55,6 +55,8 @@ import com.jarvis.assistant.service.JarvisNotificationListener
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Screen 26: Security Center / Cyber Guardian — rebuilt fresh matching v5.0 poster
@@ -103,7 +105,7 @@ fun PrivacyShieldView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -243,9 +245,7 @@ fun PrivacyShieldView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                        .premiumGlassCard(cornerRadius = 14.dp)
                         .clickable { com.jarvis.assistant.tools.FocusCoachHelper.openUsageStatsSettings(context) }
                         .padding(vertical = 12.dp)
                 ) {

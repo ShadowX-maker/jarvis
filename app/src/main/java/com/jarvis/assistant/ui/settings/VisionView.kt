@@ -79,6 +79,8 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * F.R.I.D.A.Y. v4.7 — Screen 03: Real Multimodal Lens & Vision.
@@ -191,7 +193,7 @@ fun VisionView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         // Header: back | title | torch + flip controls
@@ -443,9 +445,7 @@ fun VisionView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
+                    .premiumGlassCard(cornerRadius = 18.dp)
                     .padding(14.dp)
             ) {
                 Row(

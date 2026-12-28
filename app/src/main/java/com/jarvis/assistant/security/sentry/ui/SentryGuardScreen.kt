@@ -85,6 +85,8 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Obsidian HUD / Multi-Theme control screen for Natural-Language Intruder / Anti-Touch Sentry Guard.
@@ -206,7 +208,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -346,9 +348,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(12.dp))
+                    .premiumGlassCard(cornerRadius = 12.dp)
                     .padding(12.dp)
             )
         }
@@ -359,9 +359,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.surfaceVariant)
-                .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+                .premiumGlassCard(cornerRadius = 16.dp)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -414,9 +412,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.surfaceVariant)
-                .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+                .premiumGlassCard(cornerRadius = 16.dp)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -457,9 +453,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.surfaceVariant)
-                .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+                .premiumGlassCard(cornerRadius = 16.dp)
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -520,9 +514,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+                    .premiumGlassCard(cornerRadius = 14.dp)
                     .padding(18.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -557,9 +549,7 @@ fun SentryGuardScreen(onBack: () -> Unit) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.divider, RoundedCornerShape(16.dp))
+                    .premiumGlassCard(cornerRadius = 16.dp)
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -672,9 +662,7 @@ private fun IntruderEventCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.divider, RoundedCornerShape(14.dp))
+            .premiumGlassCard(cornerRadius = 14.dp)
             .padding(10.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically

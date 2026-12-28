@@ -34,6 +34,8 @@ import com.jarvis.assistant.data.JarvisSkillStore
 import com.jarvis.assistant.ui.theme.JarvisIcons
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 /**
  * Screen 18: Routines & Macros — exact chevron-card layout matching v5.0 poster
@@ -58,7 +60,7 @@ fun RoutinesView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -192,9 +194,7 @@ private fun RoutineChevronCard(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.surfaceVariant)
-            .border(1.dp, palette.accent.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+            .premiumGlassCard(cornerRadius = 16.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp)
     ) {

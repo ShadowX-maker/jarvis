@@ -48,6 +48,8 @@ import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.jarvis.assistant.ui.components.ambientScreenBackground
+import com.jarvis.assistant.ui.components.premiumGlassCard
 
 private enum class ScheduleFilter(val label: String) {
     ALL("All"),
@@ -152,7 +154,7 @@ fun ScheduleView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         // Header
@@ -197,9 +199,7 @@ fun ScheduleView(
             // Quick Clock App shortcut
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                    .premiumGlassCard(cornerRadius = 999.dp)
                     .clickable {
                         runCatching {
                             context.startActivity(
@@ -229,9 +229,7 @@ fun ScheduleView(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(palette.surfaceVariant)
-                    .border(1.dp, palette.accent.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                    .premiumGlassCard(cornerRadius = 16.dp)
                     .padding(horizontal = 8.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceAround
             ) {
@@ -269,9 +267,7 @@ fun ScheduleView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .premiumGlassCard(cornerRadius = 12.dp)
                         .clickable(onClick = onOpenTasks)
                         .padding(vertical = 9.dp)
                 ) {
@@ -285,9 +281,7 @@ fun ScheduleView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .premiumGlassCard(cornerRadius = 12.dp)
                         .clickable(onClick = onOpenReminders)
                         .padding(vertical = 9.dp)
                 ) {
@@ -336,9 +330,7 @@ fun ScheduleView(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(palette.surfaceVariant)
-                        .border(1.dp, palette.divider, RoundedCornerShape(18.dp))
+                        .premiumGlassCard(cornerRadius = 18.dp)
                         .padding(20.dp)
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {

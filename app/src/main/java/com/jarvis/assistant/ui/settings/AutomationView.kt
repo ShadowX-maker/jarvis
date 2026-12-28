@@ -30,6 +30,7 @@ import com.jarvis.assistant.data.JarvisModeStore
 import com.jarvis.assistant.data.JarvisSkillScheduleStore
 import com.jarvis.assistant.ui.theme.JarvisTypography
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
+import com.jarvis.assistant.ui.components.ambientScreenBackground
 
 /**
  * Screen 24: Automation Engine — IF / THEN visual rule cards backed by real
@@ -61,7 +62,7 @@ fun AutomationView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .ambientScreenBackground(glowCenterYFraction = 0.14f, glowIntensity = 0.62f)
             .statusBarsPadding()
     ) {
         Column(
