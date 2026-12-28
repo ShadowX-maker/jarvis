@@ -94,7 +94,8 @@ fun SecurityCenterScreen(
     onOpenPermissionAudit: () -> Unit = {},
     onTriggerLockdown: () -> Unit = {},
     onOpenVoiceProfiles: () -> Unit = {},
-    onOpenSentryGuard: () -> Unit = {}
+    onOpenSentryGuard: () -> Unit = {},
+    onOpenCyberIntelHub: () -> Unit = {}
 ) {
     val palette = LocalJarvisPalette.current
     val context = LocalContext.current
@@ -302,6 +303,10 @@ fun SecurityCenterScreen(
             }
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+        com.jarvis.assistant.security.agi.ui.CyberBrainHudCard(
+            onOpenIntelHub = onOpenCyberIntelHub
+        )
         Spacer(modifier = Modifier.height(10.dp))
         JarvisCard(elevated = false) {
             Row(

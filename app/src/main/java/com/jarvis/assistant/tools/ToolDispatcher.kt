@@ -411,6 +411,27 @@ class ToolDispatcher(
             "reply_whatsapp_quick" -> handleReplyWhatsAppQuick(args.str("recipient"), args.str("message"))
             "summarize_whatsapp_unread" -> handleSummarizeWhatsAppUnread(args.int("limit", 10))
             "check_app_integrity" -> handleCheckAppIntegrity()
+            "check_trust_score" -> {
+                val snap = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("score", snap.score)
+                    addProperty("posture", snap.posture.label)
+                    addProperty("clipboard_wipe_sec", snap.posture.clipboardWipeSec)
+                    addProperty("message", "Session Trust Score: ${snap.score}/100 (${snap.posture.label}). Clipboard wipe every ${snap.posture.clipboardWipeSec}s.")
+                }
+            }
+            "ask_forensic_copilot" -> com.jarvis.assistant.security.agi.ForensicQaCopilot.answer(appContext, args.str("question"))
+            "run_red_team_check" -> com.jarvis.assistant.security.agi.SelfRedTeamAgent.toJson(appContext)
+            "analyze_scam_message" -> com.jarvis.assistant.security.agi.SocialEngineeringDetector.toJson(args.str("text"))
+            "explain_cyber_topic" -> com.jarvis.assistant.security.intel.CyberMentorEngine.toJson(args.str("topic"), args.str("depth", "QUICK_VOICE"))
+            "get_cyber_news" -> com.jarvis.assistant.security.intel.DailyCyberNewsEngine.getNews(
+                context = appContext,
+                prefs = prefs,
+                category = args.str("category", "all"),
+                limit = args.int("limit", 5),
+                forceRefresh = args.bool("force_refresh", false)
+            )
             "get_active_context_mode" -> handleGetActiveContextMode()
             "reset_context_mode" -> handleResetContextMode()
             "lock_phone" -> handleLockPhone()

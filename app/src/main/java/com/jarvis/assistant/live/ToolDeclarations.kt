@@ -1044,6 +1044,46 @@ object ToolDeclarations {
                     "Run IntegrityGuard tamper, APK signing certificate SHA-256, debugger, Frida/Xposed hooking, and root indicator checks."
                 )
             )
+            add(decl("check_trust_score", "Get the live Zero-Trust Session Score (0-100) and active posture (HIGH/CAUTION/STRICT)."))
+            add(
+                decl(
+                    "ask_forensic_copilot",
+                    "Ask the local DFIR investigator about recent suspicious activity, correlated incidents, or top security risk.",
+                    props = mapOf("question" to prop("string", "Natural-language forensic question")),
+                    required = listOf("question")
+                )
+            )
+            add(decl("run_red_team_check", "Run safe in-memory synthetic phishing, prompt-injection, Digital Arrest, and integrity self-tests."))
+            add(
+                decl(
+                    "analyze_scam_message",
+                    "Analyze SMS/WhatsApp text locally for psychological manipulation (urgency, authority impersonation, secrecy/Digital Arrest).",
+                    props = mapOf("text" to prop("string", "Message text to analyze")),
+                    required = listOf("text")
+                )
+            )
+            add(
+                decl(
+                    "explain_cyber_topic",
+                    "Explain a cybersecurity concept (SQLi, OWASP Top 10, Wireshark, Nmap, Autopsy, IT Act 2000, CIA Triad) offline.",
+                    props = mapOf(
+                        "topic" to prop("string", "Cybersecurity topic"),
+                        "depth" to prop("string", "Explanation depth", listOf("QUICK_VOICE", "STUDY_DEEP", "HANDS_ON_LAB"))
+                    ),
+                    required = listOf("topic")
+                )
+            )
+            add(
+                decl(
+                    "get_cyber_news",
+                    "Get 6-hour cached daily cybersecurity advisories (ZERO_DAY, ANDROID, INDIA_CERT, all).",
+                    props = mapOf(
+                        "category" to prop("string", "Category filter (all, ZERO_DAY, ANDROID, INDIA_CERT)"),
+                        "limit" to prop("integer", "Max items (default 5)"),
+                        "force_refresh" to prop("boolean", "Force live refresh bypassing 6h cache")
+                    )
+                )
+            )
 
             add(
                 decl(
