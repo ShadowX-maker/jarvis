@@ -1326,6 +1326,43 @@ object ToolDeclarations {
                     required = listOf("merchant", "amount")
                 )
             )
+            // --- v10.4 Autonomous Reply & Communication Brain ---
+            add(
+                decl(
+                    "set_autoreply_mode",
+                    "Configure autonomous reply mode, allowed context modes (DRIVING/STUDY/SLEEP), and AUTO_SAFE toggle.",
+                    props = mapOf(
+                        "enabled" to prop("boolean", "Enable/disable auto-reply brain"),
+                        "allowed_modes" to stringArrayProp("Modes allowing AUTO_SAFE (default: DRIVING, STUDY, SLEEP)"),
+                        "allow_auto_safe" to prop("boolean", "Allow routine whitelisted pings")
+                    ),
+                    required = listOf("enabled")
+                )
+            )
+            add(
+                decl(
+                    "draft_reply",
+                    "Create a tone-matched reply draft for a contact/thread with safety tiering and action hints.",
+                    props = mapOf(
+                        "contact_or_thread" to prop("string", "Contact name or thread key"),
+                        "incoming_text" to prop("string", "Incoming message text"),
+                        "instruction" to prop("string", "Optional custom reply instruction")
+                    ),
+                    required = listOf("contact_or_thread")
+                )
+            )
+            add(
+                decl(
+                    "send_approved_reply",
+                    "Approve and dispatch a pending reply draft. STRICTLY requires user_confirmed=true for DRAFT_CONFIRM/BLOCK_MANUAL.",
+                    props = mapOf(
+                        "draft_id" to prop("string", "Draft ID to send"),
+                        "user_confirmed" to prop("boolean", "MUST be true after Boss confirms")
+                    ),
+                    required = listOf("draft_id")
+                )
+            )
+            add(decl("list_pending_replies", "List pending reply drafts and urgent VIP breakthroughs."))
 
             add(
                 decl(

@@ -651,6 +651,43 @@ class ToolDispatcher(
                     addProperty("message", "Ready to scout '$query' (${minRating}★+) on $platform and pause at CheckoutApprovalSheet before payment.")
                 }
             }
+            // --- v10.4 Autonomous Reply & Communication Brain ---
+            "set_autoreply_mode" -> {
+                val enabled = args.bool("enabled", false)
+                val allowSafe = args.bool("allow_auto_safe", true)
+                val modes = args.stringList("allowed_modes").map { it.uppercase() }.toSet()
+                com.jarvis.assistant.comms.autoreply.ReplyConfidenceRouter.autoReplyEnabled = enabled
+                com.jarvis.assistant.comms.autoreply.ReplyConfidenceRouter.allowAutoSafe = allowSafe
+                if (modes.isNotEmpty()) {
+                    com.jarvis.assistant.comms.autoreply.ReplyConfidenceRouter.allowedModes = modes
+                }
+                JsonObject().apply {
+                    addProperty("success", true)
+                    addProperty("enabled", enabled)
+                    addProperty("allow_auto_safe", allowSafe)
+                    addProperty("allowed_modes", com.jarvis.assistant.comms.autoreply.ReplyConfidenceRouter.allowedModes.joinToString(","))
+                    addProperty("message", if (enabled) "Auto-Reply Brain active (hard blocks on OTP/UPI/legal/unknown)." else "Auto-Reply Brain set to manual only.")
+                }
+            }
+            "draft_reply" -> {
+                val contact = args.str("contact_or_thread")
+                val incoming = args.str("incoming_text")
+                val instr = args.str("instruction").ifBlank { null }
+                val mode = com.jarvis.assistant.context.engine.ContextOrchestrator.activeMode.value
+                com.jarvis.assistant.comms.autoreply.AutoReplyDispatcher.createAndQueueDraft(
+                    context = appContext,
+                    contactName = contact,
+                    incomingText = incoming,
+                    activeMode = mode,
+                    instruction = instr
+                ).toJson()
+            }
+            "send_approved_reply" -> com.jarvis.assistant.comms.autoreply.AutoReplyDispatcher.approveAndSend(
+                context = appContext,
+                draftId = args.str("draft_id"),
+                userConfirmed = args.bool("user_confirmed", false)
+            )
+            "list_pending_replies" -> com.jarvis.assistant.comms.autoreply.AutoReplyDispatcher.listPendingJson()
             "manage_files" -> {
                 val action = args.str("action").lowercase()
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
