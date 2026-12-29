@@ -579,7 +579,6 @@ fun HomeScreen(
             ) {
                 PosterChip("AGI Hub", onOpenAgiHub)
                 PosterChip("Lens Vision", onOpenVision)
-                PosterChip("Agent Workflow", onOpenWorkflow)
                 PosterChip("Routines", onOpenRoutines)
                 PosterChip("Focus Mode", onOpenFocus)
                 PosterChip("Automation", onOpenAutomation)

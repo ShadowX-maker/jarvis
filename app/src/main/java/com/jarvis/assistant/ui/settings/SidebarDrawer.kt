@@ -209,7 +209,6 @@ fun SidebarDrawerOverlay(
             Spacer(modifier = Modifier.height(12.dp))
             DrawerSectionLabel("INTELLIGENCE")
             DrawerItem(JarvisIcons.SoundWave, "Lens Vision", onDismiss, onOpenVision)
-            DrawerItem(JarvisIcons.Tool, "Agent Workflow", onDismiss, onOpenWorkflow)
             DrawerItem(JarvisIcons.Globe, "Knowledge Graph", onDismiss, onOpenKnowledge)
             DrawerItem(JarvisIcons.Memory, "Memory & Notes", onDismiss, onOpenMemory)
 

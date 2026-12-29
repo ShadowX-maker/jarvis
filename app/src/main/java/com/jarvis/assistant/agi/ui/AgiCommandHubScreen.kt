@@ -67,15 +67,56 @@ fun AgiCommandHubScreen(
     val context = LocalContext.current
     val palette = LocalJarvisPalette.current
 
-    var ecoManual by remember { mutableStateOf(EcoBudgetController.isManualEcoEnabled(context)) }
-    var report by remember { mutableStateOf(EcoBudgetController.buildWeeklyReport(context)) }
+    var ecoManual by remember { mutableStateOf(false) }
+    var report by remember {
+        mutableStateOf(
+            EcoBudgetController.EfficiencyReport(
+                totalCalls = 0,
+                zeroApiOrCachedCalls = 0,
+                cloudCalls = 0,
+                savedPercent = 0,
+                estimatedTokensUsed = 0,
+                ecoActive = false,
+                ragChunks = 0,
+                habitSuggestions = 0,
+                headline = "Loading..."
+            )
+        )
+    }
     var statusBanner by remember { mutableStateOf("") }
-    var ragCount by remember { mutableStateOf(runCatching { PersonalRagEngine.getInstance(context).getChunkCount() }.getOrDefault(0)) }
-
-    val triageRecent = remember { NotificationTriageEngine.recent(15) }
-    val habits = remember { runCatching { HabitPatternLearner.getInstance(context).getSuggestions() }.getOrDefault(emptyList()) }
-    val monthExpenses = remember { runCatching { ExpenseLedgerEngine.getInstance(context).getCurrentMonthEntries() }.getOrDefault(emptyList()) }
+    var ragCount by remember { mutableStateOf(0) }
+    var triageRecent by remember { mutableStateOf(emptyList<NotificationTriageEngine.TriagedNotification>()) }
+    var habits by remember { mutableStateOf(emptyList<HabitPatternLearner.HabitSuggestion>()) }
+    var monthExpenses by remember { mutableStateOf(emptyList<ExpenseLedgerEngine.ExpenseEntry>()) }
+    var storageFreePct by remember { mutableStateOf(-1) }
     val monthTotal = remember(monthExpenses) { monthExpenses.sumOf { it.amountInr } }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val eco = runCatching { EcoBudgetController.isManualEcoEnabled(context) }.getOrDefault(false)
+            val rep = runCatching { EcoBudgetController.buildWeeklyReport(context) }.getOrNull()
+            val rag = runCatching { PersonalRagEngine.getInstance(context).getChunkCount() }.getOrDefault(0)
+            val tri = runCatching { NotificationTriageEngine.recent(15) }.getOrDefault(emptyList())
+            val hab = runCatching { HabitPatternLearner.getInstance(context).getSuggestions() }.getOrDefault(emptyList())
+            val exp = runCatching { ExpenseLedgerEngine.getInstance(context).getCurrentMonthEntries() }.getOrDefault(emptyList())
+            val freePct = runCatching {
+                val stat = android.os.StatFs(android.os.Environment.getExternalStorageDirectory().path)
+                val total = stat.totalBytes.coerceAtLeast(1L)
+                ((stat.availableBytes * 100L) / total).toInt().coerceIn(0, 100)
+            }.getOrDefault(0)
+            listOf(eco, rep, rag, tri, hab, exp, freePct)
+        }
+        ecoManual = loaded[0] as Boolean
+        (loaded[1] as? EcoBudgetController.EfficiencyReport)?.let { report = it }
+        ragCount = loaded[2] as Int
+        @Suppress("UNCHECKED_CAST")
+        triageRecent = loaded[3] as List<NotificationTriageEngine.TriagedNotification>
+        @Suppress("UNCHECKED_CAST")
+        habits = loaded[4] as List<HabitPatternLearner.HabitSuggestion>
+        @Suppress("UNCHECKED_CAST")
+        monthExpenses = loaded[5] as List<ExpenseLedgerEngine.ExpenseEntry>
+        storageFreePct = loaded[6] as Int
+    }
 
     Column(
         modifier = Modifier
@@ -302,12 +343,9 @@ fun AgiCommandHubScreen(
         SectionLabel("SYSTEM VITALITY (v10.0)")
         Spacer(modifier = Modifier.height(8.dp))
         val trustSnap = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value
-        val storageSnap = remember {
-            runCatching { com.jarvis.assistant.system.storage.StorageDeepAnalyzer.analyze() }.getOrNull()
-        }
         com.jarvis.assistant.ui.components.SystemVitalityStrip(
             trustScore = trustSnap.score,
-            freePercent = storageSnap?.freePercent ?: 0,
+            freePercent = if (storageFreePct >= 0) storageFreePct else 0,
             auditStatus = if (trustSnap.score >= 70) "CLEAN" else "REVIEW"
         )
 

@@ -132,7 +132,9 @@ class MainActivity : ComponentActivity() {
         AGI_HUB,
         FILE_MANAGER,
         SMART_GALLERY,
-        STORAGE_BRAIN
+        STORAGE_BRAIN,
+        HYBRID_CHAT,
+        ASSIST_OVERLAY
     }
 
     private lateinit var controller: JarvisController
@@ -354,6 +356,7 @@ class MainActivity : ComponentActivity() {
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.AGI_HUB -> Route.HOME
                         Route.FILE_MANAGER, Route.SMART_GALLERY, Route.STORAGE_BRAIN -> Route.AGI_HUB
+                        Route.HYBRID_CHAT, Route.ASSIST_OVERLAY -> Route.HOME
                         Route.MEMORY_VAULT -> Route.MEMORY
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                         Route.SPLASH, Route.HOME -> Route.HOME
@@ -666,6 +669,40 @@ class MainActivity : ComponentActivity() {
                             Route.STORAGE_BRAIN -> com.jarvis.assistant.system.storage.ui.StorageBrainScreen(
                                 onBack = { route = Route.AGI_HUB },
                                 onOpenFileManager = { route = Route.FILE_MANAGER }
+                            )
+
+                            Route.HYBRID_CHAT -> com.jarvis.assistant.ui.chat.HybridChatScreen(
+                                onBack = { route = Route.HOME },
+                                onStartVoiceTurn = { controller.toggleManualSession() },
+                                onStartLiveVision = {
+                                    com.jarvis.assistant.live.GeminiLiveMultimodalSession.start(
+                                        com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.CAMERA_LIVE
+                                    )
+                                    route = Route.VISION
+                                },
+                                onSubmitText = { text -> controller.runOfflineCommand(text) }
+                            )
+
+                            Route.ASSIST_OVERLAY -> com.jarvis.assistant.assist.FridayAssistOverlaySheet(
+                                onDismiss = { route = Route.HOME },
+                                onShareScreenLive = {
+                                    com.jarvis.assistant.live.GeminiLiveMultimodalSession.start(
+                                        com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.SCREEN_SHARE_LIVE
+                                    )
+                                    route = Route.VISION
+                                },
+                                onOpenAttach = { route = Route.VISION },
+                                onOpenTypingChat = { route = Route.HYBRID_CHAT },
+                                onQuickVoice = {
+                                    controller.toggleManualSession()
+                                    route = Route.HOME
+                                },
+                                onStartLive = {
+                                    com.jarvis.assistant.live.GeminiLiveMultimodalSession.start(
+                                        com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.CAMERA_LIVE
+                                    )
+                                    route = Route.VISION
+                                }
                             )
 
                             Route.SKILLS -> SkillsView(
