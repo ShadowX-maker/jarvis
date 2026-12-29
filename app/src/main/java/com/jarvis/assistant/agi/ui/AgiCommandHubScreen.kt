@@ -137,13 +137,28 @@ fun AgiCommandHubScreen(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable(onClick = onBack)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 10.dp)
+                    .clickable(onClick = onBack)
             ) {
                 Icon(JarvisIcons.Back, contentDescription = "Back", tint = palette.primary, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text("AGI Hub", style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold), color = palette.primary)
-                    Text("Zero-token local intelligence & workflows", style = JarvisTypography.bodySmall, color = palette.textMuted)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "AGI Hub",
+                        style = JarvisTypography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = palette.primary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        "Zero-token local intelligence & workflows",
+                        style = JarvisTypography.bodySmall,
+                        color = palette.textMuted,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
                 }
             }
             Box(
@@ -151,12 +166,14 @@ fun AgiCommandHubScreen(
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (report.ecoActive) palette.success.copy(alpha = 0.16f) else palette.accentContainer)
                     .border(1.dp, if (report.ecoActive) palette.success.copy(alpha = 0.55f) else palette.accent.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Text(
                     if (report.ecoActive) "ECO ON" else "${report.savedPercent}% SAVED",
                     style = JarvisTypography.statusMono.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                    color = if (report.ecoActive) palette.success else palette.accent
+                    color = if (report.ecoActive) palette.success else palette.accent,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
