@@ -57,8 +57,8 @@ object ReplyConfidenceRouter {
         }
 
         // Anti-loop throttle check for AUTO_SAFE eligibility.
-        val lastAt = lastAutoReplyAtMs[persona.contactKey] ?: 0L
-        val throttled = (nowMs - lastAt) < ANTI_LOOP_COOLDOWN_MS
+        val lastAt = lastAutoReplyAtMs[persona.contactKey]
+        val throttled = lastAt != null && (nowMs - lastAt) < ANTI_LOOP_COOLDOWN_MS
 
         val isRoutine = ROUTINE_PING_KEYWORDS.any { lower.contains(it) }
         val modeAllowed = activeMode.trim().uppercase(Locale.ROOT) in allowedModes
