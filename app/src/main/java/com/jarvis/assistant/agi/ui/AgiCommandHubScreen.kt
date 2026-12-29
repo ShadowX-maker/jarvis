@@ -299,6 +299,19 @@ fun AgiCommandHubScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+        SectionLabel("SYSTEM VITALITY (v10.0)")
+        Spacer(modifier = Modifier.height(8.dp))
+        val trustSnap = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value
+        val storageSnap = remember {
+            runCatching { com.jarvis.assistant.system.storage.StorageDeepAnalyzer.analyze() }.getOrNull()
+        }
+        com.jarvis.assistant.ui.components.SystemVitalityStrip(
+            trustScore = trustSnap.score,
+            freePercent = storageSnap?.freePercent ?: 0,
+            auditStatus = if (trustSnap.score >= 70) "CLEAN" else "REVIEW"
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
         SectionLabel("FILES · GALLERY · STORAGE (v9.9)")
         Spacer(modifier = Modifier.height(8.dp))
         Row(

@@ -23,6 +23,65 @@ object SafeArchiveEngine {
     const val MAX_COMPRESSION_RATIO: Long = 100L
     private const val BUFFER_SIZE = 16 * 1024
 
+    private val RISKY_ARCHIVE_EXT_REGEX = Regex("\\.(apk|xapk|exe|bat|cmd|sh|js|vbs|scr)$", RegexOption.IGNORE_CASE)
+    private val DOUBLE_ARCHIVE_EXT_REGEX = Regex("\\.(pdf|jpg|jpeg|png|mp4|docx?|txt)\\.(apk|xapk|exe|bat|sh)$", RegexOption.IGNORE_CASE)
+
+    data class ArchivePreview(
+        val archiveName: String,
+        val entryCount: Int,
+        val totalUncompressedBytes: Long,
+        val hasZipSlipEntry: Boolean,
+        val riskyEntries: List<String>,
+        val sampleEntries: List<String>
+    )
+
+    /**
+     * Inspect a `.zip` archive's entries, total uncompressed size, and risky extensions
+     * WITHOUT extracting any bytes to disk.
+     */
+    fun previewArchive(zipFile: File, maxInspectEntries: Int = 500): ArchivePreview {
+        if (!zipFile.exists() || !zipFile.isFile || !zipFile.canRead()) {
+            return ArchivePreview(zipFile.name, 0, 0L, false, emptyList(), emptyList())
+        }
+        var count = 0
+        var totalSize = 0L
+        var zipSlip = false
+        val risky = mutableListOf<String>()
+        val samples = mutableListOf<String>()
+
+        runCatching {
+            ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zis ->
+                var entry: ZipEntry? = zis.nextEntry
+                while (entry != null && count < maxInspectEntries) {
+                    count++
+                    val name = entry.name
+                    val normalized = name.replace('\\', '/')
+                    if (normalized.startsWith("/") || normalized.contains("\u0000") ||
+                        normalized.split('/').any { it == ".." }
+                    ) {
+                        zipSlip = true
+                        risky.add(name)
+                    } else if (RISKY_ARCHIVE_EXT_REGEX.containsMatchIn(name) || DOUBLE_ARCHIVE_EXT_REGEX.containsMatchIn(name)) {
+                        risky.add(name)
+                    }
+                    if (entry.size > 0L) totalSize += entry.size
+                    if (samples.size < 20) samples.add(name)
+                    zis.closeEntry()
+                    entry = zis.nextEntry
+                }
+            }
+        }
+
+        return ArchivePreview(
+            archiveName = zipFile.name,
+            entryCount = count,
+            totalUncompressedBytes = totalSize,
+            hasZipSlipEntry = zipSlip,
+            riskyEntries = risky.distinct(),
+            sampleEntries = samples
+        )
+    }
+
     /**
      * Validate that a Zip entry resolves strictly inside [destinationDir].
      * Pure JVM helper so Zip-Slip defense is directly unit-testable.

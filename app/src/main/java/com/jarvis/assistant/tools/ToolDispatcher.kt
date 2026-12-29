@@ -565,6 +565,126 @@ class ToolDispatcher(
             }
             "find_cold_apps" -> com.jarvis.assistant.system.storage.agi.StorageRoiRanker.findColdApps(appContext).toJson()
             "find_dev_junk" -> com.jarvis.assistant.system.storage.agi.DevJunkCleaner.scan().toJson()
+            // --- v10.0 Unified Action-Based Meta-Tools & Cross-Brain Pipelines ---
+            "inspect_dropped_file" -> {
+                val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
+                val target = ops.resolveTarget(args.str("target"))
+                if (target == null) {
+                    JsonObject().apply { addProperty("success", false); addProperty("message", "File nahi mili.") }
+                } else {
+                    com.jarvis.assistant.core.pipelines.CrossBrainPipelines.inspectDroppedFile(target).toJson()
+                }
+            }
+            "manage_files" -> {
+                val action = args.str("action").lowercase()
+                val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
+                val targets = args.stringList("targets").mapNotNull { ops.resolveTarget(it) }
+                when (action) {
+                    "create_folder" -> ops.createFolder(args.str("name"), ops.resolveDirectory(args.str("destination", "Documents"))).toJson()
+                    "zip" -> {
+                        val outName = args.str("destination", "archive.zip").let { if (it.endsWith(".zip", true)) it else "$it.zip" }
+                        com.jarvis.assistant.system.filemanager.SafeArchiveEngine.compressFiles(targets, java.io.File(ops.resolveDirectory("Download"), outName)).toJson()
+                    }
+                    "preview_zip" -> {
+                        val zip = targets.firstOrNull()
+                        if (zip == null) JsonObject().apply { addProperty("success", false); addProperty("message", "Zip file nahi mili.") }
+                        else {
+                            val p = com.jarvis.assistant.system.filemanager.SafeArchiveEngine.previewArchive(zip)
+                            JsonObject().apply {
+                                addProperty("archive", p.archiveName)
+                                addProperty("entry_count", p.entryCount)
+                                addProperty("total_uncompressed_bytes", p.totalUncompressedBytes)
+                                addProperty("has_zip_slip", p.hasZipSlipEntry)
+                                addProperty("risky_count", p.riskyEntries.size)
+                            }
+                        }
+                    }
+                    "unzip" -> {
+                        val zip = targets.firstOrNull()
+                        if (zip == null) JsonObject().apply { addProperty("success", false); addProperty("message", "Zip file nahi mili.") }
+                        else {
+                            val dest = java.io.File(zip.parentFile ?: ops.resolveDirectory("Download"), args.str("destination").ifBlank { zip.nameWithoutExtension })
+                            com.jarvis.assistant.system.filemanager.SafeArchiveEngine.extractArchive(zip, dest).toJson()
+                        }
+                    }
+                    "copy", "move" -> ops.copyOrMoveFiles(targets, ops.resolveDirectory(args.str("destination", "Documents")), isMove = action == "move", userConfirmedOverwrite = args.bool("user_confirmed", false)).toJson()
+                    "rename" -> {
+                        val t = targets.firstOrNull()
+                        if (t == null) JsonObject().apply { addProperty("success", false); addProperty("message", "File nahi mili.") }
+                        else ops.renameFile(t, args.str("name")).toJson()
+                    }
+                    "delete" -> ops.deleteFiles(targets, userConfirmed = args.bool("user_confirmed", false)).toJson()
+                    "quarantine" -> {
+                        val t = targets.firstOrNull()
+                        if (t == null) JsonObject().apply { addProperty("success", false); addProperty("message", "File nahi mili.") }
+                        else com.jarvis.assistant.core.pipelines.CrossBrainPipelines.quarantineFile(appContext, t, userConfirmed = args.bool("user_confirmed", false))
+                    }
+                    "organize" -> {
+                        val plan = com.jarvis.assistant.system.filemanager.SmartFileOrganizer.buildPlan(ops.resolveDirectory(args.str("destination", "Download")))
+                        if (args.bool("preview_only", true)) plan.toJson(executed = false)
+                        else {
+                            val res = com.jarvis.assistant.system.filemanager.SmartFileOrganizer.applyPlan(plan, ops)
+                            plan.toJson(executed = res.success).apply { addProperty("message", res.message) }
+                        }
+                    }
+                    else -> JsonObject().apply { addProperty("success", false); addProperty("message", "Unknown file action: $action") }
+                }
+            }
+            "manage_gallery" -> {
+                val action = args.str("action").lowercase()
+                val q = args.str("query")
+                when (action) {
+                    "search" -> {
+                        val hits = com.jarvis.assistant.media.gallery.engine.SemanticGallerySearch.search(appContext, q, args.int("limit", 6))
+                        JsonObject().apply {
+                            addProperty("count", hits.size)
+                            add("results", com.google.gson.JsonArray().apply { hits.forEach { add(it.item.toJson(it.matchReason)) } })
+                        }
+                    }
+                    "cleanup" -> com.jarvis.assistant.media.gallery.engine.GalleryHygieneAnalyzer.analyze(appContext).toJson()
+                    "receipts" -> com.jarvis.assistant.media.gallery.agi.ReceiptExpenseExtractor.getMonthlySummaryJson(appContext, q)
+                    "to_notes", "exif", "strip_share" -> {
+                        val item = com.jarvis.assistant.media.gallery.data.GalleryIndexDao.getInstance(appContext).findByNameOrId(q)
+                        if (item == null) JsonObject().apply { addProperty("success", false); addProperty("message", "Photo index mein nahi mila.") }
+                        else when (action) {
+                            "to_notes" -> com.jarvis.assistant.core.pipelines.CrossBrainPipelines.runWhiteboardToStudyPack(appContext, item).toJson()
+                            "exif" -> com.jarvis.assistant.media.gallery.agi.MediaForensicsLens.inspect(appContext, android.net.Uri.parse(item.uri)).toJson()
+                            else -> {
+                                val r = com.jarvis.assistant.media.gallery.agi.MediaForensicsLens.stripMetadataAndShare(appContext, android.net.Uri.parse(item.uri))
+                                JsonObject().apply { addProperty("success", r.isSuccess) }
+                            }
+                        }
+                    }
+                    else -> JsonObject().apply { addProperty("success", false); addProperty("message", "Unknown gallery action: $action") }
+                }
+            }
+            "manage_storage" -> {
+                when (args.str("action").lowercase()) {
+                    "analyze" -> {
+                        val sum = com.jarvis.assistant.system.storage.StorageDeepAnalyzer.analyze()
+                        val fc = com.jarvis.assistant.system.storage.PredictiveStorageForecaster.recordAndForecast(appContext, sum.totalBytes, sum.freeBytes)
+                        sum.toJson().apply { add("forecast", fc.toJson()) }
+                    }
+                    "plan" -> {
+                        val plan = com.jarvis.assistant.system.storage.DuplicateAndBloatEngine.buildSafeCleanupPlan()
+                        JsonObject().apply {
+                            addProperty("category_count", plan.size)
+                            addProperty("total_reclaimable_bytes", plan.sumOf { it.reclaimableBytes })
+                            add("plan", com.google.gson.JsonArray().apply { plan.forEach { add(it.toJson()) } })
+                        }
+                    }
+                    "cleanup" -> {
+                        val cat = args.str("category").uppercase()
+                        val match = com.jarvis.assistant.system.storage.DuplicateAndBloatEngine.buildSafeCleanupPlan()
+                            .firstOrNull { it.category.name.equals(cat, true) || it.category.displayName.contains(cat, true) }
+                        if (match == null) JsonObject().apply { addProperty("success", false); addProperty("message", "Cleanup category '$cat' mein koi file nahi mili.") }
+                        else com.jarvis.assistant.system.storage.SafeCleanupExecutor.execute(appContext, match, userConfirmed = args.bool("user_confirmed", false)).toJson()
+                    }
+                    "cold_apps" -> com.jarvis.assistant.system.storage.agi.StorageRoiRanker.findColdApps(appContext).toJson()
+                    "dev_junk" -> com.jarvis.assistant.system.storage.agi.DevJunkCleaner.scan().toJson()
+                    else -> JsonObject().apply { addProperty("success", false); addProperty("message", "Unknown storage action") }
+                }
+            }
             "get_active_context_mode" -> handleGetActiveContextMode()
             "reset_context_mode" -> handleResetContextMode()
             "lock_phone" -> handleLockPhone()

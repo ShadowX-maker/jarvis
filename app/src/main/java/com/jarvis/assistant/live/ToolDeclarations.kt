@@ -1227,6 +1227,55 @@ object ToolDeclarations {
             add(decl("find_cold_apps", "Rank large user apps unused for 30+ days (Storage ROI)."))
             add(decl("find_dev_junk", "Scan leftover .apk, .log, .tmp, and partial download junk safely."))
 
+            // --- v10.0 Unified Action-Based Meta-Tools & Cross-Brain Pipelines ---
+            add(
+                decl(
+                    "manage_files",
+                    "Unified file/archive tool (action: create_folder|zip|unzip|preview_zip|copy|move|rename|delete|organize|quarantine).",
+                    props = mapOf(
+                        "action" to prop("string", "File action", listOf("create_folder", "zip", "unzip", "preview_zip", "copy", "move", "rename", "delete", "organize", "quarantine")),
+                        "targets" to stringArrayProp("File names or paths"),
+                        "destination" to prop("string", "Destination folder or archive name"),
+                        "name" to prop("string", "New name for rename/folder"),
+                        "preview_only" to prop("boolean", "Dry-run preview flag (default: true)"),
+                        "user_confirmed" to prop("boolean", "MUST be true for delete/quarantine/overwrite")
+                    ),
+                    required = listOf("action")
+                )
+            )
+            add(
+                decl(
+                    "manage_gallery",
+                    "Unified gallery tool (action: search|cleanup|to_notes|exif|strip_share|receipts).",
+                    props = mapOf(
+                        "action" to prop("string", "Gallery action", listOf("search", "cleanup", "to_notes", "exif", "strip_share", "receipts")),
+                        "query" to prop("string", "Photo query or keyword"),
+                        "limit" to prop("integer", "Max results (default: 6)")
+                    ),
+                    required = listOf("action")
+                )
+            )
+            add(
+                decl(
+                    "manage_storage",
+                    "Unified storage tool (action: analyze|plan|cleanup|cold_apps|dev_junk).",
+                    props = mapOf(
+                        "action" to prop("string", "Storage action", listOf("analyze", "plan", "cleanup", "cold_apps", "dev_junk")),
+                        "category" to prop("string", "Cleanup category name"),
+                        "user_confirmed" to prop("boolean", "MUST be true for cleanup")
+                    ),
+                    required = listOf("action")
+                )
+            )
+            add(
+                decl(
+                    "inspect_dropped_file",
+                    "Cross-Brain security check for a dropped .apk/.zip (double-extension & Zip-Slip preview without extracting).",
+                    props = mapOf("target" to prop("string", "File name or path")),
+                    required = listOf("target")
+                )
+            )
+
             add(
                 decl(
                     "get_active_context_mode",
