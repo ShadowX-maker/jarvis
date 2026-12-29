@@ -26,15 +26,19 @@ object LensVisionHelper {
 
     internal val VISION_MODELS = listOf(
         "gemini-2.5-flash",
-        "gemini-2.0-flash",
         "gemini-2.5-flash-lite",
-        "gemini-1.5-flash"
+        "gemini-2.0-flash"
     )
     private const val MAX_DIMENSION_PX = 1024
     private const val JPEG_QUALITY = 82
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
     private val httpClient get() = com.jarvis.assistant.core.HttpClientPool.researchClient
+
+    private fun resolveGeminiBaseUrl(): String =
+        runCatching { com.jarvis.assistant.core.HttpClientPool.proxyConfig.geminiBaseUrl.trimEnd('/') }
+            .getOrDefault("https://generativelanguage.googleapis.com")
+            .ifBlank { "https://generativelanguage.googleapis.com" }
 
     fun analyzeImageJpeg(
         apiKey: String,
@@ -52,44 +56,58 @@ object LensVisionHelper {
 
         val prompt = buildLensPrompt(mode, question)
         val b64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val baseUrl = resolveGeminiBaseUrl()
 
         var lastError: String? = null
         for (model in VISION_MODELS) {
-            val body = buildVisionRequestBody(model = model, prompt = prompt, jpegBase64 = b64)
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey"
-            try {
-                val req = Request.Builder()
-                    .url(url)
-                    .post(body.toString().toRequestBody(JSON_MEDIA))
-                    .build()
-                httpClient.newCall(req).execute().use { resp ->
-                    val raw = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        val msg = parseApiErrorMessage(raw, resp.code)
-                        lastError = "[$model] $msg"
-                        // If key itself is invalid (401/403), don't waste calls on fallback models
-                        if (resp.code == 401 || resp.code == 403 || msg.contains("API key invalid", ignoreCase = true)) {
+            val attempts = if (model.startsWith("gemini-2.5")) listOf(true, false) else listOf(false)
+            for (includeThinking in attempts) {
+                val body = buildVisionRequestBody(
+                    model = model,
+                    prompt = prompt,
+                    jpegBase64 = b64,
+                    includeThinkingConfig = includeThinking
+                )
+                val url = "$baseUrl/v1beta/models/$model:generateContent?key=$cleanKey"
+                var retryWithoutThinking = false
+                try {
+                    val req = Request.Builder()
+                        .url(url)
+                        .post(body.toString().toRequestBody(JSON_MEDIA))
+                        .build()
+                    httpClient.newCall(req).execute().use { resp ->
+                        val raw = resp.body?.string().orEmpty()
+                        if (!resp.isSuccessful) {
+                            val msg = parseApiErrorMessage(raw, resp.code)
+                            lastError = "[$model] $msg"
+                            if (resp.code == 401 || resp.code == 403 || msg.contains("API key invalid", ignoreCase = true)) {
+                                return Result.failure(IllegalStateException(msg))
+                            }
+                            if (includeThinking && resp.code == 400 && raw.contains("thinking", ignoreCase = true)) {
+                                retryWithoutThinking = true
+                                return@use
+                            }
+                            if (shouldFallbackToNextModel(resp.code, raw)) {
+                                return@use
+                            }
                             return Result.failure(IllegalStateException(msg))
                         }
-                        if (shouldFallbackToNextModel(resp.code, raw)) {
+                        val parsed = parseGeminiVisionResponse(raw)
+                        if (parsed.isNullOrBlank()) {
+                            lastError = "[$model] Empty response returned."
                             return@use
                         }
-                        return Result.failure(IllegalStateException(msg))
+                        val finalText = if (AutoMemoryExtractor.containsSensitiveSecret(parsed)) {
+                            "Sensitive text (OTP/PIN/card/password) detected and hidden for your safety."
+                        } else {
+                            parsed
+                        }
+                        return Result.success(finalText)
                     }
-                    val parsed = parseGeminiVisionResponse(raw)
-                    if (parsed.isNullOrBlank()) {
-                        lastError = "[$model] Empty response returned."
-                        return@use
-                    }
-                    val finalText = if (AutoMemoryExtractor.containsSensitiveSecret(parsed)) {
-                        "Sensitive text (OTP/PIN/card/password) detected and hidden for your safety."
-                    } else {
-                        parsed
-                    }
-                    return Result.success(finalText)
+                } catch (t: Throwable) {
+                    lastError = "[$model] ${t.message ?: "Network error"}"
                 }
-            } catch (t: Throwable) {
-                lastError = "[$model] ${t.message ?: "Network error"}"
+                if (!retryWithoutThinking) break
             }
         }
         return Result.failure(
@@ -97,7 +115,12 @@ object LensVisionHelper {
         )
     }
 
-    internal fun buildVisionRequestBody(model: String, prompt: String, jpegBase64: String): JsonObject =
+    internal fun buildVisionRequestBody(
+        model: String,
+        prompt: String,
+        jpegBase64: String,
+        includeThinkingConfig: Boolean = model.startsWith("gemini-2.5")
+    ): JsonObject =
         JsonObject().apply {
             add(
                 "contents",
@@ -111,9 +134,9 @@ object LensVisionHelper {
                                     add(
                                         JsonObject().apply {
                                             add(
-                                                "inline_data",
+                                                "inlineData",
                                                 JsonObject().apply {
-                                                    addProperty("mime_type", "image/jpeg")
+                                                    addProperty("mimeType", "image/jpeg")
                                                     addProperty("data", jpegBase64)
                                                 }
                                             )
@@ -130,9 +153,7 @@ object LensVisionHelper {
                 JsonObject().apply {
                     addProperty("temperature", 0.25)
                     addProperty("maxOutputTokens", 1024)
-                    // Gemini 2.5 models enable thinking by default, which can consume maxOutputTokens
-                    // and return empty visible parts unless thinkingBudget is set to 0.
-                    if (model.startsWith("gemini-2.5")) {
+                    if (includeThinkingConfig && model.startsWith("gemini-2.5")) {
                         add("thinkingConfig", JsonObject().apply { addProperty("thinkingBudget", 0) })
                     }
                 }
@@ -211,18 +232,24 @@ object LensVisionHelper {
 
     internal fun parseGeminiVisionResponse(rawJson: String): String? {
         return runCatching {
-            val parts = JsonParser.parseString(rawJson).asJsonObject
-                .getAsJsonArray("candidates")
-                ?.firstOrNull()?.asJsonObject
-                ?.getAsJsonObject("content")
-                ?.getAsJsonArray("parts") ?: return null
-            val text = parts.mapNotNull { el ->
+            val root = JsonParser.parseString(rawJson).asJsonObject
+            val candidate = root.getAsJsonArray("candidates")?.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+                ?: return null
+            val parts = candidate.getAsJsonObject("content")?.getAsJsonArray("parts")
+            val text = parts?.mapNotNull { el ->
+                if (!el.isJsonObject) return@mapNotNull null
                 val obj = el.asJsonObject
-                // Skip hidden thought parts returned by Gemini 2.5 reasoning models
-                if (obj.get("thought")?.asBoolean == true) return@mapNotNull null
-                obj.get("text")?.asString?.trim()
-            }.filter { it.isNotEmpty() }.joinToString("\n")
-            text.ifBlank { null }
+                if (obj.get("thought")?.takeIf { !it.isJsonNull }?.asBoolean == true) return@mapNotNull null
+                val textEl = obj.get("text")
+                if (textEl != null && !textEl.isJsonNull) textEl.asString.trim() else null
+            }?.filter { it.isNotEmpty() }?.joinToString("\n").orEmpty()
+            if (text.isNotBlank()) return text
+
+            val finish = candidate.get("finishReason")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+            if (finish == "SAFETY" || finish == "RECITATION") {
+                return "Vision response blocked by safety filter ($finish). Try a clearer or different frame."
+            }
+            null
         }.getOrNull()
     }
 

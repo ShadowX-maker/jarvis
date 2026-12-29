@@ -691,30 +691,36 @@ private class Camera2PreviewController(context: Context) {
                 object : CameraDevice.StateCallback() {
                     override fun onOpened(device: CameraDevice) {
                         cameraDevice = device
-                        val st = textureView.surfaceTexture ?: return
-                        st.setDefaultBufferSize(1280, 720)
-                        val surface = Surface(st)
-                        val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
-                            addTarget(surface)
-                            set(
-                                CaptureRequest.FLASH_MODE,
-                                if (torchEnabled && !front) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF
+                        runCatching {
+                            val st = textureView.surfaceTexture ?: return@runCatching
+                            st.setDefaultBufferSize(1280, 720)
+                            val surface = Surface(st)
+                            val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                                addTarget(surface)
+                                set(
+                                    CaptureRequest.FLASH_MODE,
+                                    if (torchEnabled && !front) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF
+                                )
+                            }
+                            previewBuilder = builder
+                            device.createCaptureSession(
+                                listOf(surface),
+                                object : CameraCaptureSession.StateCallback() {
+                                    override fun onConfigured(session: CameraCaptureSession) {
+                                        if (cameraDevice !== device) {
+                                            runCatching { session.close() }
+                                            return
+                                        }
+                                        captureSession = session
+                                        runCatching {
+                                            session.setRepeatingRequest(builder.build(), null, handler)
+                                        }
+                                    }
+                                    override fun onConfigureFailed(session: CameraCaptureSession) {}
+                                },
+                                handler
                             )
                         }
-                        previewBuilder = builder
-                        device.createCaptureSession(
-                            listOf(surface),
-                            object : CameraCaptureSession.StateCallback() {
-                                override fun onConfigured(session: CameraCaptureSession) {
-                                    captureSession = session
-                                    runCatching {
-                                        session.setRepeatingRequest(builder.build(), null, handler)
-                                    }
-                                }
-                                override fun onConfigureFailed(session: CameraCaptureSession) {}
-                            },
-                            handler
-                        )
                     }
 
                     override fun onDisconnected(device: CameraDevice) {

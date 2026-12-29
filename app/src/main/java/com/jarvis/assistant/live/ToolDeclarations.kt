@@ -1275,6 +1275,18 @@ object ToolDeclarations {
                     required = listOf("target")
                 )
             )
+            add(
+                decl(
+                    "run_ui_chain",
+                    "Run fast Skydive local UI action chain (2-4 steps) with safety gates and optional Vision stall fallback.",
+                    props = mapOf(
+                        "goal" to prop("string", "High-level UI goal"),
+                        "steps_hint" to stringArrayProp("Short predictable step labels (max 4)"),
+                        "allow_vision_fallback" to prop("boolean", "Escalate to low-res Vision after 2 stalls (default: true)")
+                    ),
+                    required = listOf("goal")
+                )
+            )
 
             add(
                 decl(

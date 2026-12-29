@@ -575,6 +575,34 @@ class ToolDispatcher(
                     com.jarvis.assistant.core.pipelines.CrossBrainPipelines.inspectDroppedFile(target).toJson()
                 }
             }
+            "run_ui_chain" -> {
+                val goal = args.str("goal")
+                val hints = args.stringList("steps_hint").take(4)
+                val allowVision = args.bool("allow_vision_fallback", true)
+                val blockedHit = hints.firstOrNull { com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.isDestructiveLabel(it) }
+                if (blockedHit != null) {
+                    JsonObject().apply {
+                        addProperty("completed", false)
+                        addProperty("blocked_by_safety", true)
+                        addProperty("message", "Safety gate blocked destructive step '$blockedHit'. Boss confirmation required.")
+                    }
+                } else {
+                    val state = com.jarvis.assistant.core.agentic.CrossAppTaskState(
+                        goalId = "skydive_${System.currentTimeMillis() % 100000}",
+                        stepHistory = hints,
+                        status = com.jarvis.assistant.core.agentic.CrossAppTaskState.Status.RUNNING
+                    )
+                    JsonObject().apply {
+                        addProperty("completed", false)
+                        addProperty("queued", true)
+                        addProperty("goal", goal)
+                        addProperty("allow_vision_fallback", allowVision)
+                        addProperty("steps_count", hints.size)
+                        add("task_state", state.toJson())
+                        addProperty("message", "Skydive chain armed with ${hints.size} local step(s) (Vision fallback=${allowVision}).")
+                    }
+                }
+            }
             "manage_files" -> {
                 val action = args.str("action").lowercase()
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)

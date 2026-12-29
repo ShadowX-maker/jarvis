@@ -13,6 +13,8 @@ class CrossAppContextBus {
 
     private val values = ConcurrentHashMap<String, String>()
     private val taints = ConcurrentHashMap<String, SwarmTrustGate.TaintLevel>()
+    @Volatile
+    var activeTaskState: com.jarvis.assistant.core.agentic.CrossAppTaskState? = null
 
     fun put(key: String, value: String, origin: String = "local") {
         if (key.isNotBlank() && value.isNotBlank()) {
