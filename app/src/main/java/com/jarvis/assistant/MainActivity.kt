@@ -314,7 +314,7 @@ class MainActivity : ComponentActivity() {
             val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
             var route by remember { mutableStateOf(Route.SPLASH) }
-            LaunchedEffect(openAssistOverlayRequested) {
+            androidx.compose.runtime.LaunchedEffect(openAssistOverlayRequested) {
                 if (openAssistOverlayRequested) {
                     route = Route.ASSIST_OVERLAY
                     openAssistOverlayRequested = false
