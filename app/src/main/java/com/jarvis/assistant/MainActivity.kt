@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var controller: JarvisController
     private var showBatteryPrompt by mutableStateOf(false)
+    private var openAssistOverlayRequested by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -217,6 +218,9 @@ class MainActivity : ComponentActivity() {
         ClipboardAutoClearService.start(applicationContext, securityVm)
         com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(applicationContext)
         com.jarvis.assistant.system.storage.MediaStorageIndexJobService.schedule(applicationContext)
+        if (intent?.action == "com.jarvis.assistant.ACTION_ASSIST_OVERLAY") {
+            openAssistOverlayRequested = true
+        }
         Thread {
             runCatching { com.jarvis.assistant.documents.DocumentStorage.loadExistingFromDisk(applicationContext) }
             runCatching {
@@ -310,6 +314,12 @@ class MainActivity : ComponentActivity() {
             val proactiveSummary = if (proactiveOnCount == 0) "Off" else "$proactiveOnCount enabled"
 
             var route by remember { mutableStateOf(Route.SPLASH) }
+            LaunchedEffect(openAssistOverlayRequested) {
+                if (openAssistOverlayRequested) {
+                    route = Route.ASSIST_OVERLAY
+                    openAssistOverlayRequested = false
+                }
+            }
             var historyReturnRoute by remember { mutableStateOf(Route.HOME) }
             var drawerOpen by remember { mutableStateOf(false) }
 
@@ -460,7 +470,9 @@ class MainActivity : ComponentActivity() {
                                 onShareDocument = { doc -> com.jarvis.assistant.documents.DocumentStorage.shareDocument(this@MainActivity, doc) },
                                 onSendDocWhatsApp = { doc -> com.jarvis.assistant.whatsapp.WhatsAppHelper.sendDocument(this@MainActivity, doc, caption = doc.title) },
                                 onDismissDocument = { com.jarvis.assistant.documents.DocumentStorage.dismissLatest() },
-                                onOpenAgiHub = { route = Route.AGI_HUB }
+                                onOpenAgiHub = { route = Route.AGI_HUB },
+                                onOpenHybridChat = { route = Route.HYBRID_CHAT },
+                                onOpenAssistOverlay = { route = Route.ASSIST_OVERLAY }
                             )
 
                             Route.SCHEDULE -> ScheduleView(
@@ -1203,6 +1215,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == "com.jarvis.assistant.ACTION_ASSIST_OVERLAY") {
+            openAssistOverlayRequested = true
+            return
+        }
         handleIncomingShare(intent)
     }
 

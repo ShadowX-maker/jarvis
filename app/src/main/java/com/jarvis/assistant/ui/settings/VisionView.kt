@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -564,7 +565,65 @@ fun VisionView(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            val liveState by com.jarvis.assistant.live.GeminiLiveMultimodalSession.state.collectAsState()
+            if (liveState.active) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .premiumGlassCard(cornerRadius = 999.dp, activeGlow = true, accentColor = palette.success)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LensSmallPill("Flip", liveState.feedMode == com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.CAMERA_LIVE) {
+                        useFrontCamera = !useFrontCamera
+                        com.jarvis.assistant.live.GeminiLiveMultimodalSession.switchFeed(
+                            com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.CAMERA_LIVE
+                        )
+                    }
+                    LensSmallPill("Screen", liveState.feedMode == com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.SCREEN_SHARE_LIVE) {
+                        com.jarvis.assistant.live.GeminiLiveMultimodalSession.switchFeed(
+                            com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.SCREEN_SHARE_LIVE
+                        )
+                        onStartVoiceVision("Share screen with Live")
+                    }
+                    LensSmallPill(if (liveState.micMuted) "Muted" else "Mic", !liveState.micMuted) {
+                        com.jarvis.assistant.live.GeminiLiveMultimodalSession.toggleMute()
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(palette.error)
+                            .clickable { com.jarvis.assistant.live.GeminiLiveMultimodalSession.stop() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("End", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .premiumGlassCard(cornerRadius = 999.dp, activeGlow = true, accentColor = palette.accent)
+                        .clickable {
+                            com.jarvis.assistant.live.GeminiLiveMultimodalSession.start(
+                                com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.CAMERA_LIVE
+                            )
+                            onStartVoiceVision("Live Lens session")
+                        }
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("≋ Start Gemini Live Mode", color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
 
         JarvisBottomNav(
