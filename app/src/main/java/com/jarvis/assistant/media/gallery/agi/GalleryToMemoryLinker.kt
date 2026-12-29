@@ -47,26 +47,28 @@ object GalleryToMemoryLinker {
             val text = "${item.displayName}\n${item.ocrText}"
             if (text.isBlank()) continue
 
-            DEADLINE_REGEX.find(text)?.let { m ->
+            val deadlineMatch = DEADLINE_REGEX.find(text)
+            if (deadlineMatch != null) {
                 suggestions.add(
                     MemorySuggestion(
                         item.mediaId,
                         item.displayName,
                         SignalType.DEADLINE,
                         "Add deadline to Tasks?",
-                        m.value.take(60)
+                        deadlineMatch.value.take(60)
                     )
                 )
                 continue
             }
-            TRACKING_REGEX.find(text)?.let { m ->
+            val trackingMatch = TRACKING_REGEX.find(text)
+            if (trackingMatch != null) {
                 suggestions.add(
                     MemorySuggestion(
                         item.mediaId,
                         item.displayName,
                         SignalType.TRACKING_ID,
                         "Save tracking ID to Second Brain?",
-                        m.value.take(60)
+                        trackingMatch.value.take(60)
                     )
                 )
                 continue

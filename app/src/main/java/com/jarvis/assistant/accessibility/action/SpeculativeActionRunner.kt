@@ -152,5 +152,5 @@ object SpeculativeActionRunner {
     /**
      * Quick helper verifying if a `ScreenDiffEngine.DiffOutput` represents an unchanged screen.
      */
-    fun isUnchanged(diff: ScreenDiffEngine.DiffOutput): Boolean = diff.unchanged
+    fun isUnchanged(diff: ScreenDiffEngine.DiffOutput): Boolean = diff.mode == "UNCHANGED"
 }
