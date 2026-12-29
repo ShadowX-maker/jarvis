@@ -1287,6 +1287,45 @@ object ToolDeclarations {
                     required = listOf("goal")
                 )
             )
+            // --- v10.2 Autonomous Commerce & Smart Payment Router ---
+            add(
+                decl(
+                    "order_food",
+                    "Compare Zomato vs Swiggy cart & coupons for a food query; strictly stops at CheckoutApprovalSheet.",
+                    props = mapOf(
+                        "query" to prop("string", "Dish or restaurant query"),
+                        "platform" to prop("string", "compare, zomato, or swiggy", listOf("compare", "zomato", "swiggy")),
+                        "user_confirmed" to prop("boolean", "True only after Boss approves checkout")
+                    ),
+                    required = listOf("query")
+                )
+            )
+            add(
+                decl(
+                    "shop_product",
+                    "Find best Amazon/Flipkart/Blinkit deal with rating filter & price-history check; stops at CheckoutApprovalSheet.",
+                    props = mapOf(
+                        "query" to prop("string", "Product name/model"),
+                        "platform" to prop("string", "compare, amazon, flipkart, or blinkit", listOf("compare", "amazon", "flipkart", "blinkit")),
+                        "max_price" to prop("number", "Optional max price in INR"),
+                        "min_rating" to prop("number", "Minimum star rating (default: 4.0)"),
+                        "user_confirmed" to prop("boolean", "True only after Boss approves checkout")
+                    ),
+                    required = listOf("query")
+                )
+            )
+            add(
+                decl(
+                    "recommend_payment",
+                    "Recommend smartest payment method (offers, amount tier, trust posture & COD safety).",
+                    props = mapOf(
+                        "merchant" to prop("string", "Merchant name"),
+                        "amount" to prop("number", "Order total in INR"),
+                        "available_offers" to prop("string", "Optional comma-separated offers e.g. 'GPay:50, HDFC Card:200'")
+                    ),
+                    required = listOf("merchant", "amount")
+                )
+            )
 
             add(
                 decl(

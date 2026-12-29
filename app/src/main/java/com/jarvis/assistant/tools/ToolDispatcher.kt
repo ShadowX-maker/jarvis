@@ -603,6 +603,54 @@ class ToolDispatcher(
                     }
                 }
             }
+            // --- v10.2 Autonomous Commerce & Smart Payment Router ---
+            "recommend_payment" -> {
+                val merchant = args.str("merchant")
+                val amount = args.optDouble("amount") ?: 0.0
+                val offers = com.jarvis.assistant.commerce.PaymentRouterEngine.parseOfferStrings(args.str("available_offers"))
+                val trust = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value.score
+                com.jarvis.assistant.commerce.PaymentRouterEngine.recommend(
+                    merchant = merchant,
+                    amountInr = amount,
+                    availableOffers = offers,
+                    trustScore = trust,
+                    networkStable = true
+                ).toJson()
+            }
+            "order_food" -> {
+                val query = args.str("query")
+                val platform = args.str("platform", "compare")
+                val confirmed = args.bool("user_confirmed", false)
+                val trust = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value.score
+                val payment = com.jarvis.assistant.commerce.PaymentRouterEngine.recommend(platform, 0.0, trustScore = trust)
+                JsonObject().apply {
+                    addProperty("query", query)
+                    addProperty("platform", platform)
+                    addProperty("requires_approval", !confirmed)
+                    addProperty("manual_pin_handoff", true)
+                    add("payment_hint", payment.toJson())
+                    addProperty("message", if (!confirmed) "Ready to compare '$query' on $platform and stop at CheckoutApprovalSheet (manual UPI/PIN required)." else "Comparison approved — opening app & pausing before final payment.")
+                }
+            }
+            "shop_product" -> {
+                val query = args.str("query")
+                val platform = args.str("platform", "compare")
+                val minRating = (args.optDouble("min_rating") ?: 4.0).toFloat()
+                val maxPrice = args.optDouble("max_price")
+                val confirmed = args.bool("user_confirmed", false)
+                val scout = com.jarvis.assistant.commerce.ShoppingDealScout.getInstance(appContext)
+                val histMin = scout.getHistoricalMinPrice(query)
+                JsonObject().apply {
+                    addProperty("query", query)
+                    addProperty("platform", platform)
+                    addProperty("min_rating", minRating)
+                    maxPrice?.let { addProperty("max_price", it) }
+                    histMin?.let { addProperty("historical_min_price_inr", it) }
+                    addProperty("requires_approval", !confirmed)
+                    addProperty("manual_pin_handoff", true)
+                    addProperty("message", "Ready to scout '$query' (${minRating}★+) on $platform and pause at CheckoutApprovalSheet before payment.")
+                }
+            }
             "manage_files" -> {
                 val action = args.str("action").lowercase()
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
