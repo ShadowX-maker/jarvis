@@ -41,13 +41,31 @@ class CallStateReceiver : BroadcastReceiver() {
 
         when (stateStr) {
             TelephonyManager.EXTRA_STATE_RINGING -> {
-                if (incomingNumber.isBlank()) {
-                    statePrefs.edit().putString(KEY_LAST_STATE, stateStr).apply()
+                val nowMs = System.currentTimeMillis()
+                val lastAnnounceMs = statePrefs.getLong(KEY_LAST_ANNOUNCE_MS, 0L)
+                val resolvedNumber = incomingNumber.ifBlank {
+                    lastKnownIncomingFromCallLog(context)
+                }
+
+                // If Android sent a blank-number first broadcast and we already announced very recently, skip duplicate.
+                if (resolvedNumber.isBlank() && lastState == TelephonyManager.EXTRA_STATE_RINGING && (nowMs - lastAnnounceMs) < 12_000L) {
                     return
                 }
-                val displayName = lookupDisplayName(context, incomingNumber).ifBlank { incomingNumber }
+                // If we already announced this exact caller in the same ringing cycle, don't repeat.
+                val displayName = if (resolvedNumber.isNotBlank()) {
+                    lookupDisplayName(context, resolvedNumber).ifBlank { resolvedNumber }
+                } else {
+                    "Unknown caller"
+                }
+                if (lastState == TelephonyManager.EXTRA_STATE_RINGING &&
+                    lastCaller == displayName &&
+                    (nowMs - lastAnnounceMs) < 12_000L
+                ) {
+                    return
+                }
+
                 val contactStore = JarvisContactStore(context)
-                val isVip = contactStore.isVip(displayName, incomingNumber)
+                val isVip = resolvedNumber.isNotBlank() && contactStore.isVip(displayName, resolvedNumber)
                 val quiet = prefs.isProactiveQuietHoursEnabled() && isQuietHour()
                 if (quiet && !isVip) {
                     statePrefs.edit()
@@ -66,6 +84,7 @@ class CallStateReceiver : BroadcastReceiver() {
                         putExtra(CallAnnounceService.EXTRA_VOICE_ANSWER, prefs.isCallVoiceAnswerEnabled())
                     }
                     runCatching { androidx.core.content.ContextCompat.startForegroundService(context, announceIntent) }
+                    statePrefs.edit().putLong(KEY_LAST_ANNOUNCE_MS, nowMs).apply()
                 }
 
                 if (briefingOn) {
@@ -191,6 +210,19 @@ class CallStateReceiver : BroadcastReceiver() {
         runCatching { nm.notify(notifId, notification) }
     }
 
+    private fun lastKnownIncomingFromCallLog(context: Context): String = runCatching {
+        val uri = android.provider.CallLog.Calls.CONTENT_URI
+        val projection = arrayOf(android.provider.CallLog.Calls.NUMBER, android.provider.CallLog.Calls.DATE)
+        val sort = "${android.provider.CallLog.Calls.DATE} DESC"
+        context.contentResolver.query(uri, projection, null, null, sort)?.use { c ->
+            if (c.moveToFirst()) {
+                val num = c.getString(0)?.trim().orEmpty()
+                val dateMs = c.getLong(1)
+                if (num.isNotBlank() && (System.currentTimeMillis() - dateMs) < 15_000L) num else ""
+            } else ""
+        }.orEmpty()
+    }.getOrDefault("")
+
     private fun isQuietHour(): Boolean {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         return h >= 22 || h < 7
@@ -200,6 +232,7 @@ class CallStateReceiver : BroadcastReceiver() {
         private const val STATE_PREFS = "jarvis_call_state"
         private const val KEY_LAST_STATE = "last_state"
         private const val KEY_LAST_CALLER = "last_caller"
+        private const val KEY_LAST_ANNOUNCE_MS = "last_announce_ms"
         private const val CHANNEL_ID = "friday_call_briefings_channel"
         private const val VIP_CHANNEL_ID = "friday_vip_calls_channel"
         private const val NOTIF_INCOMING_ID = 6101

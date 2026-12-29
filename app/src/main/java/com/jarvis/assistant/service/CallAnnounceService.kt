@@ -117,7 +117,7 @@ class CallAnnounceService : Service(), TextToSpeech.OnInitListener {
         engine.setSpeechRate(1.03f)
         engine.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setUsage(AudioAttributes.USAGE_ASSISTANT)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
