@@ -26,8 +26,9 @@ object LensVisionHelper {
 
     internal val VISION_MODELS = listOf(
         "gemini-2.5-flash",
+        "gemini-flash-latest",
         "gemini-2.5-flash-lite",
-        "gemini-2.0-flash"
+        "gemini-2.5-pro"
     )
     private const val MAX_DIMENSION_PX = 1024
     private const val JPEG_QUALITY = 82
@@ -58,9 +59,12 @@ object LensVisionHelper {
         val b64 = Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
         val baseUrl = resolveGeminiBaseUrl()
 
-        var lastError: String? = null
-        for (model in VISION_MODELS) {
-            val attempts = if (model.startsWith("gemini-2.5")) listOf(true, false) else listOf(false)
+        val errors = mutableListOf<String>()
+        val tried = mutableSetOf<String>()
+
+        fun tryModel(model: String): String? {
+            if (!tried.add(model)) return null
+            val attempts = if (model.startsWith("gemini-2.5")) listOf(false, true) else listOf(false)
             for (includeThinking in attempts) {
                 val body = buildVisionRequestBody(
                     model = model,
@@ -69,7 +73,6 @@ object LensVisionHelper {
                     includeThinkingConfig = includeThinking
                 )
                 val url = "$baseUrl/v1beta/models/$model:generateContent?key=$cleanKey"
-                var retryWithoutThinking = false
                 try {
                     val req = Request.Builder()
                         .url(url)
@@ -79,41 +82,87 @@ object LensVisionHelper {
                         val raw = resp.body?.string().orEmpty()
                         if (!resp.isSuccessful) {
                             val msg = parseApiErrorMessage(raw, resp.code)
-                            lastError = "[$model] $msg"
+                            errors.add("[$model] $msg")
                             if (resp.code == 401 || resp.code == 403 || msg.contains("API key invalid", ignoreCase = true)) {
-                                return Result.failure(IllegalStateException(msg))
-                            }
-                            if (includeThinking && resp.code == 400 && raw.contains("thinking", ignoreCase = true)) {
-                                retryWithoutThinking = true
-                                return@use
+                                return "__FATAL__$msg"
                             }
                             if (shouldFallbackToNextModel(resp.code, raw)) {
                                 return@use
                             }
-                            return Result.failure(IllegalStateException(msg))
+                            return "__FATAL__$msg"
                         }
                         val parsed = parseGeminiVisionResponse(raw)
                         if (parsed.isNullOrBlank()) {
-                            lastError = "[$model] Empty response returned."
+                            errors.add("[$model] Empty response returned.")
                             return@use
                         }
-                        val finalText = if (AutoMemoryExtractor.containsSensitiveSecret(parsed)) {
+                        return if (AutoMemoryExtractor.containsSensitiveSecret(parsed)) {
                             "Sensitive text (OTP/PIN/card/password) detected and hidden for your safety."
                         } else {
                             parsed
                         }
-                        return Result.success(finalText)
                     }
                 } catch (t: Throwable) {
-                    lastError = "[$model] ${t.message ?: "Network error"}"
+                    errors.add("[$model] ${t.message ?: "Network error"}")
                 }
-                if (!retryWithoutThinking) break
+            }
+            return null
+        }
+
+        for (model in VISION_MODELS) {
+            val res = tryModel(model)
+            if (res != null) {
+                return if (res.startsWith("__FATAL__")) {
+                    Result.failure(IllegalStateException(res.removePrefix("__FATAL__")))
+                } else Result.success(res)
             }
         }
-        return Result.failure(
-            IllegalStateException(lastError ?: "No visual explanation returned. Try holding the camera steadier.")
-        )
+
+        // Dynamic fallback: ask v1beta/models for any active flash model supporting generateContent.
+        val discovered = discoverActiveFlashModels(baseUrl, cleanKey).filter { it !in tried }
+        for (model in discovered.take(3)) {
+            val res = tryModel(model)
+            if (res != null) {
+                return if (res.startsWith("__FATAL__")) {
+                    Result.failure(IllegalStateException(res.removePrefix("__FATAL__")))
+                } else Result.success(res)
+            }
+        }
+
+        val combinedError = errors.firstOrNull { it.contains("429") }
+            ?: errors.firstOrNull { !it.contains("no longer available", ignoreCase = true) }
+            ?: errors.lastOrNull()
+            ?: "No visual explanation returned. Try holding the camera steadier."
+        return Result.failure(IllegalStateException(combinedError))
     }
+
+    private fun discoverActiveFlashModels(baseUrl: String, apiKey: String): List<String> = runCatching {
+        val req = Request.Builder()
+            .url("$baseUrl/v1beta/models?key=$apiKey")
+            .get()
+            .build()
+        httpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return@use emptyList()
+            val root = JsonParser.parseString(resp.body?.string().orEmpty()).asJsonObject
+            val arr = root.getAsJsonArray("models") ?: return@use emptyList()
+            arr.mapNotNull { el ->
+                if (!el.isJsonObject) return@mapNotNull null
+                val obj = el.asJsonObject
+                val fullName = obj.get("name")?.takeIf { !it.isJsonNull }?.asString ?: return@mapNotNull null
+                val shortName = fullName.removePrefix("models/")
+                val methods = obj.getAsJsonArray("supportedGenerationMethods")?.mapNotNull {
+                    if (!it.isJsonNull) it.asString else null
+                }.orEmpty()
+                if ("generateContent" in methods &&
+                    shortName.contains("flash", ignoreCase = true) &&
+                    !shortName.contains("tts", ignoreCase = true) &&
+                    !shortName.contains("audio", ignoreCase = true) &&
+                    !shortName.contains("image", ignoreCase = true) &&
+                    !shortName.contains("2.0", ignoreCase = true)
+                ) shortName else null
+            }
+        }
+    }.getOrDefault(emptyList())
 
     internal fun buildVisionRequestBody(
         model: String,
