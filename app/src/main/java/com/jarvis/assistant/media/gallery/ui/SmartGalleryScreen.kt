@@ -21,23 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -163,28 +150,16 @@ fun SmartGalleryScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.primary)
-            }
+            GalleryBadgeButton("←", palette.primary) { onBack() }
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Smart Gallery Brain",
-                    color = palette.primary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "${allItems.size} indexed · 100% offline · 0 tokens",
-                    color = palette.textMuted,
-                    fontSize = 11.sp
-                )
+                Text("Smart Gallery Brain", color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("${allItems.size} indexed · 100% offline · 0 tokens", color = palette.textMuted, fontSize = 11.sp)
             }
-            IconButton(onClick = { loadAll(syncFirst = true) }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Sync Gallery", tint = palette.accent)
-            }
+            GalleryBadgeButton("↻", palette.accent) { loadAll(syncFirst = true) }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         OutlinedTextField(
             value = searchQuery,
@@ -197,7 +172,6 @@ fun SmartGalleryScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Filter chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -224,7 +198,6 @@ fun SmartGalleryScreen(
             }
         }
 
-        // Hygiene summary strip
         hygiene?.let { rep ->
             Spacer(modifier = Modifier.height(10.dp))
             Row(
@@ -288,11 +261,11 @@ fun SmartGalleryScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(10.dp))
                                             .background(palette.cyan.copy(alpha = 0.14f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.Timeline, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(20.dp))
+                                        Text("${cluster.count}", color = palette.cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
@@ -319,11 +292,11 @@ fun SmartGalleryScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(10.dp))
                                             .background(palette.success.copy(alpha = 0.14f)),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.ReceiptLong, contentDescription = null, tint = palette.success, modifier = Modifier.size(20.dp))
+                                        Text("₹", color = palette.success, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
@@ -406,14 +379,28 @@ fun SmartGalleryScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
-                ) {
-                    Text("Strip & Share")
-                }
+                ) { Text("Strip & Share") }
             },
             dismissButton = {
                 TextButton(onClick = { exifReport = null }) { Text("Close") }
             }
         )
+    }
+}
+
+@Composable
+private fun GalleryBadgeButton(symbol: String, tint: Color, onClick: () -> Unit) {
+    val palette = LocalJarvisPalette.current
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(palette.surfaceVariant)
+            .border(1.dp, palette.divider, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = tint, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -429,12 +416,7 @@ private fun MetricMini(label: String, value: String, color: Color) {
 @Composable
 private fun EmptyHint(text: String) {
     val palette = LocalJarvisPalette.current
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 32.dp),
-        contentAlignment = Alignment.Center
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
         Text(text, color = palette.textMuted, fontSize = 13.sp)
     }
 }
@@ -454,10 +436,7 @@ private fun PhotoIndexCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .premiumGlassCard(
-                cornerRadius = 14.dp,
-                accentColor = if (item.hasSensitiveText) palette.error else null
-            )
+            .premiumGlassCard(cornerRadius = 14.dp, accentColor = if (item.hasSensitiveText) palette.error else null)
             .clickable(onClick = onOpen)
             .padding(12.dp)
     ) {
@@ -465,25 +444,21 @@ private fun PhotoIndexCard(
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(CircleShape)
+                    .clip(RoundedCornerShape(10.dp))
                     .background((if (item.hasSensitiveText) palette.error else palette.accent).copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = if (item.hasSensitiveText) Icons.Default.Security else Icons.Default.Image,
-                    contentDescription = null,
-                    tint = if (item.hasSensitiveText) palette.error else palette.accent,
-                    modifier = Modifier.size(18.dp)
+                Text(
+                    text = if (item.hasSensitiveText) "!" else if (item.isScreenshot) "SS" else "IMG",
+                    color = if (item.hasSensitiveText) palette.error else palette.accent,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(item.displayName, color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = "$dateStr · ${item.bucketName} · ${FileOperationsEngine.formatBytes(item.sizeBytes)}",
-                    color = palette.textMuted,
-                    fontSize = 11.sp
-                )
+                Text("$dateStr · ${item.bucketName} · ${FileOperationsEngine.formatBytes(item.sizeBytes)}", color = palette.textMuted, fontSize = 11.sp)
             }
         }
         Spacer(modifier = Modifier.height(6.dp))
@@ -492,9 +467,9 @@ private fun PhotoIndexCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MiniTextAction(Icons.Default.Policy, "EXIF", palette.cyan, onExif)
-            MiniTextAction(Icons.Default.Description, "To Notes", palette.success, onToNotes)
-            MiniTextAction(Icons.Default.Share, "Share", palette.primary, onShare)
+            Text("EXIF", color = palette.cyan, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onExif))
+            Text("To Notes", color = palette.success, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onToNotes))
+            Text("Share", color = palette.primary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable(onClick = onShare))
             if (item.hasSensitiveText) {
                 Spacer(modifier = Modifier.weight(1f))
                 Text("SENSITIVE", color = palette.error, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -503,22 +478,5 @@ private fun PhotoIndexCard(
                 Text(item.labels.substringBefore(',').uppercase(), color = palette.warning, fontSize = 10.sp)
             }
         }
-    }
-}
-
-@Composable
-private fun MiniTextAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier.clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(14.dp))
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }

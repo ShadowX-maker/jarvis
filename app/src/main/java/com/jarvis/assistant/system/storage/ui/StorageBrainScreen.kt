@@ -1,6 +1,7 @@
 package com.jarvis.assistant.system.storage.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,19 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.VideoSettings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -121,28 +114,15 @@ fun StorageBrainScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.primary)
-            }
+            StorageBadgeButton("←", palette.primary) { onBack() }
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Autonomous Storage Brain",
-                    color = palette.primary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Zero-root · Confirm-gated Cleanup",
-                    color = palette.textMuted,
-                    fontSize = 11.sp
-                )
+                Text("Autonomous Storage Brain", color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Zero-root · Confirm-gated Cleanup", color = palette.textMuted, fontSize = 11.sp)
             }
-            IconButton(onClick = onOpenFileManager) {
-                Icon(Icons.Default.FolderOpen, contentDescription = "File Manager", tint = palette.warning)
-            }
-            IconButton(onClick = { scanAll() }) {
-                Icon(Icons.Default.Refresh, contentDescription = "Rescan", tint = palette.accent)
-            }
+            StorageBadgeButton("FM", palette.warning) { onOpenFileManager() }
+            Spacer(modifier = Modifier.width(6.dp))
+            StorageBadgeButton("↻", palette.accent) { scanAll() }
         }
 
         statusMessage?.let { msg ->
@@ -176,7 +156,6 @@ fun StorageBrainScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                // Health Hero Card
                 summary?.let { sum ->
                     item {
                         val health = FlashHealthMonitor.evaluate(sum.totalBytes, sum.freeBytes)
@@ -199,31 +178,23 @@ fun StorageBrainScreen(
                                         .background(accent.copy(alpha = 0.16f)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(Icons.Default.Storage, contentDescription = null, tint = accent)
+                                    Text("${sum.usedPercent}%", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "${sum.usedPercent}% Used · ${FileOperationsEngine.formatBytes(sum.freeBytes)} Free",
+                                        text = "${FileOperationsEngine.formatBytes(sum.freeBytes)} Free",
                                         color = palette.primary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold
                                     )
-                                    Text(
-                                        text = health.headline,
-                                        color = accent,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    Text(health.headline, color = accent, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             LinearProgressIndicator(
                                 progress = { sum.usedPercent / 100f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
                                 color = accent,
                                 trackColor = palette.divider
                             )
@@ -234,14 +205,10 @@ fun StorageBrainScreen(
                         }
                     }
 
-                    // Category breakdown
                     if (sum.categories.isNotEmpty()) {
                         item {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .premiumGlassCard(cornerRadius = 14.dp)
-                                    .padding(14.dp),
+                                modifier = Modifier.fillMaxWidth().premiumGlassCard(cornerRadius = 14.dp).padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text("CATEGORY BREAKDOWN", color = palette.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -256,7 +223,6 @@ fun StorageBrainScreen(
                     }
                 }
 
-                // Safe Cleanup Suggestions
                 item {
                     Text(
                         text = "SAFE CLEANUP PLAN",
@@ -269,12 +235,7 @@ fun StorageBrainScreen(
 
                 if (suggestions.isEmpty()) {
                     item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .premiumGlassCard(cornerRadius = 14.dp)
-                                .padding(14.dp)
-                        ) {
+                        Box(modifier = Modifier.fillMaxWidth().premiumGlassCard(cornerRadius = 14.dp).padding(14.dp)) {
                             Text("Abhi koi leftover APK, duplicate, ya junk nahi mila.", color = palette.success, fontSize = 12.sp)
                         }
                     }
@@ -287,12 +248,11 @@ fun StorageBrainScreen(
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.CleaningServices, contentDescription = null, tint = palette.warning, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(s.title, color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 Text(s.reason, color = palette.textMuted, fontSize = 11.sp)
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Button(
                                 onClick = { pendingCleanup = s },
                                 colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
@@ -303,35 +263,20 @@ fun StorageBrainScreen(
                     }
                 }
 
-                // Oversized Old Videos card
                 videoReport?.takeIf { it.candidates.isNotEmpty() }?.let { vr ->
                     item {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .premiumGlassCard(cornerRadius = 14.dp, accentColor = palette.cyan)
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.fillMaxWidth().premiumGlassCard(cornerRadius = 14.dp, accentColor = palette.cyan).padding(12.dp)
                         ) {
-                            Icon(Icons.Default.VideoSettings, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(22.dp))
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${vr.candidates.size} oversized old video(s)", color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Est. ${FileOperationsEngine.formatBytes(vr.totalEstimatedSavedBytes)} savable (>50MB, >14d)", color = palette.textMuted, fontSize = 11.sp)
-                            }
+                            Text("${vr.candidates.size} oversized old video(s)", color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Est. ${FileOperationsEngine.formatBytes(vr.totalEstimatedSavedBytes)} savable (>50MB, >14d)", color = palette.textMuted, fontSize = 11.sp)
                         }
                     }
                 }
 
-                // Dev Junk card
                 devJunk?.takeIf { it.files.isNotEmpty() }?.let { dj ->
                     item {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .premiumGlassCard(cornerRadius = 14.dp)
-                                .padding(12.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth().premiumGlassCard(cornerRadius = 14.dp).padding(12.dp)) {
                             Text("DEV JUNK ISOLATED", color = palette.textMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
@@ -343,7 +288,6 @@ fun StorageBrainScreen(
                     }
                 }
 
-                // Cold Apps ROI
                 coldApps?.takeIf { it.coldApps.isNotEmpty() }?.let { roi ->
                     item {
                         Text(
@@ -408,5 +352,21 @@ fun StorageBrainScreen(
                 TextButton(onClick = { pendingCleanup = null }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun StorageBadgeButton(label: String, tint: Color, onClick: () -> Unit) {
+    val palette = LocalJarvisPalette.current
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(palette.surfaceVariant)
+            .border(1.dp, palette.divider, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = tint, fontSize = if (label.length == 1) 16.sp else 11.sp, fontWeight = FontWeight.Bold)
     }
 }

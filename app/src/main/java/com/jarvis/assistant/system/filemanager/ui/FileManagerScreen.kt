@@ -20,32 +20,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DriveFileMove
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderZip
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Undo
-import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -136,14 +114,12 @@ fun FileManagerScreen(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            // Top bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = palette.primary)
-                }
+                HeaderBadge("←", palette.primary) { onBack() }
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "File Manager & Archive",
@@ -158,17 +134,16 @@ fun FileManagerScreen(
                     )
                 }
                 if (fileOps.getLastUndo() != null) {
-                    IconButton(onClick = {
+                    HeaderBadge("↺", palette.warning) {
                         scope.launch {
                             val res = withContext(Dispatchers.IO) { fileOps.undoLastOperation() }
                             statusMessage = res.message
                             refresh()
                         }
-                    }) {
-                        Icon(Icons.Default.Undo, contentDescription = "Undo", tint = palette.warning)
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
                 }
-                IconButton(onClick = {
+                HeaderBadge("✦", palette.success) {
                     scope.launch {
                         val plan = withContext(Dispatchers.IO) { SmartFileOrganizer.buildPlan(currentDir) }
                         if (plan.items.isEmpty()) {
@@ -177,14 +152,11 @@ fun FileManagerScreen(
                             organizePreview = plan
                         }
                     }
-                }) {
-                    Icon(Icons.Default.AutoFixHigh, contentDescription = "Smart Organize", tint = palette.success)
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Quick directory chips + breadcrumb
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -198,11 +170,7 @@ fun FileManagerScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .background(if (active) palette.accentContainer else palette.surfaceVariant)
-                            .border(
-                                1.dp,
-                                if (active) palette.accent else palette.divider,
-                                RoundedCornerShape(20.dp)
-                            )
+                            .border(1.dp, if (active) palette.accent else palette.divider, RoundedCornerShape(20.dp))
                             .clickable {
                                 selectedPaths = emptySet()
                                 currentDir = target
@@ -249,14 +217,9 @@ fun FileManagerScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Text(msg, color = palette.primary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                     Text(
-                        text = msg,
-                        color = palette.primary,
-                        fontSize = 12.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "OK",
+                        "OK",
                         color = palette.success,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -265,7 +228,6 @@ fun FileManagerScreen(
                 }
             }
 
-            // Paste bar if clipboard has files
             if (clipboardPaths.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -275,10 +237,8 @@ fun FileManagerScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.warning, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "${clipboardPaths.size} item(s) ready to ${if (clipboardIsMove) "Move" else "Copy"}",
+                        text = "${clipboardPaths.size} ready to ${if (clipboardIsMove) "Move" else "Copy"}",
                         color = palette.primary,
                         fontSize = 12.sp,
                         modifier = Modifier.weight(1f)
@@ -302,12 +262,11 @@ fun FileManagerScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
                     ) {
-                        Text("Paste Here", fontSize = 12.sp)
+                        Text("Paste", fontSize = 12.sp)
                     }
                 }
             }
 
-            // Multi-select action bar
             if (selectedPaths.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -315,35 +274,34 @@ fun FileManagerScreen(
                         .fillMaxWidth()
                         .premiumGlassCard(cornerRadius = 12.dp, activeGlow = true, accentColor = palette.accent)
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = "${selectedPaths.size} sel",
                         color = palette.primary,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        fontWeight = FontWeight.Bold
                     )
-                    ActionChip(Icons.Default.ContentCopy, "Copy", palette.primary) {
+                    ActionTextChip("Copy", palette.primary) {
                         clipboardPaths = selectedPaths.toList()
                         clipboardIsMove = false
                         selectedPaths = emptySet()
                     }
-                    ActionChip(Icons.Default.DriveFileMove, "Move", palette.primary) {
+                    ActionTextChip("Move", palette.primary) {
                         clipboardPaths = selectedPaths.toList()
                         clipboardIsMove = true
                         selectedPaths = emptySet()
                     }
-                    ActionChip(Icons.Default.FolderZip, "Zip", palette.success) {
+                    ActionTextChip("Zip", palette.success) {
                         zipNameInput = "friday_${System.currentTimeMillis() % 10000}.zip"
                         showZipDialog = true
                     }
                     if (selectedPaths.size == 1) {
                         val sole = items.firstOrNull { it.absolutePath == selectedPaths.first() }
                         if (sole?.isZip == true) {
-                            ActionChip(Icons.Default.Archive, "Unzip", palette.warning) {
+                            ActionTextChip("Unzip", palette.warning) {
                                 scope.launch {
                                     isBusy = true
                                     val zipFile = File(sole.absolutePath)
@@ -357,11 +315,11 @@ fun FileManagerScreen(
                                 }
                             }
                         }
-                        ActionChip(Icons.Default.Edit, "Rename", palette.primary) {
+                        ActionTextChip("Rename", palette.primary) {
                             renameInput = sole?.name.orEmpty()
                             showRenameDialog = true
                         }
-                        ActionChip(Icons.Default.Info, "Info", palette.cyan) {
+                        ActionTextChip("Info", palette.cyan) {
                             sole?.let { item ->
                                 scope.launch {
                                     infoProps = withContext(Dispatchers.IO) { fileOps.getProperties(File(item.absolutePath), true) }
@@ -369,13 +327,13 @@ fun FileManagerScreen(
                             }
                         }
                     }
-                    ActionChip(Icons.Default.Share, "Share", palette.primary) {
+                    ActionTextChip("Share", palette.primary) {
                         val files = selectedPaths.map { File(it) }
                         if (!fileOps.shareFiles(files)) {
                             statusMessage = "Selected items share nahi ho sake."
                         }
                     }
-                    ActionChip(Icons.Default.Delete, "Delete", palette.error) {
+                    ActionTextChip("Delete", palette.error) {
                         showDeleteConfirm = true
                     }
                 }
@@ -389,11 +347,7 @@ fun FileManagerScreen(
                 }
             } else if (items.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Folder khaali hai ya koi match nahi mila.",
-                        color = palette.textMuted,
-                        fontSize = 13.sp
-                    )
+                    Text("Folder khaali hai ya koi match nahi mila.", color = palette.textMuted, fontSize = 13.sp)
                 }
             } else {
                 LazyColumn(
@@ -435,7 +389,7 @@ fun FileManagerScreen(
                 .align(Alignment.BottomEnd)
                 .padding(20.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "New Folder")
+            Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
     }
 
@@ -615,17 +569,31 @@ fun FileManagerScreen(
 }
 
 @Composable
-private fun ActionChip(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
-    Row(
+private fun HeaderBadge(symbol: String, tint: Color, onClick: () -> Unit) {
+    val palette = LocalJarvisPalette.current
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(palette.surfaceVariant)
+            .border(1.dp, palette.divider, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = tint, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun ActionTextChip(label: String, tint: Color, onClick: () -> Unit) {
+    Box(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
+            .background(tint.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -637,12 +605,12 @@ private fun FileRowCard(
     onToggleSelect: () -> Unit
 ) {
     val palette = LocalJarvisPalette.current
-    val icon = when {
-        item.isDirectory -> Icons.Default.Folder
-        item.isZip -> Icons.Default.FolderZip
-        item.mimeType.startsWith("image/") -> Icons.Default.Image
-        item.mimeType.startsWith("video/") -> Icons.Default.VideoFile
-        else -> Icons.Default.Description
+    val badge = when {
+        item.isDirectory -> "DIR"
+        item.isZip -> "ZIP"
+        item.mimeType.startsWith("image/") -> "IMG"
+        item.mimeType.startsWith("video/") -> "VID"
+        else -> item.extension.take(3).uppercase().ifEmpty { "FIL" }
     }
     val tint = when {
         item.isDirectory -> palette.warning
@@ -667,11 +635,11 @@ private fun FileRowCard(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .clip(CircleShape)
+                .clip(RoundedCornerShape(10.dp))
                 .background(tint.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Text(badge, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -688,19 +656,18 @@ private fun FileRowCard(
             } else {
                 FileOperationsEngine.formatBytes(item.sizeBytes) + if (item.extension.isNotEmpty()) " · ${item.extension.uppercase()}" else ""
             }
-            Text(
-                text = meta,
-                color = palette.textMuted,
-                fontSize = 11.sp
-            )
+            Text(text = meta, color = palette.textMuted, fontSize = 11.sp)
         }
-        IconButton(onClick = onToggleSelect, modifier = Modifier.size(32.dp)) {
-            Icon(
-                imageVector = Icons.Default.CheckCircle,
-                contentDescription = "Select",
-                tint = if (isSelected) palette.accent else palette.divider,
-                modifier = Modifier.size(20.dp)
-            )
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (isSelected) palette.accent else Color.Transparent)
+                .border(1.5.dp, if (isSelected) palette.accent else palette.divider, CircleShape)
+                .clickable(onClick = onToggleSelect),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isSelected) Text("✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

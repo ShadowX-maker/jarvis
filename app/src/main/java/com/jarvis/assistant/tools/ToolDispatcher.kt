@@ -453,10 +453,13 @@ class ToolDispatcher(
             "unzip_file" -> {
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
                 val zipFile = ops.resolveTarget(args.str("zip_path_or_name"))
-                    ?: return@dispatch JsonObject().apply { addProperty("success", false); addProperty("message", "Zip file nahi mili.") }
-                val destName = args.str("destination_folder").ifBlank { zipFile.nameWithoutExtension }
-                val destDir = java.io.File(zipFile.parentFile ?: ops.resolveDirectory("Download"), destName)
-                com.jarvis.assistant.system.filemanager.SafeArchiveEngine.extractArchive(zipFile, destDir).toJson()
+                if (zipFile == null) {
+                    JsonObject().apply { addProperty("success", false); addProperty("message", "Zip file nahi mili.") }
+                } else {
+                    val destName = args.str("destination_folder").ifBlank { zipFile.nameWithoutExtension }
+                    val destDir = java.io.File(zipFile.parentFile ?: ops.resolveDirectory("Download"), destName)
+                    com.jarvis.assistant.system.filemanager.SafeArchiveEngine.extractArchive(zipFile, destDir).toJson()
+                }
             }
             "copy_or_move_files" -> {
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
@@ -469,8 +472,11 @@ class ToolDispatcher(
             "rename_file" -> {
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
                 val target = ops.resolveTarget(args.str("target"))
-                    ?: return@dispatch JsonObject().apply { addProperty("success", false); addProperty("message", "File nahi mili.") }
-                ops.renameFile(target, args.str("new_name")).toJson()
+                if (target == null) {
+                    JsonObject().apply { addProperty("success", false); addProperty("message", "File nahi mili.") }
+                } else {
+                    ops.renameFile(target, args.str("new_name")).toJson()
+                }
             }
             "delete_files" -> {
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)
@@ -504,23 +510,32 @@ class ToolDispatcher(
             "convert_photo_to_notes" -> {
                 val item = com.jarvis.assistant.media.gallery.data.GalleryIndexDao.getInstance(appContext)
                     .findByNameOrId(args.str("photo_query"))
-                    ?: return@dispatch JsonObject().apply { addProperty("success", false); addProperty("message", "Photo index mein nahi mila.") }
-                com.jarvis.assistant.media.gallery.agi.NotesToStudyBridge.exportPhotoToNotes(appContext, item).toJson()
+                if (item == null) {
+                    JsonObject().apply { addProperty("success", false); addProperty("message", "Photo index mein nahi mila.") }
+                } else {
+                    com.jarvis.assistant.media.gallery.agi.NotesToStudyBridge.exportPhotoToNotes(appContext, item).toJson()
+                }
             }
             "inspect_photo_exif" -> {
                 val item = com.jarvis.assistant.media.gallery.data.GalleryIndexDao.getInstance(appContext)
                     .findByNameOrId(args.str("photo_query"))
-                    ?: return@dispatch JsonObject().apply { addProperty("success", false); addProperty("message", "Photo index mein nahi mila.") }
-                com.jarvis.assistant.media.gallery.agi.MediaForensicsLens.inspect(appContext, android.net.Uri.parse(item.uri)).toJson()
+                if (item == null) {
+                    JsonObject().apply { addProperty("success", false); addProperty("message", "Photo index mein nahi mila.") }
+                } else {
+                    com.jarvis.assistant.media.gallery.agi.MediaForensicsLens.inspect(appContext, android.net.Uri.parse(item.uri)).toJson()
+                }
             }
             "strip_and_share_photo" -> {
                 val item = com.jarvis.assistant.media.gallery.data.GalleryIndexDao.getInstance(appContext)
                     .findByNameOrId(args.str("photo_query"))
-                    ?: return@dispatch JsonObject().apply { addProperty("success", false); addProperty("message", "Photo index mein nahi mila.") }
-                val res = com.jarvis.assistant.media.gallery.agi.MediaForensicsLens.stripMetadataAndShare(appContext, android.net.Uri.parse(item.uri))
-                JsonObject().apply {
-                    addProperty("success", res.isSuccess)
-                    addProperty("message", if (res.isSuccess) "EXIF stripped & share sheet opened." else "Metadata strip failed.")
+                if (item == null) {
+                    JsonObject().apply { addProperty("success", false); addProperty("message", "Photo index mein nahi mila.") }
+                } else {
+                    val res = com.jarvis.assistant.media.gallery.agi.MediaForensicsLens.stripMetadataAndShare(appContext, android.net.Uri.parse(item.uri))
+                    JsonObject().apply {
+                        addProperty("success", res.isSuccess)
+                        addProperty("message", if (res.isSuccess) "EXIF stripped & share sheet opened." else "Metadata strip failed.")
+                    }
                 }
             }
             "get_monthly_receipts" -> com.jarvis.assistant.media.gallery.agi.ReceiptExpenseExtractor.getMonthlySummaryJson(appContext, args.str("month"))
@@ -542,8 +557,11 @@ class ToolDispatcher(
                 val catName = args.str("category").uppercase()
                 val plan = com.jarvis.assistant.system.storage.DuplicateAndBloatEngine.buildSafeCleanupPlan()
                 val match = plan.firstOrNull { it.category.name.equals(catName, true) || it.category.displayName.contains(catName, true) }
-                    ?: return@dispatch JsonObject().apply { addProperty("success", false); addProperty("message", "Cleanup category '$catName' mein koi file nahi mili.") }
-                com.jarvis.assistant.system.storage.SafeCleanupExecutor.execute(appContext, match, userConfirmed = args.bool("user_confirmed", false)).toJson()
+                if (match == null) {
+                    JsonObject().apply { addProperty("success", false); addProperty("message", "Cleanup category '$catName' mein koi file nahi mili.") }
+                } else {
+                    com.jarvis.assistant.system.storage.SafeCleanupExecutor.execute(appContext, match, userConfirmed = args.bool("user_confirmed", false)).toJson()
+                }
             }
             "find_cold_apps" -> com.jarvis.assistant.system.storage.agi.StorageRoiRanker.findColdApps(appContext).toJson()
             "find_dev_junk" -> com.jarvis.assistant.system.storage.agi.DevJunkCleaner.scan().toJson()
