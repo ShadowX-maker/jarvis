@@ -129,7 +129,10 @@ class MainActivity : ComponentActivity() {
         ROUTINES,
         NOTIFICATIONS_HUB,
         THEME_SELECTOR,
-        AGI_HUB
+        AGI_HUB,
+        FILE_MANAGER,
+        SMART_GALLERY,
+        STORAGE_BRAIN
     }
 
     private lateinit var controller: JarvisController
@@ -211,6 +214,7 @@ class MainActivity : ComponentActivity() {
         val contextVm = ContextRulesViewModel.getInstance(applicationContext)
         ClipboardAutoClearService.start(applicationContext, securityVm)
         com.jarvis.assistant.security.sovereign.CyberDefenseJobService.scheduleIfNeeded(applicationContext)
+        com.jarvis.assistant.system.storage.MediaStorageIndexJobService.schedule(applicationContext)
         Thread {
             runCatching { com.jarvis.assistant.documents.DocumentStorage.loadExistingFromDisk(applicationContext) }
             runCatching {
@@ -349,6 +353,7 @@ class MainActivity : ComponentActivity() {
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE, Route.THEME_SELECTOR -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.AGI_HUB -> Route.HOME
+                        Route.FILE_MANAGER, Route.SMART_GALLERY, Route.STORAGE_BRAIN -> Route.AGI_HUB
                         Route.MEMORY_VAULT -> Route.MEMORY
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
                         Route.SPLASH, Route.HOME -> Route.HOME
@@ -644,7 +649,23 @@ class MainActivity : ComponentActivity() {
                             Route.AGI_HUB -> com.jarvis.assistant.agi.ui.AgiCommandHubScreen(
                                 onRunWorkflow = { tplId -> controller.runWorkflowTemplate(tplId) },
                                 onIndexRag = { controller.indexPersonalRagNow() },
-                                onBack = { route = Route.HOME }
+                                onBack = { route = Route.HOME },
+                                onOpenFileManager = { route = Route.FILE_MANAGER },
+                                onOpenSmartGallery = { route = Route.SMART_GALLERY },
+                                onOpenStorageBrain = { route = Route.STORAGE_BRAIN }
+                            )
+
+                            Route.FILE_MANAGER -> com.jarvis.assistant.system.filemanager.ui.FileManagerScreen(
+                                onBack = { route = Route.AGI_HUB }
+                            )
+
+                            Route.SMART_GALLERY -> com.jarvis.assistant.media.gallery.ui.SmartGalleryScreen(
+                                onBack = { route = Route.AGI_HUB }
+                            )
+
+                            Route.STORAGE_BRAIN -> com.jarvis.assistant.system.storage.ui.StorageBrainScreen(
+                                onBack = { route = Route.AGI_HUB },
+                                onOpenFileManager = { route = Route.FILE_MANAGER }
                             )
 
                             Route.SKILLS -> SkillsView(

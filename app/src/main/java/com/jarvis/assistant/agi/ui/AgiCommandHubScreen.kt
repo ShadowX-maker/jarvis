@@ -59,7 +59,10 @@ import java.util.Locale
 fun AgiCommandHubScreen(
     onRunWorkflow: (String) -> Unit,
     onIndexRag: () -> Int,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenFileManager: () -> Unit = {},
+    onOpenSmartGallery: () -> Unit = {},
+    onOpenStorageBrain: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val palette = LocalJarvisPalette.current
@@ -293,6 +296,33 @@ fun AgiCommandHubScreen(
             }
             val topCat = monthExpenses.groupBy { it.category }.maxByOrNull { e -> e.value.sumOf { it.amountInr } }?.key ?: "—"
             Text(topCat.uppercase(Locale.US), style = JarvisTypography.statusMono.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold), color = palette.cyan)
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        SectionLabel("FILES · GALLERY · STORAGE (v9.9)")
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            MetricPill(
+                label = "FILE MGR",
+                value = "Zip / Ops",
+                tint = palette.warning,
+                modifier = Modifier.weight(1f).clickable { onOpenFileManager() }
+            )
+            MetricPill(
+                label = "GALLERY",
+                value = "EXIF / OCR",
+                tint = palette.cyan,
+                modifier = Modifier.weight(1f).clickable { onOpenSmartGallery() }
+            )
+            MetricPill(
+                label = "STORAGE",
+                value = "Clean / ROI",
+                tint = palette.success,
+                modifier = Modifier.weight(1f).clickable { onOpenStorageBrain() }
+            )
         }
 
         Spacer(modifier = Modifier.height(24.dp))

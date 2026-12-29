@@ -1085,6 +1085,148 @@ object ToolDeclarations {
             add(decl("run_threat_hunt", "Run hypothesis-driven local threat hunting (H1-H3) over recent security logs."))
             add(decl("explain_last_decision", "Explain the most recent autonomous security block or scope restriction from DecisionAuditTrail."))
 
+            // --- v9.9 Autonomous File Manager & Archive Engine ---
+            add(
+                decl(
+                    "create_folder",
+                    "Create a folder (supports nested paths) inside Documents/Download/etc.",
+                    props = mapOf(
+                        "path_or_name" to prop("string", "Folder name or relative nested path"),
+                        "parent_dir" to prop("string", "Parent directory alias (default: Documents)")
+                    ),
+                    required = listOf("path_or_name")
+                )
+            )
+            add(
+                decl(
+                    "zip_files",
+                    "Compress one or more files/folders into a .zip archive.",
+                    props = mapOf(
+                        "targets" to stringArrayProp("File names or paths to zip"),
+                        "output_zip_name" to prop("string", "Output zip filename")
+                    ),
+                    required = listOf("targets", "output_zip_name")
+                )
+            )
+            add(
+                decl(
+                    "unzip_file",
+                    "Safely extract a .zip archive (Zip-Slip & Zip-Bomb protected).",
+                    props = mapOf(
+                        "zip_path_or_name" to prop("string", "Zip file name or absolute path"),
+                        "destination_folder" to prop("string", "Target folder name or path (optional)")
+                    ),
+                    required = listOf("zip_path_or_name")
+                )
+            )
+            add(
+                decl(
+                    "copy_or_move_files",
+                    "Copy or move files to a destination folder.",
+                    props = mapOf(
+                        "targets" to stringArrayProp("File names or paths"),
+                        "destination_folder" to prop("string", "Destination folder alias or path"),
+                        "mode" to prop("string", "copy or move", listOf("copy", "move")),
+                        "user_confirmed" to prop("boolean", "True only if user confirmed overwrite")
+                    ),
+                    required = listOf("targets", "destination_folder")
+                )
+            )
+            add(
+                decl(
+                    "rename_file",
+                    "Rename a file or folder.",
+                    props = mapOf(
+                        "target" to prop("string", "Current file name or path"),
+                        "new_name" to prop("string", "New file name")
+                    ),
+                    required = listOf("target", "new_name")
+                )
+            )
+            add(
+                decl(
+                    "delete_files",
+                    "Safely delete files. STRICTLY blocked unless user_confirmed=true.",
+                    props = mapOf(
+                        "targets" to stringArrayProp("File names or paths to delete"),
+                        "user_confirmed" to prop("boolean", "MUST be true only after explicit user confirmation")
+                    ),
+                    required = listOf("targets")
+                )
+            )
+            add(
+                decl(
+                    "organize_folder",
+                    "Preview or apply smart clutter sorting (PDFs, Images, APKs, Archives, Videos, Code).",
+                    props = mapOf(
+                        "folder" to prop("string", "Folder alias or path (default: Download)"),
+                        "preview_only" to prop("boolean", "True for dry-run preview (default: true)")
+                    )
+                )
+            )
+
+            // --- v9.9 Smart Gallery Brain & Forensics ---
+            add(
+                decl(
+                    "search_gallery",
+                    "Offline semantic Hinglish/English search over indexed photos/screenshots.",
+                    props = mapOf(
+                        "query" to prop("string", "Natural query like 'kal wala screenshot' or 'bill'"),
+                        "limit" to prop("integer", "Max results (default: 6)")
+                    ),
+                    required = listOf("query")
+                )
+            )
+            add(decl("find_gallery_cleanup", "Find duplicate burst shots, blurry photos, and sensitive screenshots offline."))
+            add(
+                decl(
+                    "convert_photo_to_notes",
+                    "Convert OCR text from a whiteboard/notes photo into Markdown study notes.",
+                    props = mapOf("photo_query" to prop("string", "Photo name, id, or keyword")),
+                    required = listOf("photo_query")
+                )
+            )
+            add(
+                decl(
+                    "inspect_photo_exif",
+                    "Inspect photo EXIF metadata (camera, editor tag, GPS leak check).",
+                    props = mapOf("photo_query" to prop("string", "Photo name, id, or keyword")),
+                    required = listOf("photo_query")
+                )
+            )
+            add(
+                decl(
+                    "strip_and_share_photo",
+                    "Strip GPS/device EXIF metadata from a photo and open share sheet.",
+                    props = mapOf("photo_query" to prop("string", "Photo name, id, or keyword")),
+                    required = listOf("photo_query")
+                )
+            )
+            add(
+                decl(
+                    "get_monthly_receipts",
+                    "Summarize extracted payment receipts & bills from the local expense ledger.",
+                    props = mapOf("month" to prop("string", "Optional month label"))
+                )
+            )
+
+            // --- v9.9 Autonomous Storage Brain & Optimizer ---
+            add(decl("analyze_storage", "Analyze device free/used storage breakdown and forecast days until low space."))
+            add(decl("plan_safe_cleanup", "Build a confirm-gated safe cleanup plan (APKs, exact duplicates, junk, old downloads)."))
+            add(
+                decl(
+                    "execute_cleanup",
+                    "Execute a safe cleanup category. STRICTLY requires user_confirmed=true.",
+                    props = mapOf(
+                        "category" to prop("string", "Cleanup category name"),
+                        "user_confirmed" to prop("boolean", "MUST be true only after explicit user confirmation")
+                    ),
+                    required = listOf("category")
+                )
+            )
+            add(decl("find_cold_apps", "Rank large user apps unused for 30+ days (Storage ROI)."))
+            add(decl("find_dev_junk", "Scan leftover .apk, .log, .tmp, and partial download junk safely."))
+
             add(
                 decl(
                     "get_active_context_mode",
