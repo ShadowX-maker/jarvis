@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -382,6 +383,12 @@ class MainActivity : ComponentActivity() {
             JarvisTheme(themeId = activeThemeId) {
                 com.jarvis.assistant.ui.responsive.FridayScaledContent {
                     Box(modifier = Modifier.fillMaxSize()) {
+                    com.jarvis.assistant.ui.components.SkydiveStatusPill(
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(top = 8.dp)
+                    )
                     AnimatedContent(
                         targetState = route,
                         transitionSpec = {
