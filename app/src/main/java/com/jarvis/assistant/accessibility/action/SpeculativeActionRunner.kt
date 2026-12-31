@@ -17,7 +17,8 @@ import kotlin.coroutines.coroutineContext
 object SpeculativeActionRunner {
 
     private val DESTRUCTIVE_LABELS = setOf(
-        "delete", "uninstall", "pay", "pay now", "send", "transfer", "confirm booking", "book now", "erase"
+        "delete", "uninstall", "pay", "pay now", "place order", "checkout",
+        "send", "transfer", "confirm booking", "book now", "erase", "₹"
     )
 
     data class ChainStep(
@@ -48,11 +49,11 @@ object SpeculativeActionRunner {
     private val _status = MutableStateFlow(ChainStatus())
     val status: StateFlow<ChainStatus> = _status.asStateFlow()
 
-    @Volatile
-    private var cancelRequested = false
+    private val _cancelRequested = MutableStateFlow(false)
+    val cancelRequestedFlow: StateFlow<Boolean> = _cancelRequested.asStateFlow()
 
     fun requestCancel() {
-        cancelRequested = true
+        _cancelRequested.value = true
         _status.value = _status.value.copy(active = false, lastMessage = "Cancelled by Boss")
     }
 
@@ -63,17 +64,19 @@ object SpeculativeActionRunner {
 
     /**
      * Execute a bounded local action chain (`max 4` steps).
-     * Aborts immediately on destructive target, unexpected cancellation, or 2 consecutive stalls.
+     * Aborts immediately on destructive/payment target (unless [userConfirmed] is true),
+     * cancellation via [cancelRequestedFlow], or 2 consecutive stalls.
      */
     suspend fun runChain(
         goal: String,
         steps: List<ChainStep>,
         allowVisionFallback: Boolean = true,
         escalator: DiffStallEscalator = DiffStallEscalator(),
+        userConfirmed: Boolean = false,
         stepExecutor: suspend (ChainStep) -> Boolean,
         screenUnchangedCheck: suspend () -> Boolean = { false }
     ): ChainResult {
-        cancelRequested = false
+        _cancelRequested.value = false
         val bounded = steps.take(4)
         if (bounded.isEmpty()) {
             return ChainResult(false, 0, 0, false, false, "Koi UI steps provide nahi kiye gaye.")
@@ -92,12 +95,12 @@ object SpeculativeActionRunner {
         var executed = 0
         for ((index, step) in bounded.withIndex()) {
             coroutineContext.ensureActive()
-            if (cancelRequested) {
+            if (_cancelRequested.value) {
                 _status.value = ChainStatus(active = false, goal = goal, currentStep = executed, totalSteps = bounded.size, mode = "LOCAL", lastMessage = "Cancelled")
                 return ChainResult(false, executed, bounded.size, false, false, "UI chain cancelled by user.")
             }
 
-            if (step.requiresConfirmation || isDestructiveLabel(step.targetLabel)) {
+            if (!userConfirmed && (step.requiresConfirmation || isDestructiveLabel(step.targetLabel))) {
                 _status.value = ChainStatus(active = false, goal = goal, currentStep = executed, totalSteps = bounded.size, mode = "LOCAL", lastMessage = "Paused: confirmation needed")
                 return ChainResult(
                     completed = false,

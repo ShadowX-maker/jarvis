@@ -577,8 +577,10 @@ class ToolDispatcher(
             }
             "run_ui_chain" -> {
                 val goal = args.str("goal")
-                val hints = args.stringList("steps_hint").take(4)
+                val rawSteps = args.stringList("steps").ifEmpty { args.stringList("steps_hint") }.take(4)
+                val targetPkg = args.str("target_package").trim()
                 val allowVision = args.bool("allow_vision_fallback", true)
+                val userConfirmed = args.bool("user_confirmed", false)
                 val service = com.jarvis.assistant.service.JarvisAccessibilityService.instance
                 if (service == null) {
                     JsonObject().apply {
@@ -587,113 +589,147 @@ class ToolDispatcher(
                         addProperty("message", "Accessibility Service ON nahi hai. Settings → Accessibility → F.R.I.D.A.Y. ON karein.")
                     }
                 } else {
-                    val fgPkg = service.currentForegroundPackage()
-                    if (com.jarvis.assistant.tools.BlockedApps.isBlockedAppOrPackage(fgPkg)) {
+                    if (targetPkg.isNotBlank() && com.jarvis.assistant.tools.BlockedApps.isBlockedAppOrPackage(targetPkg)) {
                         JsonObject().apply {
                             addProperty("completed", false)
                             addProperty("blocked_by_safety", true)
-                            addProperty("message", "Blocked/sensitive app ($fgPkg) foreground mein hai — Skydive paused for safety.")
+                            addProperty("message", "Blocked/sensitive target app ($targetPkg) — Skydive refused for safety.")
                         }
                     } else {
-                        val steps = hints.map { raw ->
-                            val clean = raw.trim()
-                            when {
-                                clean.startsWith("type:", true) -> {
-                                    val body = clean.substringAfter(":")
-                                    val label = body.substringBefore("=").trim()
-                                    val text = body.substringAfter("=", "").trim()
-                                    com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("type", label, text)
-                                }
-                                clean.startsWith("scroll:", true) ->
-                                    com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("scroll", clean.substringAfter(":").trim())
-                                clean.startsWith("tap:", true) ->
-                                    com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("tap", clean.substringAfter(":").trim())
-                                clean.equals("back", true) ->
-                                    com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("back", "back")
-                                clean.equals("home", true) ->
-                                    com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("home", "home")
-                                else ->
-                                    com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("tap", clean)
-                            }
-                        }
-                        val blockedHit = steps.firstOrNull {
-                            com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.isDestructiveLabel(it.targetLabel)
-                        }
-                        if (blockedHit != null) {
+                        val fgPkg = service.currentForegroundPackage()
+                        if (com.jarvis.assistant.tools.BlockedApps.isBlockedAppOrPackage(fgPkg)) {
                             JsonObject().apply {
                                 addProperty("completed", false)
                                 addProperty("blocked_by_safety", true)
-                                addProperty("message", "Safety gate blocked destructive step '${blockedHit.targetLabel}'. Boss confirmation required.")
+                                addProperty("message", "Blocked/sensitive app ($fgPkg) foreground mein hai — Skydive paused for safety.")
                             }
                         } else {
-                            val result = kotlinx.coroutines.runBlocking {
-                                com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.runChain(
-                                goal = goal,
-                                steps = steps,
-                                allowVisionFallback = allowVision,
-                                stepExecutor = { step ->
-                                    val curPkg = service.currentForegroundPackage()
-                                    if (com.jarvis.assistant.tools.BlockedApps.isBlockedAppOrPackage(curPkg)) {
-                                        false
-                                    } else {
-                                        com.jarvis.assistant.accessibility.macros.MacroSequenceLearner.recordStep(step.actionType, step.targetLabel)
-                                        when (step.actionType) {
-                                            "back" -> {
-                                                val ok = service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                                                if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 900L)
-                                                ok
-                                            }
-                                            "home" -> {
-                                                val ok = service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
-                                                if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 900L)
-                                                ok
-                                            }
-                                            "scroll" -> {
-                                                val dm = appContext.resources.displayMetrics
-                                                val cx = dm.widthPixels * 0.5f
-                                                val up = step.targetLabel.equals("up", true)
-                                                val sy = if (up) dm.heightPixels * 0.30f else dm.heightPixels * 0.72f
-                                                val ey = if (up) dm.heightPixels * 0.72f else dm.heightPixels * 0.30f
-                                                val ok = com.jarvis.assistant.accessibility.action.ActionExecutor.dispatchCurvedSwipe(service, cx, sy, cx, ey)
-                                                if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 900L)
-                                                ok
-                                            }
-                                            "type" -> {
-                                                val node = com.jarvis.assistant.accessibility.action.ActionExecutor.relocateNodeByLabel(
-                                                    service.rootInActiveWindow, 0, step.targetLabel
-                                                )
-                                                if (node == null) false else {
-                                                    val bundle = android.os.Bundle().apply {
-                                                        putCharSequence(
-                                                            android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                                                            step.value
-                                                        )
-                                                    }
-                                                    val ok = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, bundle)
-                                                    if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 800L)
-                                                    ok
-                                                }
-                                            }
-                                            else -> {
-                                                val node = com.jarvis.assistant.accessibility.action.ActionExecutor.relocateNodeByLabel(
-                                                    service.rootInActiveWindow, 0, step.targetLabel
-                                                )
-                                                if (node == null) false else {
-                                                    com.jarvis.assistant.accessibility.action.ActionExecutor.performMultiStrategyTap(service, node)
-                                                }
-                                            }
-                                        }
+                            if (targetPkg.isNotBlank() && !fgPkg.equals(targetPkg, ignoreCase = true)) {
+                                runCatching {
+                                    appContext.packageManager.getLaunchIntentForPackage(targetPkg)?.let { intent ->
+                                        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        appContext.startActivity(intent)
                                     }
                                 }
-                            )
+                                com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(250L, 1200L)
                             }
-                            JsonObject().apply {
-                                addProperty("completed", result.completed)
-                                addProperty("executed_steps", result.executedSteps)
-                                addProperty("total_steps", result.totalSteps)
-                                addProperty("needs_vision_escalation", result.needsVisionEscalation)
-                                addProperty("blocked_by_safety", result.blockedBySafety)
-                                addProperty("message", result.message)
+                            val steps = rawSteps.map { raw ->
+                                val clean = raw.trim()
+                                when {
+                                    clean.startsWith("type:", true) -> {
+                                        val body = clean.substringAfter(":")
+                                        val label = body.substringBefore("=").trim()
+                                        val text = body.substringAfter("=", "").trim()
+                                        com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("type", label, text)
+                                    }
+                                    clean.startsWith("scroll:", true) ->
+                                        com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("scroll", clean.substringAfter(":").trim())
+                                    clean.startsWith("tap:", true) ->
+                                        com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("tap", clean.substringAfter(":").trim())
+                                    clean.equals("back", true) ->
+                                        com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("back", "back")
+                                    clean.equals("home", true) ->
+                                        com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("home", "home")
+                                    else ->
+                                        com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.ChainStep("tap", clean)
+                                }
+                            }
+                            val blockedHit = if (userConfirmed) null else steps.firstOrNull {
+                                com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.isDestructiveLabel(it.targetLabel)
+                            }
+                            if (blockedHit != null) {
+                                JsonObject().apply {
+                                    addProperty("completed", false)
+                                    addProperty("blocked_by_safety", true)
+                                    addProperty("message", "Safety gate blocked destructive/payment step '${blockedHit.targetLabel}'. Boss confirmation (user_confirmed=true) required.")
+                                }
+                            } else {
+                                var preHash = 0
+                                var latestSnap = com.jarvis.assistant.accessibility.perception.ScreenInspector.inspect(service)
+                                com.jarvis.assistant.accessibility.perception.ScreenWorkingMemory.record(
+                                    latestSnap.packageName, latestSnap.compactSummary, latestSnap.screenHash
+                                )
+                                val result = kotlinx.coroutines.runBlocking {
+                                    com.jarvis.assistant.accessibility.action.SpeculativeActionRunner.runChain(
+                                        goal = goal,
+                                        steps = steps,
+                                        allowVisionFallback = allowVision,
+                                        userConfirmed = userConfirmed,
+                                        stepExecutor = { step ->
+                                            val curPkg = service.currentForegroundPackage()
+                                            if (com.jarvis.assistant.tools.BlockedApps.isBlockedAppOrPackage(curPkg)) {
+                                                false
+                                            } else {
+                                                preHash = com.jarvis.assistant.accessibility.perception.ScreenInspector.inspect(service).screenHash
+                                                com.jarvis.assistant.accessibility.macros.MacroSequenceLearner.recordStep(step.actionType, step.targetLabel)
+                                                when (step.actionType) {
+                                                    "back" -> {
+                                                        val ok = service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                                                        if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 900L)
+                                                        ok
+                                                    }
+                                                    "home" -> {
+                                                        val ok = service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+                                                        if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 900L)
+                                                        ok
+                                                    }
+                                                    "scroll" -> {
+                                                        val dm = appContext.resources.displayMetrics
+                                                        val cx = dm.widthPixels * 0.5f
+                                                        val up = step.targetLabel.equals("up", true)
+                                                        val sy = if (up) dm.heightPixels * 0.30f else dm.heightPixels * 0.72f
+                                                        val ey = if (up) dm.heightPixels * 0.72f else dm.heightPixels * 0.30f
+                                                        val ok = com.jarvis.assistant.accessibility.action.ActionExecutor.dispatchCurvedSwipe(service, cx, sy, cx, ey)
+                                                        if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 900L)
+                                                        ok
+                                                    }
+                                                    "type" -> {
+                                                        val node = com.jarvis.assistant.accessibility.action.ActionExecutor.relocateNodeByLabel(
+                                                            service.rootInActiveWindow, 0, step.targetLabel
+                                                        )
+                                                        if (node == null) false else {
+                                                            val bundle = android.os.Bundle().apply {
+                                                                putCharSequence(
+                                                                    android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                                                                    step.value
+                                                                )
+                                                            }
+                                                            val ok = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, bundle)
+                                                            if (ok) com.jarvis.assistant.accessibility.action.UiSettler.waitForQuiet(180L, 800L)
+                                                            ok
+                                                        }
+                                                    }
+                                                    else -> {
+                                                        val node = com.jarvis.assistant.accessibility.action.ActionExecutor.relocateNodeByLabel(
+                                                            service.rootInActiveWindow, 0, step.targetLabel
+                                                        )
+                                                        if (node == null) false else {
+                                                            com.jarvis.assistant.accessibility.action.ActionExecutor.performMultiStrategyTap(service, node)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        screenUnchangedCheck = {
+                                            latestSnap = com.jarvis.assistant.accessibility.perception.ScreenInspector.inspect(service)
+                                            com.jarvis.assistant.accessibility.perception.ScreenWorkingMemory.record(
+                                                latestSnap.packageName, latestSnap.compactSummary, latestSnap.screenHash
+                                            )
+                                            preHash != 0 && latestSnap.screenHash == preHash
+                                        }
+                                    )
+                                }
+                                JsonObject().apply {
+                                    addProperty("completed", result.completed)
+                                    addProperty("executed_steps", result.executedSteps)
+                                    addProperty("total_steps", result.totalSteps)
+                                    addProperty("needs_vision_escalation", result.needsVisionEscalation)
+                                    addProperty("blocked_by_safety", result.blockedBySafety)
+                                    addProperty("screen_hash", latestSnap.screenHash)
+                                    addProperty("node_count", latestSnap.nodes.size)
+                                    addProperty("final_screen_summary", latestSnap.compactSummary)
+                                    addProperty("message", result.message)
+                                }
                             }
                         }
                     }

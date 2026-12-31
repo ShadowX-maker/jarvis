@@ -1278,11 +1278,14 @@ object ToolDeclarations {
             add(
                 decl(
                     "run_ui_chain",
-                    "Run fast Skydive local UI action chain (2-4 steps) with safety gates and optional Vision stall fallback.",
+                    "Run fast Skydive local UI action chain (max 4 steps) with BlockedApps guard, destructive-label guard, ScreenInspector diffing, and Vision stall fallback.",
                     props = mapOf(
                         "goal" to prop("string", "High-level UI goal"),
-                        "steps_hint" to stringArrayProp("Short predictable step labels (max 4)"),
-                        "allow_vision_fallback" to prop("boolean", "Escalate to low-res Vision after 2 stalls (default: true)")
+                        "steps" to stringArrayProp("Ordered step commands: tap:<label>, type:<label>=<text>, scroll:up|down, back, home (max 4)"),
+                        "steps_hint" to stringArrayProp("Alias for steps (backward-compatible)"),
+                        "target_package" to prop("string", "Optional target app package to verify or launch"),
+                        "allow_vision_fallback" to prop("boolean", "Escalate to low-res Vision after 2 stalls (default: true)"),
+                        "user_confirmed" to prop("boolean", "MUST be true before tapping destructive/payment labels (Pay, Place Order, Checkout, Delete, Uninstall, Send, ₹)")
                     ),
                     required = listOf("goal")
                 )

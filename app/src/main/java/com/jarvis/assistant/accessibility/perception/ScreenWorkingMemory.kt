@@ -13,23 +13,31 @@ object ScreenWorkingMemory {
     data class ScreenSnapshot(
         val packageName: String,
         val compactSummary: String,
-        val timestampMs: Long = System.currentTimeMillis()
+        val timestampMs: Long = System.currentTimeMillis(),
+        val screenHash: Int = 0
     )
 
     private val history = ArrayDeque<ScreenSnapshot>(MAX_SCREENS)
 
     @Synchronized
-    fun record(packageName: String, compactSummary: String) {
+    fun record(packageName: String, compactSummary: String, screenHash: Int = 0) {
         val clean = compactSummary.trim().take(1200)
         if (clean.isEmpty()) return
-        if (history.isNotEmpty() && history.first.compactSummary == clean && history.first.packageName == packageName) {
+        if (history.isNotEmpty() && history.first.compactSummary == clean && history.first.packageName == packageName && history.first.screenHash == screenHash) {
             return
         }
         if (history.size >= MAX_SCREENS) {
             history.removeLast()
         }
-        history.addFirst(ScreenSnapshot(packageName, clean))
+        history.addFirst(ScreenSnapshot(packageName, clean, System.currentTimeMillis(), screenHash))
     }
+
+    @Synchronized
+    fun lastHash(): Int? = history.firstOrNull()?.screenHash
+
+    @Synchronized
+    fun hasVisitedHash(hash: Int): Boolean =
+        hash != 0 && history.any { it.screenHash == hash }
 
     @Synchronized
     fun getRecent(limit: Int = MAX_SCREENS): List<ScreenSnapshot> =
