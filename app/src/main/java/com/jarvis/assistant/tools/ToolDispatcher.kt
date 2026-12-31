@@ -833,6 +833,86 @@ class ToolDispatcher(
                 }
             }
             "v12_improvement_report" -> com.jarvis.assistant.core.v12.ContinuousImprovementCoach.buildReport(appContext)
+            // --- PROJECT PHANTOM (Public-Source Professional OSINT) ---
+            "phantom_investigate" -> {
+                val consent = args.bool("consent_confirmed", false)
+                if (!consent) {
+                    JsonObject().apply {
+                        addProperty("ok", false)
+                        addProperty("error", "consent_required")
+                        addProperty("message", "Confirm public-source professional scope (consent_confirmed=true) before starting PROJECT PHANTOM.")
+                    }
+                } else {
+                    val res = kotlinx.coroutines.runBlocking {
+                        com.jarvis.assistant.phantom.FridayPhantomSupervisor.runInvestigation(
+                            context = appContext,
+                            fullName = args.str("full_name"),
+                            profileUrl = args.str("profile_url"),
+                            organization = args.str("organization"),
+                            role = args.str("role"),
+                            depth = com.jarvis.assistant.phantom.InvestigationDepth.fromString(args.str("depth")),
+                            consentConfirmed = true
+                        )
+                    }
+                    res.fold(
+                        onSuccess = { it.toSummaryJson().apply { addProperty("ok", true) } },
+                        onFailure = { err -> JsonObject().apply { addProperty("ok", false); addProperty("error", err.message.orEmpty()) } }
+                    )
+                }
+            }
+            "phantom_list" -> {
+                val items = com.jarvis.assistant.phantom.PhantomDatabase.getInstance(appContext).listInvestigations()
+                JsonObject().apply {
+                    addProperty("ok", true)
+                    addProperty("count", items.size)
+                    add("investigations", com.google.gson.JsonArray().apply {
+                        items.forEach { inv ->
+                            add(JsonObject().apply {
+                                addProperty("id", inv.id)
+                                addProperty("title", inv.title)
+                                addProperty("depth", inv.depth.name)
+                                addProperty("status", inv.status.name)
+                            })
+                        }
+                    })
+                }
+            }
+            "phantom_ask" -> {
+                val id = args.str("investigation_id")
+                val q = args.str("question")
+                val dossier = com.jarvis.assistant.phantom.PhantomDatabase.getInstance(appContext).loadDossier(id)
+                if (dossier == null) {
+                    JsonObject().apply { addProperty("ok", false); addProperty("error", "Investigation '$id' not found.") }
+                } else {
+                    JsonObject().apply {
+                        addProperty("ok", true)
+                        addProperty("investigation_id", id)
+                        addProperty("answer", com.jarvis.assistant.phantom.FridayPhantomSupervisor.askFriday(dossier, q))
+                    }
+                }
+            }
+            "phantom_export_pdf" -> {
+                val id = args.str("investigation_id")
+                val dossier = com.jarvis.assistant.phantom.PhantomDatabase.getInstance(appContext).loadDossier(id)
+                if (dossier == null) {
+                    JsonObject().apply { addProperty("ok", false); addProperty("error", "Investigation '$id' not found.") }
+                } else {
+                    com.jarvis.assistant.phantom.PhantomReportExporter.exportPdf(appContext, dossier).fold(
+                        onSuccess = { f -> JsonObject().apply { addProperty("ok", true); addProperty("path", f.absolutePath); addProperty("name", f.name) } },
+                        onFailure = { e -> JsonObject().apply { addProperty("ok", false); addProperty("error", e.message.orEmpty()) } }
+                    )
+                }
+            }
+            "phantom_delete" -> {
+                val id = args.str("investigation_id")
+                val confirmed = args.bool("user_confirmed", false)
+                if (!confirmed) {
+                    JsonObject().apply { addProperty("ok", false); addProperty("error", "user_confirmed=true required to delete investigation.") }
+                } else {
+                    com.jarvis.assistant.phantom.PhantomDatabase.getInstance(appContext).deleteInvestigation(id)
+                    JsonObject().apply { addProperty("ok", true); addProperty("deleted_id", id) }
+                }
+            }
             "manage_files" -> {
                 val action = args.str("action").lowercase()
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)

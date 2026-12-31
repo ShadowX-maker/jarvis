@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
         FILE_MANAGER,
         SMART_GALLERY,
         STORAGE_BRAIN,
+        PHANTOM_ROOM,
         HYBRID_CHAT,
         ASSIST_OVERLAY
     }
@@ -366,7 +367,7 @@ class MainActivity : ComponentActivity() {
                         Route.CONNECTED_APPS, Route.TELEMETRY, Route.PROFILE, Route.THEME_SELECTOR -> Route.SETTINGS
                         Route.API_KEY, Route.VOICE_PICKER, Route.USER_NAME, Route.PRIVACY, Route.ACCESSIBILITY_EXPLAINER -> Route.SETTINGS
                         Route.AGI_HUB -> Route.HOME
-                        Route.FILE_MANAGER, Route.SMART_GALLERY, Route.STORAGE_BRAIN -> Route.AGI_HUB
+                        Route.FILE_MANAGER, Route.SMART_GALLERY, Route.STORAGE_BRAIN, Route.PHANTOM_ROOM -> Route.AGI_HUB
                         Route.HYBRID_CHAT, Route.ASSIST_OVERLAY -> Route.HOME
                         Route.MEMORY_VAULT -> Route.MEMORY
                         Route.MEMORY, Route.SKILLS, Route.PROACTIVE, Route.SETTINGS -> Route.HOME
@@ -674,7 +675,8 @@ class MainActivity : ComponentActivity() {
                                 onBack = { route = Route.HOME },
                                 onOpenFileManager = { route = Route.FILE_MANAGER },
                                 onOpenSmartGallery = { route = Route.SMART_GALLERY },
-                                onOpenStorageBrain = { route = Route.STORAGE_BRAIN }
+                                onOpenStorageBrain = { route = Route.STORAGE_BRAIN },
+                                onOpenPhantom = { route = Route.PHANTOM_ROOM }
                             )
 
                             Route.FILE_MANAGER -> com.jarvis.assistant.system.filemanager.ui.FileManagerScreen(
@@ -688,6 +690,10 @@ class MainActivity : ComponentActivity() {
                             Route.STORAGE_BRAIN -> com.jarvis.assistant.system.storage.ui.StorageBrainScreen(
                                 onBack = { route = Route.AGI_HUB },
                                 onOpenFileManager = { route = Route.FILE_MANAGER }
+                            )
+
+                            Route.PHANTOM_ROOM -> com.jarvis.assistant.phantom.ui.IntelligenceRoomScreen(
+                                onBack = { route = Route.AGI_HUB }
                             )
 
                             Route.HYBRID_CHAT -> com.jarvis.assistant.ui.chat.HybridChatScreen(

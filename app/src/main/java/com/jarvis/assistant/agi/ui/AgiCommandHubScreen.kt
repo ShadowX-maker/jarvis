@@ -62,7 +62,8 @@ fun AgiCommandHubScreen(
     onBack: () -> Unit,
     onOpenFileManager: () -> Unit = {},
     onOpenSmartGallery: () -> Unit = {},
-    onOpenStorageBrain: () -> Unit = {}
+    onOpenStorageBrain: () -> Unit = {},
+    onOpenPhantom: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val palette = LocalJarvisPalette.current
@@ -189,6 +190,39 @@ fun AgiCommandHubScreen(
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
+
+        // PROJECT PHANTOM — Intelligence Division Entry Card
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .premiumGlassCard(cornerRadius = 14.dp, activeGlow = true, accentColor = palette.accent)
+                .clickable { onOpenPhantom() }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "PROJECT PHANTOM",
+                    style = JarvisTypography.statusMono.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    color = palette.accent
+                )
+                Text(
+                    text = "Public-Source OSINT Intelligence Room",
+                    style = JarvisTypography.bodySmall,
+                    color = palette.secondary
+                )
+            }
+            Text(
+                text = "OPEN →",
+                color = palette.primary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
 
         // #8 Eco Mode & Efficiency Report Card
         Column(

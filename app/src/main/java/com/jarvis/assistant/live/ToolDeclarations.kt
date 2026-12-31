@@ -1393,6 +1393,53 @@ object ToolDeclarations {
                 )
             )
             add(decl("v12_improvement_report", "Generate top-3 continuous improvement recommendations from SelfLearningEngine failures and live diagnostics."))
+            // --- PROJECT PHANTOM (Public-Source Professional OSINT) ---
+            add(
+                decl(
+                    "phantom_investigate",
+                    "Run a bounded public-source professional OSINT investigation (no private dossiers, no face ID). Requires consent_confirmed=true.",
+                    props = mapOf(
+                        "full_name" to prop("string", "Full name of public professional or organization"),
+                        "organization" to prop("string", "Company or organization for disambiguation"),
+                        "role" to prop("string", "Role or title"),
+                        "profile_url" to prop("string", "Optional public profile URL"),
+                        "depth" to prop("string", "Scan depth", listOf("QUICK_SCAN", "STANDARD", "DEEP_INVESTIGATION")),
+                        "consent_confirmed" to prop("boolean", "MUST be true after explicit user confirmation")
+                    ),
+                    required = listOf("full_name", "consent_confirmed")
+                )
+            )
+            add(decl("phantom_list", "List saved PROJECT PHANTOM investigations."))
+            add(
+                decl(
+                    "phantom_ask",
+                    "Answer a question grounded strictly in a saved PROJECT PHANTOM investigation dossier.",
+                    props = mapOf(
+                        "investigation_id" to prop("string", "Saved investigation ID"),
+                        "question" to prop("string", "Question to answer from saved evidence")
+                    ),
+                    required = listOf("investigation_id", "question")
+                )
+            )
+            add(
+                decl(
+                    "phantom_export_pdf",
+                    "Export the 23-section PROJECT PHANTOM public-source OSINT PDF report.",
+                    props = mapOf("investigation_id" to prop("string", "Saved investigation ID")),
+                    required = listOf("investigation_id")
+                )
+            )
+            add(
+                decl(
+                    "phantom_delete",
+                    "Permanently delete a saved PROJECT PHANTOM investigation. Requires user_confirmed=true.",
+                    props = mapOf(
+                        "investigation_id" to prop("string", "Investigation ID to delete"),
+                        "user_confirmed" to prop("boolean", "MUST be true after Boss confirmation")
+                    ),
+                    required = listOf("investigation_id", "user_confirmed")
+                )
+            )
 
             add(
                 decl(
