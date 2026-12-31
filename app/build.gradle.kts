@@ -9,11 +9,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.jarvis.assistant"
+        applicationId = "com.jarvis.assistant.sera"
         minSdk = 26
         targetSdk = 34
         versionCode = 87
-        versionName = "12.2-skydive"
+        versionName = "12.2-sera"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }

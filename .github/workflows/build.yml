@@ -2,7 +2,7 @@ name: Build Friday Debug APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, sera-build ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -51,6 +51,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Friday-debug-apk
+          name: Sera-debug-apk
           path: app/build/outputs/apk/release/*.apk
           retention-days: 14

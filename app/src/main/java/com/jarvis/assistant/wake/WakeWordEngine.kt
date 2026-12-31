@@ -36,7 +36,7 @@ class WakeWordEngine(private val context: Context) {
                 return false
             }
 
-            val grammar = """["hey friday","ok friday","friday","[unk]"]"""
+            val grammar = """["hey sera","ok sera","sera","hey sarah","sarah","hey sara","sara","[unk]"]"""
             val rec = try {
                 Recognizer(model, SAMPLE_RATE.toFloat(), grammar)
             } catch (_: Throwable) {
