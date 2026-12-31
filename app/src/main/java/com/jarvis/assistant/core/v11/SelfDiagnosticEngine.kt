@@ -57,7 +57,7 @@ object SelfDiagnosticEngine {
             )
         )
 
-        val hasKey = runCatching { JarvisPreferences(context).getGeminiApiKey().isNotBlank() }.getOrDefault(false)
+        val hasKey = runCatching { !JarvisPreferences(context).getApiKey().isNullOrBlank() }.getOrDefault(false)
         checks.add(
             CheckItem(
                 component = "Gemini API Key",
