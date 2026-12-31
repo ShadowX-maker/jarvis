@@ -784,6 +784,39 @@ class ToolDispatcher(
                 userConfirmed = args.bool("user_confirmed", false)
             )
             "list_pending_replies" -> com.jarvis.assistant.comms.autoreply.AutoReplyDispatcher.listPendingJson()
+            // --- v11.0 Adaptive Autonomous AI Brain ---
+            "v11_cognitive_status" -> {
+                val res = com.jarvis.assistant.core.v11.AdaptiveResourceIntelligence.inspect(appContext)
+                val diag = com.jarvis.assistant.core.v11.SelfDiagnosticEngine.runDiagnostics(appContext)
+                val pred = com.jarvis.assistant.core.v11.PredictiveIntelligenceEngine.getInstance(appContext).predictNext()
+                JsonObject().apply {
+                    addProperty("operating_mode", com.jarvis.assistant.core.v11.CognitiveCore.operatingMode.value.name)
+                    add("resources", res.toJson())
+                    add("diagnostics", diag.toJson())
+                    pred?.let { addProperty("prediction", it.displaySuggestion) }
+                }
+            }
+            "v11_set_mode" -> {
+                val mode = com.jarvis.assistant.core.v11.CognitiveCore.setOperatingModeByName(args.str("mode"))
+                JsonObject().apply {
+                    addProperty("success", true)
+                    addProperty("mode", mode.name)
+                    addProperty("label", mode.label)
+                    addProperty("allow_vision", mode.allowVision)
+                    addProperty("allow_cloud_heavy", mode.allowCloudHeavy)
+                    addProperty("message", "Switched F.R.I.D.A.Y. to ${mode.label}.")
+                }
+            }
+            "v11_route_query" -> {
+                val res = com.jarvis.assistant.core.v11.AdaptiveResourceIntelligence.inspect(appContext)
+                val plan = com.jarvis.assistant.core.v11.CognitiveCore.analyze(args.str("query"), res.batteryPercent, res.isCharging)
+                val decision = com.jarvis.assistant.core.v11.IntelligentToolRouter.route(plan)
+                JsonObject().apply {
+                    add("plan", plan.toJson())
+                    add("route", decision.toJson())
+                }
+            }
+            "v11_run_diagnostics" -> com.jarvis.assistant.core.v11.SelfDiagnosticEngine.runDiagnostics(appContext).toJson()
             "manage_files" -> {
                 val action = args.str("action").lowercase()
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)

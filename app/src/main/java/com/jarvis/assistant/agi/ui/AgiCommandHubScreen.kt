@@ -357,6 +357,9 @@ fun AgiCommandHubScreen(
         }
 
         Spacer(modifier = Modifier.height(14.dp))
+        com.jarvis.assistant.core.v11.ui.FridayV11BrainCard()
+
+        Spacer(modifier = Modifier.height(14.dp))
         SectionLabel("SYSTEM VITALITY (v10.0)")
         Spacer(modifier = Modifier.height(8.dp))
         val trustSnap = com.jarvis.assistant.security.agi.AdaptiveTrustEngine.state.value

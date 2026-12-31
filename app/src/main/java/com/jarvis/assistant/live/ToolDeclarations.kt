@@ -1363,6 +1363,25 @@ object ToolDeclarations {
                 )
             )
             add(decl("list_pending_replies", "List pending reply drafts and urgent VIP breakthroughs."))
+            // --- v11.0 Adaptive Autonomous AI Brain ---
+            add(decl("v11_cognitive_status", "Report v11.0 operating mode, battery/thermal/RAM status, diagnostics, and predicted next action."))
+            add(
+                decl(
+                    "v11_set_mode",
+                    "Switch F.R.I.D.A.Y. operating mode (ECO, BALANCED, ADVANCED, GUARDIAN, AUTONOMOUS).",
+                    props = mapOf("mode" to prop("string", "Operating mode", listOf("ECO", "BALANCED", "ADVANCED", "GUARDIAN", "AUTONOMOUS"))),
+                    required = listOf("mode")
+                )
+            )
+            add(
+                decl(
+                    "v11_route_query",
+                    "Run v11.0 CognitiveCore intent analysis + IntelligentToolRouter local-first routing plan.",
+                    props = mapOf("query" to prop("string", "User request to analyze")),
+                    required = listOf("query")
+                )
+            )
+            add(decl("v11_run_diagnostics", "Run self-diagnostic health check across Accessibility, API key, Battery/Thermal, and Storage."))
 
             add(
                 decl(
