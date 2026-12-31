@@ -81,6 +81,13 @@ object SelfVerificationEngine {
     private fun record(rec: VerificationRecord): VerificationRecord {
         history.addFirst(rec)
         while (history.size > MAX_HISTORY) history.removeLast()
+        if (rec.status != VerificationStatus.DUPLICATE_BLOCKED) {
+            com.jarvis.assistant.core.v12.SelfLearningEngine.recordOutcome(
+                actionKey = rec.actionKey,
+                success = rec.status == VerificationStatus.VERIFIED,
+                errorHint = if (rec.status == VerificationStatus.VERIFIED) "" else rec.summary
+            )
+        }
         return rec
     }
 

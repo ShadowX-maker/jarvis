@@ -1382,6 +1382,17 @@ object ToolDeclarations {
                 )
             )
             add(decl("v11_run_diagnostics", "Run self-diagnostic health check across Accessibility, API key, Battery/Thermal, and Storage."))
+            // --- v12.0 Adaptive Personal Intelligence System ---
+            add(decl("v12_situation_frame", "Capture unified situational snapshot combining ContextMode, OperatingMode, Trust score, battery/thermal, and active app."))
+            add(
+                decl(
+                    "v12_coordinate_goal",
+                    "Delegate a high-level goal through SupervisorCoordinator to specialist roles (RESEARCH, SECURITY, AUTOMATION, MEMORY, PLANNING).",
+                    props = mapOf("goal" to prop("string", "Goal or task to coordinate")),
+                    required = listOf("goal")
+                )
+            )
+            add(decl("v12_improvement_report", "Generate top-3 continuous improvement recommendations from SelfLearningEngine failures and live diagnostics."))
 
             add(
                 decl(

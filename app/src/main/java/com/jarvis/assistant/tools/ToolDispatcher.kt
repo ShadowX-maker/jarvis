@@ -793,6 +793,7 @@ class ToolDispatcher(
                     addProperty("operating_mode", com.jarvis.assistant.core.v11.CognitiveCore.operatingMode.value.name)
                     add("resources", res.toJson())
                     add("diagnostics", diag.toJson())
+                    add("situation", com.jarvis.assistant.core.v12.SituationalIntelligence.capture(appContext).toJson())
                     pred?.let { addProperty("prediction", it.displaySuggestion) }
                 }
             }
@@ -817,6 +818,21 @@ class ToolDispatcher(
                 }
             }
             "v11_run_diagnostics" -> com.jarvis.assistant.core.v11.SelfDiagnosticEngine.runDiagnostics(appContext).toJson()
+            // --- v12.0 Adaptive Personal Intelligence System ---
+            "v12_situation_frame" -> com.jarvis.assistant.core.v12.SituationalIntelligence.capture(appContext).toJson()
+            "v12_coordinate_goal" -> {
+                val goal = args.str("goal")
+                val res = com.jarvis.assistant.core.v11.AdaptiveResourceIntelligence.inspect(appContext)
+                val plan = com.jarvis.assistant.core.v11.CognitiveCore.analyze(goal, res.batteryPercent, res.isCharging)
+                val delegation = com.jarvis.assistant.core.v12.SupervisorCoordinator.delegate(goal, plan.intent)
+                val twin = com.jarvis.assistant.core.v12.PersonalDigitalTwin.load(appContext)
+                JsonObject().apply {
+                    add("delegation", delegation.toJson())
+                    addProperty("preferred_language", twin.preferredLanguage)
+                    addProperty("concise_replies", twin.conciseReplies)
+                }
+            }
+            "v12_improvement_report" -> com.jarvis.assistant.core.v12.ContinuousImprovementCoach.buildReport(appContext)
             "manage_files" -> {
                 val action = args.str("action").lowercase()
                 val ops = com.jarvis.assistant.system.filemanager.FileOperationsEngine(appContext)

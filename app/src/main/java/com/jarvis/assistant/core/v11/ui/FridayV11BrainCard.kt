@@ -34,14 +34,18 @@ import com.jarvis.assistant.core.v11.CognitiveCore
 import com.jarvis.assistant.core.v11.FridayOperatingMode
 import com.jarvis.assistant.core.v11.PredictiveIntelligenceEngine
 import com.jarvis.assistant.core.v11.SelfDiagnosticEngine
+import com.jarvis.assistant.core.v12.ContinuousImprovementCoach
+import com.jarvis.assistant.core.v12.PersonalDigitalTwin
+import com.jarvis.assistant.core.v12.SituationalIntelligence
 import com.jarvis.assistant.ui.components.premiumGlassCard
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Compact Obsidian HUD card for F.R.I.D.A.Y. v11.0 Adaptive Autonomous AI Brain.
- * Shows Operating Mode selector, live Battery/Thermal/RAM snapshot, Self-Diagnostics, and Prediction.
+ * Compact Obsidian HUD card for F.R.I.D.A.Y. v11.0 / v12.0 Adaptive Personal Intelligence.
+ * Shows Operating Mode selector, live Battery/Thermal/RAM snapshot, Self-Diagnostics,
+ * Prediction, Situational posture, Digital Twin badge, and top Improvement Coach tip.
  * All inspection runs asynchronously on `Dispatchers.IO` (zero UI lag!).
  */
 @Composable
@@ -53,18 +57,37 @@ fun FridayV11BrainCard(modifier: Modifier = Modifier) {
     var resource by remember { mutableStateOf<AdaptiveResourceIntelligence.ResourceSnapshot?>(null) }
     var diag by remember { mutableStateOf<SelfDiagnosticEngine.DiagnosticReport?>(null) }
     var prediction by remember { mutableStateOf<PredictiveIntelligenceEngine.Prediction?>(null) }
+    var situation by remember { mutableStateOf<SituationalIntelligence.SituationFrame?>(null) }
+    var twin by remember { mutableStateOf<PersonalDigitalTwin.TwinProfile?>(null) }
+    var coachTip by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        val loaded = withContext(Dispatchers.IO) {
-            Triple(
-                runCatching { AdaptiveResourceIntelligence.inspect(context) }.getOrNull(),
-                runCatching { SelfDiagnosticEngine.runDiagnostics(context) }.getOrNull(),
-                runCatching { PredictiveIntelligenceEngine.getInstance(context).predictNext() }.getOrNull()
+        data class BrainSnapshot(
+            val r: AdaptiveResourceIntelligence.ResourceSnapshot?,
+            val d: SelfDiagnosticEngine.DiagnosticReport?,
+            val p: PredictiveIntelligenceEngine.Prediction?,
+            val s: SituationalIntelligence.SituationFrame?,
+            val t: PersonalDigitalTwin.TwinProfile?,
+            val tip: String?
+        )
+        val snap = withContext(Dispatchers.IO) {
+            BrainSnapshot(
+                r = runCatching { AdaptiveResourceIntelligence.inspect(context) }.getOrNull(),
+                d = runCatching { SelfDiagnosticEngine.runDiagnostics(context) }.getOrNull(),
+                p = runCatching { PredictiveIntelligenceEngine.getInstance(context).predictNext() }.getOrNull(),
+                s = runCatching { SituationalIntelligence.capture(context) }.getOrNull(),
+                t = runCatching { PersonalDigitalTwin.load(context) }.getOrNull(),
+                tip = runCatching {
+                    ContinuousImprovementCoach.buildReport(context).get("summary")?.asString
+                }.getOrNull()
             )
         }
-        resource = loaded.first
-        diag = loaded.second
-        prediction = loaded.third
+        resource = snap.r
+        diag = snap.d
+        prediction = snap.p
+        situation = snap.s
+        twin = snap.t
+        coachTip = snap.tip
     }
 
     Column(
@@ -80,7 +103,7 @@ fun FridayV11BrainCard(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "v11.0 ADAPTIVE BRAIN",
+                text = "v12.0 ADAPTIVE BRAIN",
                 color = palette.primary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -134,6 +157,23 @@ fun FridayV11BrainCard(modifier: Modifier = Modifier) {
             )
         }
 
+        situation?.let { s ->
+            Text(
+                text = s.postureSummary,
+                color = if (s.isConstrained) palette.warning else palette.secondary,
+                fontSize = 10.sp
+            )
+        }
+
+        twin?.let { t ->
+            Text(
+                text = "Twin: ${t.preferredLanguage} · Peak ${t.peakWorkStartHour}:00–${t.peakWorkEndHour}:00" +
+                    if (t.privacyStrictMode) " · Strict Privacy" else "",
+                color = palette.secondary,
+                fontSize = 10.sp
+            )
+        }
+
         diag?.let { d ->
             Text(
                 text = d.summary,
@@ -148,6 +188,14 @@ fun FridayV11BrainCard(modifier: Modifier = Modifier) {
                 text = p.displaySuggestion,
                 color = palette.cyan,
                 fontSize = 11.sp
+            )
+        }
+
+        coachTip?.takeIf { it.isNotBlank() }?.let { tip ->
+            Text(
+                text = "Coach: $tip",
+                color = palette.secondary,
+                fontSize = 10.sp
             )
         }
     }
