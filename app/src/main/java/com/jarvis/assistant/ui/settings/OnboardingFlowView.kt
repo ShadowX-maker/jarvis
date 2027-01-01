@@ -69,6 +69,7 @@ import com.jarvis.assistant.ui.components.premiumGlassCard
  * Screens 01–10: Honest 10-step Onboarding Wizard for F.R.I.D.A.Y. v5.2.
  * Always skippable, zero fake biometrics, zero fake voiceprint locks.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingFlowView(
     selectedVoice: String,
@@ -334,7 +335,11 @@ fun OnboardingFlowView(
                         color = palette.secondary
                     )
                     Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         JarvisConstants.WAKE_PHRASES.forEach { p ->
                             Box(
                                 modifier = Modifier
@@ -346,7 +351,9 @@ fun OnboardingFlowView(
                                 Text(
                                     text = "\"$p\"",
                                     style = JarvisTypography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.cyan
+                                    color = palette.cyan,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
