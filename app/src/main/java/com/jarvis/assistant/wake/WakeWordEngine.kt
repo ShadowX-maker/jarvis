@@ -5,6 +5,8 @@ import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import com.google.gson.JsonParser
 import com.jarvis.assistant.data.JarvisConstants
 import org.vosk.Model
@@ -13,7 +15,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Offline wake-word listener using Vosk constrained grammar on a custom 16 kHz AudioRecord.
- * Must be stopped synchronously via stopSync() before starting a Gemini Live session.
+ * Upgraded with hardware NoiseSuppressor + AutomaticGainControl, RMS silence filter,
+ * smart multi-word partialResult wake detection, and 2.5s PCM16 ring buffer for live Voice ID.
  */
 class WakeWordEngine(private val context: Context) {
 
@@ -24,6 +27,11 @@ class WakeWordEngine(private val context: Context) {
     private var recordThread: Thread? = null
     private var audioRecord: AudioRecord? = null
     private var recognizer: Recognizer? = null
+    private var noiseSuppressor: NoiseSuppressor? = null
+    private var gainControl: AutomaticGainControl? = null
+
+    @Volatile
+    private var lastTriggerMs: Long = 0L
 
     fun start(onWakeDetected: () -> Unit, onError: (String) -> Unit): Boolean {
         synchronized(lock) {
@@ -65,6 +73,7 @@ class WakeWordEngine(private val context: Context) {
                 return false
             }
 
+            enableAudioEffects(record.audioSessionId)
             recognizer = rec
             audioRecord = record
             running.set(true)
@@ -89,19 +98,35 @@ class WakeWordEngine(private val context: Context) {
                         ringWrite = (ringWrite + 1) % ringBytes.size
                         if (ringFilled < ringBytes.size) ringFilled++
                     }
-                    // Ignore partialResult completely; only fire on finalized exact matches.
-                    if (rec.acceptWaveForm(buffer, read)) {
-                        val text = extractText(rec.result)
-                        if (text in JarvisConstants.WAKE_PHRASES) {
-                            val pcm = extractRingPcm16(ringBytes, ringWrite, ringFilled)
-                            runCatching {
-                                com.jarvis.assistant.security.voiceid.ml.ActiveSpeakerGate
-                                    .verifyAndRecordPcm(context, pcm)
-                            }
-                            running.set(false)
-                            onWakeDetected()
-                            break
+
+                    val rms = computeRms(buffer, read)
+                    if (rms < SILENCE_RMS_FLOOR) {
+                        continue
+                    }
+
+                    val now = System.currentTimeMillis()
+                    val acceptedFinal = rec.acceptWaveForm(buffer, read)
+                    val matched = if (acceptedFinal) {
+                        val text = extractField(rec.result, "text")
+                        text in JarvisConstants.WAKE_PHRASES
+                    } else {
+                        // Smart partial match strictly on multi-word phrases so continuous speech never misses
+                        val partial = extractField(rec.partialResult, "partial")
+                        partial.contains(" ") && JarvisConstants.WAKE_PHRASES.any { phrase ->
+                            phrase.contains(" ") && (partial == phrase || partial.endsWith(" $phrase"))
                         }
+                    }
+
+                    if (matched && (now - lastTriggerMs) > WAKE_COOLDOWN_MS) {
+                        lastTriggerMs = now
+                        val pcm = extractRingPcm16(ringBytes, ringWrite, ringFilled)
+                        runCatching {
+                            com.jarvis.assistant.security.voiceid.ml.ActiveSpeakerGate
+                                .verifyAndRecordPcm(context, pcm)
+                        }
+                        running.set(false)
+                        onWakeDetected()
+                        break
                     }
                 }
             }, "JarvisWakeWord")
@@ -112,7 +137,7 @@ class WakeWordEngine(private val context: Context) {
     }
 
     /**
-     * Synchronously stops and releases AudioRecord and closes Recognizer before returning.
+     * Synchronously stops and releases AudioRecord, effects, and Recognizer before returning.
      */
     fun stopSync() {
         val threadToJoin: Thread?
@@ -128,6 +153,10 @@ class WakeWordEngine(private val context: Context) {
         }
 
         synchronized(lock) {
+            runCatching { noiseSuppressor?.release() }
+            noiseSuppressor = null
+            runCatching { gainControl?.release() }
+            gainControl = null
             runCatching { audioRecord?.release() }
             audioRecord = null
             runCatching { recognizer?.close() }
@@ -139,6 +168,19 @@ class WakeWordEngine(private val context: Context) {
     }
 
     fun isRunning(): Boolean = running.get()
+
+    private fun enableAudioEffects(sessionId: Int) {
+        if (NoiseSuppressor.isAvailable()) {
+            runCatching {
+                noiseSuppressor = NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+            }
+        }
+        if (AutomaticGainControl.isAvailable()) {
+            runCatching {
+                gainControl = AutomaticGainControl.create(sessionId)?.apply { enabled = true }
+            }
+        }
+    }
 
     @SuppressLint("MissingPermission")
     private fun openAndStartRecord(source: Int, bufferSize: Int): AudioRecord? {
@@ -170,11 +212,26 @@ class WakeWordEngine(private val context: Context) {
         return candidate
     }
 
-    private fun extractText(jsonResult: String?): String {
+    private fun computeRms(pcm: ByteArray, length: Int): Double {
+        val samples = length / 2
+        if (samples <= 0) return 0.0
+        var sumSq = 0.0
+        var i = 0
+        while (i + 1 < length) {
+            val lo = pcm[i].toInt() and 0xFF
+            val hi = pcm[i + 1].toInt()
+            val s = ((hi shl 8) or lo).toShort().toDouble()
+            sumSq += s * s
+            i += 2
+        }
+        return kotlin.math.sqrt(sumSq / samples)
+    }
+
+    private fun extractField(jsonResult: String?, key: String): String {
         if (jsonResult.isNullOrBlank()) return ""
         return runCatching {
             JsonParser.parseString(jsonResult).asJsonObject
-                .get("text")?.asString?.trim()?.lowercase().orEmpty()
+                .get(key)?.asString?.trim()?.lowercase().orEmpty()
         }.getOrDefault("")
     }
 
@@ -194,5 +251,7 @@ class WakeWordEngine(private val context: Context) {
         private const val SAMPLE_RATE = 16_000
         private const val READ_BYTES = 3200 // 100 ms @ 16 kHz mono 16-bit
         private const val RING_BUFFER_BYTES = 80_000 // 2.5 s @ 16 kHz mono 16-bit
+        private const val WAKE_COOLDOWN_MS = 2_000L
+        private const val SILENCE_RMS_FLOOR = 65.0
     }
 }

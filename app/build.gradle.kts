@@ -12,8 +12,8 @@ android {
         applicationId = "com.jarvis.assistant.sera"
         minSdk = 26
         targetSdk = 34
-        versionCode = 88
-        versionName = "12.3-sera"
+        versionCode = 89
+        versionName = "12.4-sera"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
