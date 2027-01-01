@@ -5,73 +5,58 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer soft crimson ambient hex glow -->
+    <!-- Outer soft Ice Blue ambient hex glow -->
     <path
-        android:fillColor="#26FF3B30"
+        android:fillColor="#2838BDF8"
         android:pathData="M54,19 L84,36.5 L84,71.5 L54,89 L24,71.5 L24,36.5 Z" />
 
-    <!-- Primary Obsidian Hexagonal Shield Body -->
+    <!-- Primary Obsidian Hexagonal Shield Body with Ice Blue Rim -->
     <path
-        android:fillColor="#111319"
-        android:strokeColor="#FF3B30"
+        android:fillColor="#0B121B"
+        android:strokeColor="#38BDF8"
         android:strokeWidth="2.8"
         android:strokeLineJoin="round"
         android:pathData="M54,23 L80.5,38.5 L80.5,69.5 L54,85 L27.5,69.5 L27.5,38.5 Z" />
 
-    <!-- Secondary inner holographic bevel ring -->
+    <!-- Inner crystalline bevel ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#55FF6B5E"
+        android:strokeColor="#667DD3FC"
         android:strokeWidth="1.2"
         android:strokeLineJoin="round"
         android:pathData="M54,29 L75.2,41.3 L75.2,66.7 L54,79 L32.8,66.7 L32.8,41.3 Z" />
 
-    <!-- Top crown precision tech accent -->
+    <!-- Top & bottom precision diamond accents -->
     <path
-        android:fillColor="#FF3B30"
-        android:pathData="M48,27.5 L60,27.5 L57,30.5 L51,30.5 Z" />
+        android:fillColor="#7DD3FC"
+        android:pathData="M54,25.5 L56.5,28 L54,30.5 L51.5,28 Z" />
+    <path
+        android:fillColor="#7DD3FC"
+        android:pathData="M54,77.5 L56.5,80 L54,82.5 L51.5,80 Z" />
 
-    <!-- Stylized sharp geometric "F" spine & top wing (crisp white with crimson shadow) -->
+    <!-- Outer soft glow behind S monogram -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#66FF3B30"
-        android:strokeWidth="9.5"
+        android:strokeColor="#5538BDF8"
+        android:strokeWidth="7.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M42.5,69 L42.5,42 L47.5,38 L66.5,38" />
+        android:pathData="M64,41 L46,41 L42,46 L46,52 L62,56 L66,62 L62,67 L44,67" />
+
+    <!-- Crisp geometric Ice-White S monogram -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#FFF7F6"
-        android:strokeWidth="5.8"
+        android:strokeColor="#E0F2FE"
+        android:strokeWidth="4.2"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M42.5,69 L42.5,42 L47.5,38 L66.5,38" />
+        android:pathData="M64,41 L46,41 L42,46 L46,52 L62,56 L66,62 L62,67 L44,67" />
 
-    <!-- Angled glowing crimson-coral middle blade of "F" -->
+    <!-- Luminous neural core dots -->
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF3B30"
-        android:strokeWidth="5.8"
-        android:strokeLineCap="round"
-        android:pathData="M42.5,54 L61,51.5" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M64,41 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFD2CC"
-        android:strokeWidth="2.0"
-        android:strokeLineCap="round"
-        android:pathData="M44,53.8 L59.5,51.7" />
-
-    <!-- Diagonal neural circuit trace & glowing node -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FF6B5E"
-        android:strokeWidth="1.6"
-        android:strokeLineCap="round"
-        android:pathData="M52,69 L63,62" />
-    <path
-        android:fillColor="#FF3B30"
-        android:pathData="M62.6,59.4 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
-    <path
-        android:fillColor="#FFF5F3"
-        android:pathData="M64.4,59.4 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,67 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" />
 </vector>

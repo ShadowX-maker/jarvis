@@ -313,7 +313,7 @@ fun FridaySplashScreen(
             ArcReactorEmblem(sizeDp = 176.dp, animate = true)
             Spacer(modifier = Modifier.height(26.dp))
             Text(
-                text = "F.R.I.D.A.Y.",
+                text = "S.E.R.A.",
                 style = JarvisTypography.displayTitle.copy(
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,

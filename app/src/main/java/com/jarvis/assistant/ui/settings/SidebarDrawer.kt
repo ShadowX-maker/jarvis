@@ -117,7 +117,7 @@ fun SidebarDrawerOverlay(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = "F.R.I.D.A.Y.",
+                            text = "S.E.R.A.",
                             style = JarvisTypography.titleLight.copy(fontWeight = FontWeight.Bold),
                             color = palette.primary
                         )

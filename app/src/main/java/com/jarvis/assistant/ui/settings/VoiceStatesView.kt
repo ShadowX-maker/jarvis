@@ -248,7 +248,7 @@ fun VoiceStatesView(
                                             .padding(horizontal = 14.dp, vertical = 11.dp)
                                     ) {
                                         Text(
-                                            text = if (isUser) "BOSS" else "F.R.I.D.A.Y.",
+                                            text = if (isUser) "BOSS" else "S.E.R.A.",
                                             style = JarvisTypography.statusMono.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
                                             color = if (isUser) palette.textMuted else palette.cyan
                                         )

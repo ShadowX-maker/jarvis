@@ -172,7 +172,7 @@ fun OnboardingFlowView(
                     ArcReactorEmblem(sizeDp = 148.dp, animate = true)
                     Spacer(modifier = Modifier.height(22.dp))
                     Text(
-                        text = "F.R.I.D.A.Y.",
+                        text = "S.E.R.A.",
                         style = JarvisTypography.displayTitle.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
                         color = palette.primary
                     )
@@ -187,7 +187,7 @@ fun OnboardingFlowView(
                 1 -> { // 02 Intro / Meet Friday
                     Image(
                         painter = painterResource(R.drawable.friday_portrait),
-                        contentDescription = "F.R.I.D.A.Y.",
+                        contentDescription = "S.E.R.A.",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(144.dp)
@@ -196,7 +196,7 @@ fun OnboardingFlowView(
                     )
                     Spacer(modifier = Modifier.height(20.dp))
                     Text(
-                        text = "Meet F.R.I.D.A.Y.",
+                        text = "Meet S.E.R.A.",
                         style = JarvisTypography.titleLarge.copy(fontSize = 24.sp, fontWeight = FontWeight.Bold),
                         color = palette.primary
                     )
