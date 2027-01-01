@@ -74,16 +74,30 @@ class WakeWordEngine(private val context: Context) {
 
             val thread = Thread({
                 val buffer = ByteArray(READ_BYTES)
+                val ringBytes = ByteArray(RING_BUFFER_BYTES)
+                var ringWrite = 0
+                var ringFilled = 0
                 while (running.get()) {
                     val read = record.read(buffer, 0, buffer.size)
                     if (read <= 0) {
                         if (running.get()) Thread.sleep(10)
                         continue
                     }
+                    // Append chunk to rolling 2.5s PCM16 ring buffer (zero extra mic/battery)
+                    for (i in 0 until read) {
+                        ringBytes[ringWrite] = buffer[i]
+                        ringWrite = (ringWrite + 1) % ringBytes.size
+                        if (ringFilled < ringBytes.size) ringFilled++
+                    }
                     // Ignore partialResult completely; only fire on finalized exact matches.
                     if (rec.acceptWaveForm(buffer, read)) {
                         val text = extractText(rec.result)
                         if (text in JarvisConstants.WAKE_PHRASES) {
+                            val pcm = extractRingPcm16(ringBytes, ringWrite, ringFilled)
+                            runCatching {
+                                com.jarvis.assistant.security.voiceid.ml.ActiveSpeakerGate
+                                    .verifyAndRecordPcm(context, pcm)
+                            }
                             running.set(false)
                             onWakeDetected()
                             break
@@ -164,8 +178,21 @@ class WakeWordEngine(private val context: Context) {
         }.getOrDefault("")
     }
 
+    private fun extractRingPcm16(ring: ByteArray, writePos: Int, filled: Int): ShortArray {
+        val sampleCount = filled / 2
+        val out = ShortArray(sampleCount)
+        val start = if (filled == ring.size) writePos else 0
+        for (i in 0 until sampleCount) {
+            val lo = ring[(start + i * 2) % ring.size].toInt() and 0xFF
+            val hi = ring[(start + i * 2 + 1) % ring.size].toInt()
+            out[i] = ((hi shl 8) or lo).toShort()
+        }
+        return out
+    }
+
     companion object {
         private const val SAMPLE_RATE = 16_000
         private const val READ_BYTES = 3200 // 100 ms @ 16 kHz mono 16-bit
+        private const val RING_BUFFER_BYTES = 80_000 // 2.5 s @ 16 kHz mono 16-bit
     }
 }

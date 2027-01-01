@@ -38,6 +38,60 @@ object ActiveSpeakerGate {
         lastVerifiedAtMs = 0L
     }
 
+    /**
+     * Verifies a captured 16 kHz mono PCM16 utterance against enrolled profiles,
+     * records the result for ToolDispatcher + AdaptiveTrustEngine, and gently adapts
+     * the OWNER centroid via EMA when confidence >= 0.84f.
+     */
+    fun verifyAndRecordPcm(
+        context: Context,
+        pcmSamples: ShortArray,
+        nowMs: Long = System.currentTimeMillis()
+    ): VoiceVerificationResult {
+        val store = VoiceProfileStore.getInstance(context.applicationContext)
+        if (!store.isVoiceIdEnabled()) {
+            return VoiceVerificationResult.Bypassed.also { recordVerification(it, nowMs) }
+        }
+        val profiles = store.getProfiles()
+        if (profiles.none { it.isEnabled && it.embeddingVectors.isNotEmpty() }) {
+            return VoiceVerificationResult.Bypassed.also { recordVerification(it, nowMs) }
+        }
+        if (pcmSamples.size < 4_000) {
+            return VoiceVerificationResult.Bypassed
+        }
+        val quality = SpeakerEmbeddingEngine.checkQuality(pcmSamples)
+        if (!quality.ok) {
+            return VoiceVerificationResult.Bypassed
+        }
+        val embedding = SpeakerEmbeddingEngine.extractEmbedding(pcmSamples)
+        val result = VoiceIdVerifier.verify(
+            incomingEmbedding = embedding,
+            profiles = profiles,
+            voiceIdEnabled = true,
+            globalThreshold = store.getGlobalThreshold()
+        )
+        recordVerification(result, nowMs)
+
+        // Adaptive Voice ID v2: refine OWNER centroid on high-confidence verified utterances
+        if (result is VoiceVerificationResult.Matched &&
+            result.profile.role == com.jarvis.assistant.security.voiceid.data.VoiceRole.OWNER &&
+            result.score >= AdaptiveVoiceProfileRefiner.DEFAULT_MIN_CONFIDENCE &&
+            result.profile.embeddingVectors.isNotEmpty()
+        ) {
+            val baseCentroid = result.profile.embeddingVectors.first()
+            val refined = AdaptiveVoiceProfileRefiner.refineCentroid(
+                currentCentroid = baseCentroid,
+                newSample = embedding,
+                confidence = result.score
+            )
+            if (refined != null) {
+                val updatedVectors = listOf(refined) + result.profile.embeddingVectors.drop(1)
+                store.upsertProfile(result.profile.copy(embeddingVectors = updatedVectors))
+            }
+        }
+        return result
+    }
+
     fun checkToolAllowed(
         context: Context,
         toolName: String,
