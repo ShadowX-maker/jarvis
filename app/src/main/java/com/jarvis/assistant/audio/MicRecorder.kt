@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.os.Process
 import android.os.SystemClock
@@ -12,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
 /**
- * Captures 16 kHz mono 16-bit PCM audio in 20 ms chunks (640 bytes) with AEC and NS.
+ * Captures 16 kHz mono 16-bit PCM audio in 20 ms chunks (640 bytes) with AEC, NS, and AGC.
  */
 class MicRecorder {
 
@@ -22,6 +23,7 @@ class MicRecorder {
     private var audioRecord: AudioRecord? = null
     private var aec: AcousticEchoCanceler? = null
     private var ns: NoiseSuppressor? = null
+    private var agc: AutomaticGainControl? = null
 
     @SuppressLint("MissingPermission")
     fun start(
@@ -94,6 +96,8 @@ class MicRecorder {
         aec = null
         runCatching { ns?.release() }
         ns = null
+        runCatching { agc?.release() }
+        agc = null
         runCatching { audioRecord?.release() }
         audioRecord = null
         if (micLeaseHeld.compareAndSet(true, false)) {
@@ -140,6 +144,11 @@ class MicRecorder {
         if (NoiseSuppressor.isAvailable()) {
             runCatching {
                 ns = NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+            }
+        }
+        if (AutomaticGainControl.isAvailable()) {
+            runCatching {
+                agc = AutomaticGainControl.create(sessionId)?.apply { enabled = true }
             }
         }
     }
