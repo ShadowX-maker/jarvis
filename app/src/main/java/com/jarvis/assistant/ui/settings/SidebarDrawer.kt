@@ -122,7 +122,7 @@ fun SidebarDrawerOverlay(
                             color = palette.primary
                         )
                         Text(
-                            text = if (userName.isNotBlank()) "Boss: $userName · v5.5" else "Version 5.5",
+                            text = if (userName.isNotBlank()) "Boss: $userName · v12.7" else "Version 12.7",
                             style = JarvisTypography.bodySmall.copy(fontSize = 11.sp),
                             color = palette.secondary
                         )
@@ -200,26 +200,18 @@ fun SidebarDrawerOverlay(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
-            DrawerSectionLabel("CORE & VOICE")
-            DrawerItem(JarvisIcons.Mic, "Conversations", onDismiss, onOpenConversations)
-            DrawerItem(JarvisIcons.History, "Schedule & Tasks", onDismiss, onOpenSchedule)
-            DrawerItem(JarvisIcons.Skills, "Focus Mode", onDismiss, onOpenFocus)
-            DrawerItem(JarvisIcons.Speaker, "Media Control", onDismiss, onOpenMedia)
-
-            Spacer(modifier = Modifier.height(12.dp))
-            DrawerSectionLabel("INTELLIGENCE")
+            DrawerSectionLabel("CORE")
+            DrawerItem(JarvisIcons.Mic, "Chat & History", onDismiss, onOpenConversations)
             DrawerItem(JarvisIcons.SoundWave, "Lens Vision", onDismiss, onOpenVision)
-            DrawerItem(JarvisIcons.Globe, "Knowledge Graph", onDismiss, onOpenKnowledge)
+            DrawerItem(JarvisIcons.History, "Schedule & Tasks", onDismiss, onOpenSchedule)
             DrawerItem(JarvisIcons.Memory, "Memory & Notes", onDismiss, onOpenMemory)
 
-            Spacer(modifier = Modifier.height(12.dp))
-            DrawerSectionLabel("AUTOMATION & SYSTEM")
-            DrawerItem(JarvisIcons.Skills, "Routines & Skills", onDismiss, onOpenSkills)
-            DrawerItem(JarvisIcons.Proactive, "Automation Engine", onDismiss, onOpenAutomation)
+            Spacer(modifier = Modifier.height(14.dp))
+            DrawerSectionLabel("SYSTEM")
+            DrawerItem(JarvisIcons.Proactive, "Automations", onDismiss, onOpenAutomation)
             DrawerItem(JarvisIcons.PhoneControl, "Connected Apps", onDismiss, onOpenConnectedApps)
-            DrawerItem(JarvisIcons.Shield, "Security & Privacy", onDismiss, onOpenSecurity)
-            DrawerItem(JarvisIcons.Bell, "System Health", onDismiss, onOpenTelemetry)
-            DrawerItem(JarvisIcons.Settings, "Preferences", onDismiss, onOpenSettings)
+            DrawerItem(JarvisIcons.Shield, "Security & Voice ID", onDismiss, onOpenSecurity)
+            DrawerItem(JarvisIcons.Settings, "Settings", onDismiss, onOpenSettings)
         }
     }
 }
