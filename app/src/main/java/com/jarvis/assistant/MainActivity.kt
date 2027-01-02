@@ -714,18 +714,20 @@ class MainActivity : ComponentActivity() {
                                     com.jarvis.assistant.live.GeminiLiveMultimodalSession.start(
                                         com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.SCREEN_SHARE_LIVE
                                     )
+                                    if (!sessionActive) controller.toggleManualSession()
                                     route = Route.VISION
                                 },
                                 onOpenAttach = { route = Route.VISION },
                                 onOpenTypingChat = { route = Route.HYBRID_CHAT },
                                 onQuickVoice = {
-                                    controller.toggleManualSession()
+                                    if (!sessionActive) controller.toggleManualSession()
                                     route = Route.HOME
                                 },
                                 onStartLive = {
                                     com.jarvis.assistant.live.GeminiLiveMultimodalSession.start(
                                         com.jarvis.assistant.live.GeminiLiveMultimodalSession.FeedMode.CAMERA_LIVE
                                     )
+                                    if (!sessionActive) controller.toggleManualSession()
                                     route = Route.VISION
                                 }
                             )

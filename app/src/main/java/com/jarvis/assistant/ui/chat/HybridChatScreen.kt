@@ -73,6 +73,7 @@ fun HybridChatScreen(
 
     var messages by remember { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
+    var isThinking by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         messages = withContext(Dispatchers.IO) { store.getRecent(100) }
@@ -113,7 +114,11 @@ fun HybridChatScreen(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("F.R.I.D.A.Y. Chat", color = palette.primary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Hybrid Text · Voice · Vision", color = palette.textMuted, fontSize = 11.sp)
+                Text(
+                    text = if (isThinking) "Thinking..." else "Hybrid Text · Voice · Vision",
+                    color = if (isThinking) palette.cyan else palette.textMuted,
+                    fontSize = 11.sp
+                )
             }
             Text(
                 text = "Clear",
@@ -202,13 +207,26 @@ fun HybridChatScreen(
                         .clip(CircleShape)
                         .background(palette.accent)
                         .clickable {
+                            if (isThinking) return@clickable
                             val text = draft.trim()
+                            if (text.isEmpty()) return@clickable
                             draft = ""
+                            val priorHistory = messages
                             val userMsg = ChatMessage(role = ChatRole.USER, modality = ChatModality.TEXT, text = text)
                             messages = messages + userMsg
+                            isThinking = true
                             scope.launch {
                                 withContext(Dispatchers.IO) { store.append(userMsg) }
                                 onSubmitText(text)
+                                val reply = com.jarvis.assistant.core.chat.HybridChatResponder.generateReply(
+                                    context = context,
+                                    userText = text,
+                                    recentHistory = priorHistory
+                                )
+                                val botMsg = ChatMessage(role = ChatRole.ASSISTANT, modality = ChatModality.TEXT, text = reply)
+                                withContext(Dispatchers.IO) { store.append(botMsg) }
+                                messages = messages + botMsg
+                                isThinking = false
                             }
                         },
                     contentAlignment = Alignment.Center
