@@ -103,6 +103,7 @@ class CallAnnounceService : Service(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
+            android.util.Log.w("CallAnnounce", "TTS init failed with status=$status")
             stopCleanly()
             return
         }
@@ -115,14 +116,17 @@ class CallAnnounceService : Service(), TextToSpeech.OnInitListener {
             engine.language = Locale.US
         }
         engine.setSpeechRate(1.03f)
+        val btConnected = audioManager?.let { isBluetoothAudioConnected(it) } ?: false
         engine.setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setUsage(if (btConnected) AudioAttributes.USAGE_ASSISTANT else AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
         )
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
+            override fun onStart(utteranceId: String?) {
+                android.util.Log.d("CallAnnounce", "TTS started speaking")
+            }
             override fun onDone(utteranceId: String?) {
                 mainHandler.post {
                     val canListen = voiceAnswerEnabled &&
@@ -134,6 +138,7 @@ class CallAnnounceService : Service(), TextToSpeech.OnInitListener {
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
+                android.util.Log.w("CallAnnounce", "TTS utterance error id=$utteranceId")
                 mainHandler.post { stopCleanly() }
             }
         })
@@ -147,7 +152,16 @@ class CallAnnounceService : Service(), TextToSpeech.OnInitListener {
         }
         pendingText = null
         requestTransientDuckFocus()
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID)
+        val btConnected = audioManager?.let { isBluetoothAudioConnected(it) } ?: false
+        val params = Bundle().apply {
+            putInt(
+                TextToSpeech.Engine.KEY_PARAM_STREAM,
+                if (btConnected) AudioManager.STREAM_MUSIC else AudioManager.STREAM_RING
+            )
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
+        }
+        val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, params, UTTERANCE_ID)
+        android.util.Log.d("CallAnnounce", "TTS speak queued res=$res stream=${if (btConnected) "MUSIC" else "RING"} text='$text'")
     }
 
     private fun startVoiceDecisionListen() {

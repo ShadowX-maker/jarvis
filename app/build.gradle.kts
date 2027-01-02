@@ -12,8 +12,8 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 94
-        versionName = "14.1-chat-live"
+        versionCode = 95
+        versionName = "14.2-callfix"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }

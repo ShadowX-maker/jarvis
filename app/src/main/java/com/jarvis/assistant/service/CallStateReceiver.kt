@@ -83,7 +83,11 @@ class CallStateReceiver : BroadcastReceiver() {
                         putExtra(CallAnnounceService.EXTRA_LANGUAGE, prefs.getLanguage())
                         putExtra(CallAnnounceService.EXTRA_VOICE_ANSWER, prefs.isCallVoiceAnswerEnabled())
                     }
-                    runCatching { androidx.core.content.ContextCompat.startForegroundService(context, announceIntent) }
+                    runCatching {
+                        androidx.core.content.ContextCompat.startForegroundService(context, announceIntent)
+                    }.onFailure { err ->
+                        android.util.Log.w("CallAnnounce", "Failed to start CallAnnounceService: ${err.message}")
+                    }
                     statePrefs.edit().putLong(KEY_LAST_ANNOUNCE_MS, nowMs).apply()
                 }
 
