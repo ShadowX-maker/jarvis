@@ -48,32 +48,36 @@ object ScreenInspector {
             )
         val pkg = root.packageName?.toString().orEmpty()
         val collected = mutableListOf<InspectedNode>()
-        val hashBuilder = StringBuilder(pkg)
+        val scratchRect = Rect()
+        var rollingHash = pkg.hashCode()
 
         fun walk(node: AccessibilityNodeInfo?, depth: Int) {
             if (node == null || depth > 14 || collected.size >= maxNodes) return
             if (node.isVisibleToUser) {
-                val rect = Rect()
-                node.getBoundsInScreen(rect)
-                val nonZero = rect.width() > 4 && rect.height() > 4
+                node.getBoundsInScreen(scratchRect)
+                val nonZero = scratchRect.width() > 4 && scratchRect.height() > 4
                 val text = node.text?.toString()?.trim().orEmpty()
                 val desc = node.contentDescription?.toString()?.trim().orEmpty()
                 val meaningful = node.isClickable || node.isEditable || text.isNotBlank() || desc.isNotBlank()
                 if (nonZero && meaningful) {
                     val idx = collected.size
                     val cls = node.className?.toString()?.substringAfterLast('.').orEmpty()
+                    val t = text.take(80)
+                    val d = desc.take(80)
                     collected.add(
                         InspectedNode(
                             id = idx,
                             className = cls,
-                            text = text.take(80),
-                            contentDesc = desc.take(80),
-                            bounds = rect,
+                            text = t,
+                            contentDesc = d,
+                            bounds = Rect(scratchRect),
                             clickable = node.isClickable,
                             editable = node.isEditable
                         )
                     )
-                    hashBuilder.append('|').append(cls).append(':').append(text.take(24)).append(':').append(desc.take(24))
+                    rollingHash = 31 * rollingHash + cls.hashCode()
+                    rollingHash = 31 * rollingHash + t.hashCode()
+                    rollingHash = 31 * rollingHash + d.hashCode()
                 }
             }
             for (i in 0 until node.childCount) {
@@ -84,6 +88,7 @@ object ScreenInspector {
 
         walk(root, 0)
         val summary = collected
+            .asSequence()
             .map { it.label }
             .filter { it.isNotBlank() }
             .distinct()
@@ -94,7 +99,7 @@ object ScreenInspector {
         return ScreenSnapshot(
             packageName = pkg,
             nodes = collected,
-            screenHash = computeHash(pkg, collected.map { "${it.className}:${it.text}:${it.contentDesc}" }),
+            screenHash = rollingHash,
             compactSummary = summary
         )
     }

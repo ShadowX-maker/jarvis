@@ -81,6 +81,9 @@ class WakeWordEngine(private val context: Context) {
                 com.jarvis.assistant.security.telemetry.FridayMediaLease.acquireMic()
             }
 
+            val multiWordPhrases = JarvisConstants.WAKE_PHRASES.filter { it.contains(' ') }
+            val wakePhraseSet = JarvisConstants.WAKE_PHRASES.toHashSet()
+
             val thread = Thread({
                 val buffer = ByteArray(READ_BYTES)
                 val ringBytes = ByteArray(RING_BUFFER_BYTES)
@@ -92,15 +95,18 @@ class WakeWordEngine(private val context: Context) {
                         if (running.get()) Thread.sleep(10)
                         continue
                     }
-                    // Append chunk to rolling 2.5s PCM16 ring buffer (zero extra mic/battery)
-                    for (i in 0 until read) {
-                        ringBytes[ringWrite] = buffer[i]
-                        ringWrite = (ringWrite + 1) % ringBytes.size
-                        if (ringFilled < ringBytes.size) ringFilled++
+                    // Fast bulk wrap-around copy into rolling 2.5s PCM16 ring buffer
+                    val firstPart = minOf(read, ringBytes.size - ringWrite)
+                    System.arraycopy(buffer, 0, ringBytes, ringWrite, firstPart)
+                    val remaining = read - firstPart
+                    if (remaining > 0) {
+                        System.arraycopy(buffer, firstPart, ringBytes, 0, remaining)
                     }
+                    ringWrite = (ringWrite + read) % ringBytes.size
+                    ringFilled = minOf(ringFilled + read, ringBytes.size)
 
-                    val rms = computeRms(buffer, read)
-                    if (rms < SILENCE_RMS_FLOOR) {
+                    // Sqrt-free energy check (skips dead silence cleanly)
+                    if (computeMeanSquare(buffer, read) < SILENCE_MEAN_SQ_FLOOR) {
                         continue
                     }
 
@@ -108,12 +114,12 @@ class WakeWordEngine(private val context: Context) {
                     val acceptedFinal = rec.acceptWaveForm(buffer, read)
                     val matched = if (acceptedFinal) {
                         val text = extractField(rec.result, "text")
-                        text in JarvisConstants.WAKE_PHRASES
+                        text in wakePhraseSet
                     } else {
                         // Smart partial match strictly on multi-word phrases so continuous speech never misses
                         val partial = extractField(rec.partialResult, "partial")
-                        partial.contains(" ") && JarvisConstants.WAKE_PHRASES.any { phrase ->
-                            phrase.contains(" ") && (partial == phrase || partial.endsWith(" $phrase"))
+                        partial.contains(' ') && multiWordPhrases.any { phrase ->
+                            partial == phrase || partial.endsWith(" $phrase")
                         }
                     }
 
@@ -212,8 +218,8 @@ class WakeWordEngine(private val context: Context) {
         return candidate
     }
 
-    private fun computeRms(pcm: ByteArray, length: Int): Double {
-        val samples = length / 2
+    private fun computeMeanSquare(pcm: ByteArray, length: Int): Double {
+        val samples = length ushr 1
         if (samples <= 0) return 0.0
         var sumSq = 0.0
         var i = 0
@@ -224,7 +230,7 @@ class WakeWordEngine(private val context: Context) {
             sumSq += s * s
             i += 2
         }
-        return kotlin.math.sqrt(sumSq / samples)
+        return sumSq / samples
     }
 
     private fun extractField(jsonResult: String?, key: String): String {
@@ -236,13 +242,16 @@ class WakeWordEngine(private val context: Context) {
     }
 
     private fun extractRingPcm16(ring: ByteArray, writePos: Int, filled: Int): ShortArray {
-        val sampleCount = filled / 2
+        val sampleCount = filled ushr 1
         val out = ShortArray(sampleCount)
-        val start = if (filled == ring.size) writePos else 0
+        val size = ring.size
+        var pos = if (filled == size) writePos else 0
         for (i in 0 until sampleCount) {
-            val lo = ring[(start + i * 2) % ring.size].toInt() and 0xFF
-            val hi = ring[(start + i * 2 + 1) % ring.size].toInt()
+            val lo = ring[pos].toInt() and 0xFF
+            val next = if (pos + 1 == size) 0 else pos + 1
+            val hi = ring[next].toInt()
             out[i] = ((hi shl 8) or lo).toShort()
+            pos = if (next + 1 == size) 0 else next + 1
         }
         return out
     }
@@ -252,6 +261,6 @@ class WakeWordEngine(private val context: Context) {
         private const val READ_BYTES = 3200 // 100 ms @ 16 kHz mono 16-bit
         private const val RING_BUFFER_BYTES = 80_000 // 2.5 s @ 16 kHz mono 16-bit
         private const val WAKE_COOLDOWN_MS = 2_000L
-        private const val SILENCE_RMS_FLOOR = 65.0
+        private const val SILENCE_MEAN_SQ_FLOOR = 65.0 * 65.0
     }
 }

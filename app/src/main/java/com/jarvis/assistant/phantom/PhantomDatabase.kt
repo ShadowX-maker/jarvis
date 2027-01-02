@@ -343,8 +343,25 @@ class PhantomDatabase private constructor(context: Context) :
     }
 
     fun loadDossier(investigationId: String): PhantomDossier? {
-        val inv = listInvestigations().firstOrNull { it.id == investigationId } ?: return null
         val db = readableDatabase
+        var inv: PhantomInvestigation? = null
+        db.rawQuery("SELECT * FROM phantom_investigations WHERE id = ? LIMIT 1", arrayOf(investigationId)).use { c ->
+            if (c.moveToNext()) {
+                inv = PhantomInvestigation(
+                    id = c.getString(0),
+                    title = c.getString(1),
+                    scope = runCatching { InvestigationScope.valueOf(c.getString(2)) }.getOrDefault(InvestigationScope.COMPLETE),
+                    depth = runCatching { InvestigationDepth.valueOf(c.getString(3)) }.getOrDefault(InvestigationDepth.STANDARD),
+                    status = runCatching { PhantomStatus.valueOf(c.getString(4)) }.getOrDefault(PhantomStatus.DRAFT),
+                    currentStage = runCatching { PhantomStage.valueOf(c.getString(5)) }.getOrDefault(PhantomStage.INIT),
+                    consentConfirmed = c.getInt(6) == 1,
+                    createdAtMs = c.getLong(7),
+                    updatedAtMs = c.getLong(8),
+                    limitationsNote = c.getString(9).orEmpty()
+                )
+            }
+        }
+        val safeInv = inv ?: return null
 
         var subject: PhantomSubject? = null
         db.rawQuery("SELECT * FROM phantom_subjects WHERE investigation_id = ? LIMIT 1", arrayOf(investigationId)).use { c ->
@@ -401,20 +418,27 @@ class PhantomDatabase private constructor(context: Context) :
             }
         }
 
+        // Batch-load all claim -> evidence links in a single JOIN (eliminates N+1 queries)
+        val claimEvidenceMap = mutableMapOf<String, MutableList<String>>()
+        db.rawQuery(
+            "SELECT ce.claim_id, ce.evidence_id FROM phantom_claim_evidence ce INNER JOIN phantom_claims c ON ce.claim_id = c.id WHERE c.investigation_id = ?",
+            arrayOf(investigationId)
+        ).use { ec ->
+            while (ec.moveToNext()) {
+                claimEvidenceMap.getOrPut(ec.getString(0)) { mutableListOf() }.add(ec.getString(1))
+            }
+        }
+
         val claims = mutableListOf<PhantomClaim>()
         db.rawQuery("SELECT * FROM phantom_claims WHERE investigation_id = ?", arrayOf(investigationId)).use { c ->
             while (c.moveToNext()) {
                 val claimId = c.getString(0)
-                val evIds = mutableListOf<String>()
-                db.rawQuery("SELECT evidence_id FROM phantom_claim_evidence WHERE claim_id = ?", arrayOf(claimId)).use { ec ->
-                    while (ec.moveToNext()) evIds.add(ec.getString(0))
-                }
                 claims.add(
                     PhantomClaim(
                         claimId, c.getString(1), c.getString(2), c.getString(3),
                         runCatching { StatementType.valueOf(c.getString(4)) }.getOrDefault(StatementType.ASSESSMENT),
                         runCatching { EvidenceClass.valueOf(c.getString(5)) }.getOrDefault(EvidenceClass.UNVERIFIED),
-                        evIds, c.getString(6).orEmpty()
+                        claimEvidenceMap[claimId].orEmpty(), c.getString(6).orEmpty()
                     )
                 )
             }
@@ -447,8 +471,8 @@ class PhantomDatabase private constructor(context: Context) :
             }
         }
 
-        val safeSubject = subject ?: PhantomSubject("sub_${inv.id}", inv.id, inv.title)
-        return PhantomDossier(inv, safeSubject, tasks, sources, evidence, claims, timeline, rels, audits)
+        val safeSubject = subject ?: PhantomSubject("sub_${safeInv.id}", safeInv.id, safeInv.title)
+        return PhantomDossier(safeInv, safeSubject, tasks, sources, evidence, claims, timeline, rels, audits)
     }
 
     /** Completely deletes an investigation and all linked records (DPDP right-to-erasure aligned). */
