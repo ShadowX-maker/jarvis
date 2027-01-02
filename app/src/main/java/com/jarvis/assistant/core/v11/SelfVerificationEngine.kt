@@ -27,7 +27,15 @@ object SelfVerificationEngine {
         val confidence: Float,
         val summary: String,
         val timestampMs: Long = System.currentTimeMillis()
-    )
+    ) {
+        val executionStatus: com.jarvis.assistant.core.v13.ExecutionStatus
+            get() = when (status) {
+                VerificationStatus.VERIFIED -> com.jarvis.assistant.core.v13.ExecutionStatus.SUCCEEDED
+                VerificationStatus.PARTIAL -> com.jarvis.assistant.core.v13.ExecutionStatus.UNKNOWN
+                VerificationStatus.DUPLICATE_BLOCKED -> com.jarvis.assistant.core.v13.ExecutionStatus.CANCELLED
+                VerificationStatus.WRONG_SCREEN, VerificationStatus.FAILED -> com.jarvis.assistant.core.v13.ExecutionStatus.FAILED
+            }
+    }
 
     private val lastActionTimes = ConcurrentHashMap<String, Long>()
     private val history = ArrayDeque<VerificationRecord>(MAX_HISTORY)

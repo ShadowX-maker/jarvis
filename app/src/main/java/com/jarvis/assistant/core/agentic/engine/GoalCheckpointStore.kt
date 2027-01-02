@@ -32,11 +32,11 @@ class GoalCheckpointStore private constructor(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_goal_chk_status ON goal_checkpoints(status, updated_at_ms)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS goal_checkpoints")
-        onCreate(db)
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_goal_chk_status ON goal_checkpoints(status, updated_at_ms)")
     }
 
     fun saveCheckpoint(goalId: String, goalText: String, completedStepIds: List<String>, status: String) {
@@ -87,7 +87,7 @@ class GoalCheckpointStore private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "friday_goal_checkpoints.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         @Volatile
         private var instance: GoalCheckpointStore? = null

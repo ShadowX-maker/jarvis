@@ -44,7 +44,16 @@ object SpeculativeActionRunner {
         val needsVisionEscalation: Boolean,
         val blockedBySafety: Boolean,
         val message: String
-    )
+    ) {
+        val executionStatus: com.jarvis.assistant.core.v13.ExecutionStatus
+            get() = when {
+                blockedBySafety -> com.jarvis.assistant.core.v13.ExecutionStatus.WAITING_APPROVAL
+                completed -> com.jarvis.assistant.core.v13.ExecutionStatus.SUCCEEDED
+                needsVisionEscalation -> com.jarvis.assistant.core.v13.ExecutionStatus.UNKNOWN
+                message.contains("cancel", ignoreCase = true) -> com.jarvis.assistant.core.v13.ExecutionStatus.CANCELLED
+                else -> com.jarvis.assistant.core.v13.ExecutionStatus.FAILED
+            }
+    }
 
     private val _status = MutableStateFlow(ChainStatus())
     val status: StateFlow<ChainStatus> = _status.asStateFlow()

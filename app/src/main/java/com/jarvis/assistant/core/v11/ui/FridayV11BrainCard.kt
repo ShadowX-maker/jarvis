@@ -37,22 +37,27 @@ import com.jarvis.assistant.core.v11.SelfDiagnosticEngine
 import com.jarvis.assistant.core.v12.ContinuousImprovementCoach
 import com.jarvis.assistant.core.v12.PersonalDigitalTwin
 import com.jarvis.assistant.core.v12.SituationalIntelligence
+import com.jarvis.assistant.core.v14.AutonomousMissionTracker
+import com.jarvis.assistant.core.v14.CognitiveModeController
+import com.jarvis.assistant.core.v14.ThinkingMode
 import com.jarvis.assistant.ui.components.premiumGlassCard
 import com.jarvis.assistant.ui.theme.LocalJarvisPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Compact Obsidian HUD card for F.R.I.D.A.Y. v11.0 / v12.0 Adaptive Personal Intelligence.
- * Shows Operating Mode selector, live Battery/Thermal/RAM snapshot, Self-Diagnostics,
- * Prediction, Situational posture, Digital Twin badge, and top Improvement Coach tip.
- * All inspection runs asynchronously on `Dispatchers.IO` (zero UI lag!).
+ * Compact Obsidian HUD card for F.R.I.D.A.Y. v14.0 Cognitive Core.
+ * Shows Thinking Mode & Operating Mode selectors, live Battery/Thermal/RAM snapshot,
+ * Self-Diagnostics, Prediction, Situational posture, Digital Twin badge, active mission,
+ * and top Improvement Coach tip. All inspection runs asynchronously on `Dispatchers.IO`.
  */
 @Composable
 fun FridayV11BrainCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalJarvisPalette.current
     val activeMode by CognitiveCore.operatingMode.collectAsState()
+    val thinkingMode by CognitiveModeController.activeMode.collectAsState()
+    val activeMission by AutonomousMissionTracker.activeMission.collectAsState()
 
     var resource by remember { mutableStateOf<AdaptiveResourceIntelligence.ResourceSnapshot?>(null) }
     var diag by remember { mutableStateOf<SelfDiagnosticEngine.DiagnosticReport?>(null) }
@@ -103,7 +108,7 @@ fun FridayV11BrainCard(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "v12.0 ADAPTIVE BRAIN",
+                text = "v14.0 COGNITIVE CORE",
                 color = palette.primary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -118,6 +123,44 @@ fun FridayV11BrainCard(modifier: Modifier = Modifier) {
                     softWrap = false
                 )
             }
+        }
+
+        // v14.0 Thinking Mode Pills
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ThinkingMode.entries.forEach { tm ->
+                val selected = thinkingMode == tm
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (selected) palette.cyan.copy(alpha = 0.22f) else palette.surfaceVariant)
+                        .border(1.dp, if (selected) palette.cyan else palette.divider, RoundedCornerShape(999.dp))
+                        .clickable { CognitiveModeController.setMode(tm) }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = tm.label.uppercase(),
+                        color = if (selected) palette.primary else palette.secondary,
+                        fontSize = 9.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+
+        activeMission?.let { m ->
+            Text(
+                text = "Mission: ${m.title} · ${m.status.name}",
+                color = palette.cyan,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
         // Operating Mode Pills

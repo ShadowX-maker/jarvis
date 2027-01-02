@@ -89,10 +89,13 @@ class GovernorDatabase private constructor(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_api_logs_day ON api_usage_logs(day_key, provider_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_cache_exp ON cached_responses(expires_at_ms)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        onCreate(db)
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_api_logs_day ON api_usage_logs(day_key, provider_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_cache_exp ON cached_responses(expires_at_ms)")
     }
 
     fun refreshAll() = synchronized(lock) {
@@ -307,7 +310,7 @@ class GovernorDatabase private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "friday_api_governor.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         @Volatile
         private var instance: GovernorDatabase? = null

@@ -43,11 +43,11 @@ class AdvancedMemoryIntelligence private constructor(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_typed_mem_kind ON typed_memories(kind, updated_at_ms)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS typed_memories")
-        onCreate(db)
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_typed_mem_kind ON typed_memories(kind, updated_at_ms)")
     }
 
     /**
@@ -110,7 +110,7 @@ class AdvancedMemoryIntelligence private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "friday_v11_memory.db"
-        private const val DB_VERSION = 1
+        private const val DB_VERSION = 2
 
         @Volatile
         private var instance: AdvancedMemoryIntelligence? = null

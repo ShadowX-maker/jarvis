@@ -869,6 +869,34 @@ class ToolDispatcher(
                 }
             }
             "v12_improvement_report" -> com.jarvis.assistant.core.v12.ContinuousImprovementCoach.buildReport(appContext)
+            // --- v14.0 Cognitive Singularity Core ---
+            "v14_set_thinking_mode" -> {
+                val mode = com.jarvis.assistant.core.v14.CognitiveModeController.setMode(
+                    com.jarvis.assistant.core.v14.ThinkingMode.fromString(args.str("mode"))
+                )
+                JsonObject().apply {
+                    addProperty("status", com.jarvis.assistant.core.v13.ExecutionStatus.SUCCEEDED.name)
+                    addProperty("mode", mode.name)
+                    addProperty("label", mode.label)
+                    addProperty("max_output_tokens", mode.maxOutputTokens)
+                    addProperty("allow_multi_agent", mode.allowMultiAgent)
+                    addProperty("allow_vision", mode.allowVision)
+                }
+            }
+            "v14_cognitive_brief" -> {
+                val mode = com.jarvis.assistant.core.v14.CognitiveModeController.activeMode.value
+                val mission = com.jarvis.assistant.core.v14.AutonomousMissionTracker.activeMission.value
+                JsonObject().apply {
+                    addProperty("thinking_mode", mode.name)
+                    addProperty("max_output_tokens", mode.maxOutputTokens)
+                    add("situation", com.jarvis.assistant.core.v12.SituationalIntelligence.capture(appContext).toJson())
+                    mission?.let {
+                        addProperty("mission_title", it.title)
+                        addProperty("mission_status", it.status.name)
+                    }
+                }
+            }
+            "v14_evolution_report" -> com.jarvis.assistant.core.v14.ControlledSelfEvolutionAdvisor.buildUpgradeReport()
             // --- PROJECT PHANTOM (Public-Source Professional OSINT) ---
             "phantom_investigate" -> {
                 val consent = args.bool("consent_confirmed", false)

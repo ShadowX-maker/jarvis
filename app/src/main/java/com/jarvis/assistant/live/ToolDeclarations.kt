@@ -1396,6 +1396,17 @@ object ToolDeclarations {
                 )
             )
             add(decl("v12_improvement_report", "Generate top-3 continuous improvement recommendations from SelfLearningEngine failures and live diagnostics."))
+            // --- v14.0 Cognitive Singularity Core ---
+            add(
+                decl(
+                    "v14_set_thinking_mode",
+                    "Switch v14.0 Cognitive Thinking Mode (QUICK, DEEP_THINK, INVESTIGATE, STRATEGIST, GUARDIAN, PREDICTIVE, AUTONOMOUS).",
+                    props = mapOf("mode" to prop("string", "Thinking mode", listOf("QUICK", "DEEP_THINK", "INVESTIGATE", "STRATEGIST", "GUARDIAN", "PREDICTIVE", "AUTONOMOUS"))),
+                    required = listOf("mode")
+                )
+            )
+            add(decl("v14_cognitive_brief", "Return active v14.0 thinking mode, active mission ExecutionStatus, and live situational frame."))
+            add(decl("v14_evolution_report", "Generate read-only Controlled Self-Evolution recommendations (never modifies code silently)."))
             // --- PROJECT PHANTOM (Public-Source Professional OSINT) ---
             add(
                 decl(
